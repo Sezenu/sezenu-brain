@@ -2,9 +2,13 @@ $('folder').onchange=async e=>{
  const token=++openId;
  const files=Array.from(e.target.files).filter(f=>/\.md$/i.test(f.name)&&!f.webkitRelativePath.split('/').some(s=>s.startsWith('.')));
  e.target.value='';
- if(!files.length||files.length>650||files.some(f=>f.size>4194304)||files.reduce((s,f)=>s+f.size,0)>20971520){($('start').hidden?$('message'):$('startNote')).textContent='Choose a smaller folder with 1–650 visible Markdown files, up to 4 MiB each and 20 MiB total.';return}
+ if(!files.length||files.length>5000||files.some(f=>f.size>4194304)||files.reduce((s,f)=>s+f.size,0)>67108864){($('start').hidden?$('message'):$('startNote')).textContent='Choose a smaller folder with 1–5,000 visible Markdown files, up to 4 MiB each and 64 MiB total.';return}
  try{
-  const content=await Promise.all(files.map(async f=>[f.webkitRelativePath.split('/').slice(1).join('/'),await f.text()]));
+  const content=[];
+  for(let i=0;i<files.length;i+=48){
+   if(openId!==token)return;
+   content.push(...await Promise.all(files.slice(i,i+48).map(async f=>[f.webkitRelativePath.split('/').slice(1).join('/'),await f.text()])))
+  }
   if(openId!==token)return;
   $('message').textContent='';read(content,files[0].webkitRelativePath.split('/')[0],false)
  }catch{if(openId===token)$('message').textContent='Could not read this folder. Try a local copy.'}

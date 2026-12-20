@@ -33,9 +33,9 @@ class ClientTests(unittest.TestCase):
                 self.assertIn(f"name: {key}\n", text)
         self.manage("connect")
         self.manage("connect")
-        for _, name in clients.CLIENTS.values():
+        for client, (_, name) in clients.CLIENTS.items():
             events = json.loads((self.home / name).read_bytes())["hooks"]
-            self.assertEqual(set(events), set(clients.EVENTS))
+            self.assertEqual(set(events), set(clients.events_for(client)))
             self.assertIn("City guide", events["SessionStart"][0]["hooks"][0]["command"])
         self.manage("disconnect")
         self.manage("disconnect")

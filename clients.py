@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import sys
@@ -10,15 +11,21 @@ from brain import component
 from integrations import checkpoint_name
 
 HERE = Path(__file__).resolve().parent
-SKILLS = ("brain", "brain-recall", "brain-save", "brain-handoff", "brain-tasks",
-          "brain-audit", "brain-doctor", "brain-update", "brain-welcome",
-          "brain-import", "brain-inbox", "brain-receipt", "brain-brief",
-          "brain-dump", "brain-review", "brain-history", "brain-discover", "brain-profile", "brain-capture", "brain-synthesis")
+SKILL_GUIDES = {'brain': ('resume', 'brief', 'welcome'), 'brain-recall': ('search', 'discover', 'history'), 'brain-save': ('save', 'handoff', 'receipt', 'organize', 'profile'), 'brain-tasks': ('tasks',), 'brain-audit': ('audit', 'weekly', 'synthesis'), 'brain-import': ('import', 'capture', 'inbox'), 'brain-doctor': ('diagnose', 'maintenance')}
+SKILLS = tuple(SKILL_GUIDES)
+RETIRED = ('brain-brief', 'brain-welcome', 'brain-discover', 'brain-history', 'brain-handoff', 'brain-receipt', 'brain-dump', 'brain-profile', 'brain-review', 'brain-synthesis', 'brain-capture', 'brain-inbox', 'brain-update')
 CLIENTS = {
     "claude": (".claude", ".claude/settings.local.json"),
     "codex": (".agents", ".codex/hooks.json"),
 }
-EVENTS = ("SessionStart", "UserPromptSubmit", "PreCompact", "SessionEnd")
+ORIGINAL_EVENTS = ("SessionStart", "UserPromptSubmit", "PreCompact", "SessionEnd")
+EDITOR_EVENTS = ORIGINAL_EVENTS + ("SubagentStart", "PostToolUse", "Stop")
+EVENTS = EDITOR_EVENTS + ("PreToolUse",)
+SHELL_MATCHER = "Bash|PowerShell|Powershell|shell|shell_command|exec_command"
+
+
+def events_for(client):
+    return EVENTS + ("PostToolUseFailure",) if client == "claude" else EVENTS
 
 
 def checked(root, relative):
@@ -35,14 +42,16 @@ def checked(root, relative):
 
 
 def runtime_files():
-    for filename in ("integrations.py", "memory_server.py", "workspace_tools.py", "index_store.py",
+    for filename in ("integrations.py", "memory_server.py", "engines.py", "workspaces.py", "vault_library.py", "workspace_tools.py", "index_store.py",
                      "Explorer.html", "capture.py", "release_info.py", "insights.py",
-                     "dashboard.py", "evaluate.py", "collect.py", "semantic.py", "extensions.py", "desk.py"):
+                     "dashboard.py", "evaluate.py", "automation.py", "worklog.py", "continuity.py", "learning.py", "autonomy.py", "maintenance.py", "memory_review.py", "devices.py", "safe_write.py", "agent_lookup.py", "session_import.py", "session_sources.py", "evidence.py", "recall.py",
+                     "lexical.py", "retrieval.py", "vector_index.py", "warm_encoder.py", "evaluate_languages.py", "evaluate_recall.py", "languages.json", "sezenu.ico", "collect.py", "semantic.py", "extensions.py", "desk.py"):
         yield filename, (HERE / filename).read_bytes()
-    for name in SKILLS:
-        raw = (HERE / "skills" / name / "SKILL.md").read_bytes()
-        for folder, _ in CLIENTS.values():
-            yield f"{folder}/skills/{name}/SKILL.md", raw
+    for name, guides in SKILL_GUIDES.items():
+        for relative in ("SKILL.md", *(f"references/{guide}.md" for guide in guides)):
+            raw = checked(HERE, f"skills/{name}/{relative}").read_bytes()
+            for folder, _ in CLIENTS.values():
+                yield f"{folder}/skills/{name}/{relative}", raw
 
 
 def install_runtime(root):
@@ -62,9 +71,14 @@ def install_runtime(root):
     print(f"Workspace skills: {len(SKILLS)} each for Claude Code and Codex.")
 
 
-def command(workspace, target, project, client):
-    args = [sys.executable, "-I", "-B", "-X", "utf8", str(workspace / "integrations.py"),
-            "--project=" + project, "--root=" + str(target)]
+def command(workspace, target, project, client, legacy=False, previous=False):
+    args = [sys.executable, "-I", "-B", "-X", "utf8", str(workspace / "integrations.py")]
+    if target is None:
+        args.append("--global-bridge")
+    else:
+        args.extend(["--project=" + project, "--root=" + str(target)])
+    if not legacy:
+        args.append("--client=" + client)
     if any(any(ord(c) < 32 for c in value) for value in args):
         raise ValueError("Control characters in a hook command are unsupported.")
     if os.name != "nt":
@@ -74,17 +88,35 @@ def command(workspace, target, project, client):
     # Codex uses cmd.exe for the default Windows command shell.
     if any(any(c in a for c in '"%!') for a in args):
         raise ValueError('Windows hook paths and project names cannot contain double quotes, % or !.')
-    return " ".join('"' + a + '"' for a in args)
+    quoted = " ".join('"' + a + '"' for a in args)
+    if legacy or previous:
+        return quoted
+    # A leading quote is stripped by some Windows command hosts. Leave only
+    # a shell-safe absolute interpreter bare, or launch via an explicit cmd.
+    if re.fullmatch(r"[A-Za-z]:[\\/a-zA-Z0-9_.-]+", args[0]):
+        return args[0] + " " + quoted[len(args[0])+3:]
+    if any(c in a for a in args for c in "&|<>^()"):
+        raise ValueError("Choose a Python and workspace path without shell operators.")
+    return 'cmd.exe /d /s /c "' + quoted + '"'
 
 
-def config(workspace, target, project, client):
-    cmd = command(workspace, target, project, client)
+def config(workspace, target, project, client, legacy=False, previous=False, editor_only=False):
+    cmd = command(workspace, target, project, client, legacy, previous)
     events = {}
-    for event in EVENTS:
+    names = EDITOR_EVENTS if previous or editor_only else events_for(client)
+    for event in ORIGINAL_EVENTS if legacy else names:
         handler = {"type": "command", "command": cmd, "timeout": 3 if event == "SessionEnd" else 5}
         if os.name == "nt" and client == "claude":
             handler["shell"] = "powershell"
-        events[event] = [{"hooks": [handler]}]
+        if not legacy and event in ("UserPromptSubmit", "SubagentStart"):
+            handler["timeout"] = 15
+        group = {"hooks": [handler]}
+        if event in ("PreToolUse", "PostToolUseFailure"):
+            group["matcher"] = "^(" + SHELL_MATCHER + ")$"
+        elif event == "PostToolUse":
+            extra = "" if previous or editor_only else "|" + SHELL_MATCHER
+            group["matcher"] = "^(Edit|Write|MultiEdit|NotebookEdit|apply_patch" + extra + ")$"
+        events[event] = [group]
     return (json.dumps({"hooks": events}, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
@@ -108,12 +140,26 @@ def manage(args):
     for client in clients:
         folder, filename = CLIENTS[client]
         path = checked(target, filename)
-        data = config(root, target, name, client)
         exists = path.exists()
-        matches = exists and path.is_file() and path.read_bytes() == data
+        prior = path.read_bytes() if exists and path.is_file() else None
+        historical = (config(root, target, name, client, True),
+                      config(root, target, name, client, previous=True))
+        try:
+            data = config(root, target, name, client)
+            historical += (config(root, target, name, client, editor_only=True),)
+        except ValueError:
+            if args.action not in ("status", "disconnect") or prior not in historical:
+                raise
+            data = None
+        matches = data is not None and prior == data
+        legacy = not matches and prior in historical
+        if legacy and args.action == "disconnect":
+            matches, data = True, prior
+        if legacy and args.action == "connect":
+            raise ValueError("Old Sezenu hook definition. Disconnect it first, then connect again.")
         if args.action == "status":
             skills = sum(checked(root, f"{folder}/skills/{key}/SKILL.md").is_file() for key in SKILLS)
-            state = "configured" if matches else "different settings" if exists else "off"
+            state = "configured" if matches else "legacy hooks" if legacy else "different settings" if exists else "off"
             print(f"{client}: {skills}/{len(SKILLS)} workspace skills, hooks {state}")
             continue
         if exists and not matches:

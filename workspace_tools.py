@@ -8,15 +8,16 @@ from urllib.parse import urlsplit
 
 from brain import (MAX_BYTES, blocked, check, component, create, ensure_project,
                    filename, project_folder, read_note, save)
-from integrations import SENSITIVE, checkpoint_name
+from integrations import MODES, SENSITIVE, checkpoint_name
 
 
 def register(commands):
+    from brain import required
     commands.add_parser("index", help="Build a private local SQLite term index.")
     bridge = commands.add_parser("bridge", help="Print a local project brief for a terminal-capable assistant.")
     bridge.add_argument("--project", type=component, required=True)
     mode = commands.add_parser("mode", help="Set automatic recall for one project.")
-    mode.add_argument("level", choices=("normal", "economy", "manual"))
+    mode.add_argument("level", choices=MODES)
     capture = commands.add_parser("capture", help="Keep a URL or local text in the project inbox.")
     capture.add_argument("source")
     capture.add_argument("--title")
@@ -26,8 +27,9 @@ def register(commands):
     ingest.add_argument("source", type=Path)
     ingest.add_argument("--apply", action="store_true")
     receipt = commands.add_parser("receipt", help="Record a result linked to existing project notes.")
-    receipt.add_argument("--done", required=True)
-    receipt.add_argument("--next", required=True)
+    receipt.add_argument("--work-id", help="Use the ID from this session hook.")
+    receipt.add_argument("--done", type=required, required=True)
+    receipt.add_argument("--next", type=required, required=True)
     receipt.add_argument("--agent", choices=("Claude Code", "Codex", "Other", "Human"), default="Other")
     receipt.add_argument("--ref", action="append", required=True)
     for action in (mode, capture, ingest, receipt):
@@ -173,7 +175,7 @@ def run(root, args):
             refs.append("- [[" + ref.replace("\\", "/")[:-3] + "]]")
         if SENSITIVE.search(args.done + " " + args.next):
             raise ValueError("Remove potentially sensitive details.")
-        return save(root, Namespace(command="handoff", project=project, decision=None,
+        return save(root, Namespace(command="handoff", project=project, decision=None, work_id=args.work_id,
                                     done="Agent: " + args.agent + "\n\n" + args.done + "\n\n## Sources\n\n" + "\n".join(refs),
                                     next=args.next))
     video = (".mp4", ".mov", ".webm", ".mkv", ".m4v")

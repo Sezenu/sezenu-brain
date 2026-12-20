@@ -148,6 +148,24 @@ body.focused main{display:block;height:auto}body.focused aside{max-width:810px;m
  dialog[open],#peek:not([hidden]),#board:not([hidden]){animation:reveal .15s ease-out}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.recallModes button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.memoryInspector details{border-top:1px solid var(--line);padding:.75rem 0}
+.memoryInspector summary{cursor:pointer;font-weight:600}
+.memoryInspector dl{display:grid;grid-template-columns:1fr auto;gap:.45rem 1rem;margin:.9rem 0 .25rem}
+.memoryInspector dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.sessionReview{border:1px solid var(--line);padding:14px;border-radius:10px;margin-bottom:18px}
+.sessionReview label{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer;overflow-wrap:anywhere}
+.sessionReview small{display:block;margin-bottom:5px;color:var(--muted)}
+.sessionReview input{width:16px;height:16px;flex:none;accent-color:var(--ink)}
+.sessionReview label:has(:checked){background:var(--panel)}
+.continuityPanel{margin:18px 0;border-block:1px solid var(--line)}
+.continuityPanel details+details,.workRow{border-top:1px solid var(--line)}
+.continuityPanel details{padding:12px 0;overflow-wrap:anywhere}
+.continuityPanel summary{cursor:pointer;font-weight:600}
+.continuityPanel small,.continuityPanel strong{display:block;margin:.7em 0 .3em}
+.continuityPanel small{color:var(--muted)}
+.continuityPanel button{margin:.3em .45em .3em 0}
+.workRow{margin-top:.6em;padding:.4em 0}
 /* Form controls share the active palette. Native selects retain form data only. */
 :root{accent-color:var(--accent);-webkit-tap-highlight-color:transparent;scrollbar-color:var(--edge) var(--bg);scrollbar-width:thin}
 ::selection{background:var(--accent);color:var(--bg)}
@@ -615,7 +633,7 @@ function read(files,title,isDemo){
   nodes=files.map(([path,raw],id)=>{
     const parsed=parseNote(path,raw),base=path.split('/').pop().replace(/\.md$/i,'');
     if(path==='Projects/'+parsed.project+'/'+parsed.project+'.md'&&parsed.body.startsWith('[[Brain]]'))parsed.kind='Project';
-    byPath.set(path.replace(/\.md$/i,'').toLowerCase(),id);
+    const exact=path.replace(/\.md$/i,'').toLowerCase();byPath.set(exact,byPath.has(exact)?null:id);
     let k=base.toLowerCase();byName.set(k,byName.has(k)?null:id);
     return {...parsed,id,links:new Set(),missing:[]};
   });
@@ -683,6 +701,15 @@ function render(){
 function drawGraph(){
  svg.replaceChildren();let layer=make('g');transform();
  let active=near?[current,...Array.from(current.links,id=>nodes[id])]:nodes;
+ const originalCount=active.length;
+ if(originalCount>500){
+  const ordered=active.filter(n=>n!==current).sort((a,b)=>
+    Number(current.links.has(b.id))-Number(current.links.has(a.id))||
+    Number(b.kind==='Project')-Number(a.kind==='Project')||b.links.size-a.links.size||a.id-b.id);
+  active=[current,...ordered.slice(0,499)];
+ }
+ $('stats').textContent=nodes.length+' notes  ·  '+nodes.reduce((a,n)=>a+n.links.size,0)/2+' links'+
+   (originalCount>active.length?'  ·  Showing '+active.length+' nodes':'');
  let xy=new Map(active.map((n,i)=>{let a=(i-1)*2*Math.PI/(active.length-1||1);return [n.id,near?(i===0?[500,315]:[500+310*Math.cos(a),315+226*Math.sin(a)]):[n.x,n.y]]}));
  let edges=[],labels=[];
  const hitSize=Math.min(54,Math.max(15,21/(svg.getScreenCTM()?.a||1)/zoom));
@@ -691,7 +718,7 @@ function drawGraph(){
    let hot=n===current||j===current.id;
    edges.push({i:n.id,j,hot})
  }
- for(let e of edges.sort((a,b)=>Number(a.hot)-Number(b.hot))){
+ for(let e of edges.sort((a,b)=>Number(a.hot)-Number(b.hot)).slice(-2000)){
    let [x,y]=xy.get(e.i),[u,v]=xy.get(e.j);
    make('line',{x1:x,y1:y,x2:u,y2:v,stroke:e.hot?'var(--accent)':'var(--muted)',
                 opacity:e.hot?.92:nodes.length>120?.15:.38,'stroke-width':e.hot?1.9:1.15},layer)
@@ -738,9 +765,13 @@ $('folder').onchange=async e=>{
  const token=++openId;
  const files=Array.from(e.target.files).filter(f=>/\.md$/i.test(f.name)&&!f.webkitRelativePath.split('/').some(s=>s.startsWith('.')));
  e.target.value='';
- if(!files.length||files.length>650||files.some(f=>f.size>4194304)||files.reduce((s,f)=>s+f.size,0)>20971520){($('start').hidden?$('message'):$('startNote')).textContent='Choose a smaller folder with 1–650 visible Markdown files, up to 4 MiB each and 20 MiB total.';return}
+ if(!files.length||files.length>5000||files.some(f=>f.size>4194304)||files.reduce((s,f)=>s+f.size,0)>67108864){($('start').hidden?$('message'):$('startNote')).textContent='Choose a smaller folder with 1–5,000 visible Markdown files, up to 4 MiB each and 64 MiB total.';return}
  try{
-  const content=await Promise.all(files.map(async f=>[f.webkitRelativePath.split('/').slice(1).join('/'),await f.text()]));
+  const content=[];
+  for(let i=0;i<files.length;i+=48){
+   if(openId!==token)return;
+   content.push(...await Promise.all(files.slice(i,i+48).map(async f=>[f.webkitRelativePath.split('/').slice(1).join('/'),await f.text()])))
+  }
   if(openId!==token)return;
   $('message').textContent='';read(content,files[0].webkitRelativePath.split('/')[0],false)
  }catch{if(openId===token)$('message').textContent='Could not read this folder. Try a local copy.'}
@@ -974,12 +1005,55 @@ function studio(){
   textElement('p','Check sharing with python brain.py profile show on a private screen.');
   if(features.editable){
    const name=features.editable;
-   textElement('p','Recall mode for '+name+' · controls future hook events.');
+   if(features.sessionReview)sessionReview(name);
+   textElement('p','Recall mode for '+name+' · Balanced is the default. Economy skips prompt search. Thorough requests every eligible English lookup. Manual turns hooks off.');
    const bar=actions();
-   for(const level of ['normal','economy','manual'])bar.append(button(level,async()=>{
-    try{const data=await api({action:'mode',project:name,level},lastTag);$('notice').textContent=data.result}
-    catch(error){$('notice').textContent=error.message}
-   }))
+   bar.classList.add('recallModes');
+   const selectMode=()=>{for(const item of bar.children)item.setAttribute('aria-pressed',String(item.dataset.mode===features.mode))};
+   for(const level of ['economy','balanced','thorough','manual']){
+    const item=button(level[0].toUpperCase()+level.slice(1),async()=>{
+     try{
+      const data=await api({action:'mode',project:name,level},lastTag);
+      features.mode=level;selectMode();$('notice').textContent=data.result
+     }catch(error){$('notice').textContent=error.message}
+    });
+    item.dataset.mode=level;bar.append(item)
+   }
+   selectMode();
+   continuityPanel(name);
+   textElement('h3','Memory Inspector');
+   const panel=textElement('div','');panel.className='memoryInspector';
+   panel.setAttribute('aria-live','polite');
+   async function inspectRecall(){
+    try{
+     const {records}=await api({action:'inspector',project:name},lastTag);
+     panel.replaceChildren();
+     if(!records.length){panel.textContent='No recall history for this project yet.';return}
+     records.forEach((r,index)=>{
+      const card=document.createElement('details');card.open=index===0;
+      const summary=document.createElement('summary');
+      const when=new Date(r.issued*1000).toLocaleString();
+      summary.textContent=[r.mode,r.status,when].filter(Boolean).join(' · ');
+      card.append(summary);
+      const list=document.createElement('dl');
+      const values=[['Client',r.client],['Original matches',r.original],['Local rewrites',r.translated],['Vector matches',r.semantic],['English matches',r.hits],
+       ['Duplicates skipped',r.duplicates],['Over budget',r.dropped],['Possible conflicts',r.conflicts],
+       ['Linked candidates',r.related],['Notes emitted',r.delivered],
+       ['Context bytes',r.budget ? r.bytes+' / '+r.budget : null],
+       ['Estimated tokens',r.budget ? '~'+Math.ceil(r.bytes/3) : null],
+       ['Pattern check',r.verified?'Passed':'Unchecked']];
+      for(const [label,value] of values){
+       if(value==null)continue;
+       const term=document.createElement('dt'),count=document.createElement('dd');
+       term.textContent=label;count.textContent=value;list.append(term,count)
+      }
+      card.append(list);panel.append(card)
+     })
+    }catch(error){panel.textContent=error.message}
+   }
+   actions().append(button('Refresh history',inspectRecall));
+   textElement('p','Search execution and output only. A match does not confirm the answer. Estimates use three bytes per token.');
+   inspectRecall()
   }
  }
 }
@@ -1083,6 +1157,136 @@ async function modelAsk(){
   if(!rows.length&&!data.answer)$('hint').textContent='No matching sources.';
   for(const row of rows){const n=nodes.find(n=>n.path===row.source);if(n)listNote(n,row.source+' · '+row.excerpt,dest)}
  }catch(error){$('hint').textContent=error.message}
+}
+
+// sessions.js
+function sessionReview(project){
+ textElement('h3','Session Import');
+ const box=textElement('section','');box.className='sessionReview';
+ const open=button('Review candidates',()=>load(0));
+ textElement('p','Review private excerpts for '+project+'. Only checked items on the current page can be saved.',box);
+ const results=textElement('div','',box);
+ box.append(open);
+ async function load(offset){
+  const expected=lastTag;
+  open.disabled=true;
+  try{
+   const data=await api({action:'session-preview',project,offset},expected);
+   open.hidden=true;results.replaceChildren();
+   const group=data.groups[0];
+   textElement('strong',group.folder+' → '+project,results);
+   textElement('p',data.total+' distinct excerpts · '+(data.counts.filtered||0)+' messages filtered',results);
+   const warnings=Object.entries(data.counts).filter(([key])=>/limit|wal|error|unsafe|unsupported|oversized|malformed/.test(key));
+   if(warnings.length)textElement('p','Partial scan · '+warnings.map(([k,n])=>k.replaceAll('_',' ')+' '+n).join(' · '),results);
+   const selected=new Set();
+   const save=button('Save selected',async()=>{
+    const ids=[...selected];
+    if(!ids.length||!await confirmAction('Save '+ids.length+' excerpts?',project+' · These notes can appear in future assistant sessions.','Save notes'))return;
+    save.disabled=true;
+    try{
+     const result=await api({action:'session-apply',project,selected:ids},expected);
+     $('notice').textContent=result.saved.length+' saved · '+result.skipped+' already present';
+     await refresh();
+     if(box.isConnected)await load(offset)
+    }catch(error){$('notice').textContent=error.message;save.disabled=false}
+   });
+   save.disabled=true;
+   for(const row of data.rows){
+    const label=textElement('label','',results),input=document.createElement('input');
+    input.type='checkbox';input.onchange=()=>{
+     if(input.checked)selected.add(row.id);else selected.delete(row.id);
+     save.disabled=!selected.size;save.textContent='Save selected ('+selected.size+')'
+    };
+    label.append(input);
+    const body=textElement('span','',label);
+    textElement('small',row.category+' · '+row.client+' · '+row.date.slice(0,10),body);
+    textElement('span',row.text,body)
+   }
+   const bar=textElement('div','',results);bar.className='bar';bar.append(save);
+   async function move(next){
+    if(!selected.size||await confirmAction('Clear selection?','Changing pages clears unchecked and checked previews. No notes will be saved.','Continue'))await load(next)
+   }
+   if(offset)bar.append(button('Previous',()=>move(Math.max(0,offset-12))));
+   if(offset+data.rows.length<data.total)bar.append(button('Next',()=>move(offset+12)))
+  }catch(error){open.hidden=false;$('notice').textContent=error.message}
+  finally{open.disabled=false}
+ }
+}
+
+// continuity.js
+function continuityPanel(project){
+ const parent=textElement('section','');parent.className='continuityPanel';
+ const stamp=v=>v?new Date(v).toLocaleString():'No event recorded';
+ const call=(action,params={})=>api({action,project,...params},lastTag);
+ const notify=error=>{$('notice').textContent=error.message};
+ const group=label=>{const el=textElement('details','',parent);textElement('summary',label,el);return el};
+ async function load(){
+  try{
+   const state=await call('continuity');
+   parent.replaceChildren();
+   const health=group('Hook Health · '+state.gaps.length+' unresolved');
+   for(const name of ['codex','claude']){
+    const info=state.hooks[name];
+    textElement('strong',name==='codex'?'Codex':'Claude Code',health);
+    textElement('p',info?info.event+' · Last success '+stamp(info.last_success):'Waiting for a client event',health);
+    if(info?.last_error)textElement('small','Last failure · '+stamp(info.last_error)+' · '+(info.error||'worker'),health);
+    if(info?.last_fallback)textElement('small','Last fallback · '+stamp(info.last_fallback),health)
+   }
+   textElement('p','A recorded event does not verify the whole connection.',health);
+   health.append(button('Refresh status',load));
+   const sessions=group('Recent work · '+state.sessions.length);
+   if(!state.sessions.length)textElement('p','No recorded sessions yet.',sessions);
+   const ordered=state.sessions.slice().sort((a,b)=>Number(b.pending)-Number(a.pending));
+   for(const row of ordered.slice(0,20)){
+    const item=textElement('div','',sessions);item.className='workRow';
+    textElement('strong',(row.client||'Local')+' · '+row.status,item);
+    textElement('small',stamp(row.updated)+' · '+row.work_id,item);
+    if(row.source){
+     const note=nodes.find(n=>n.path===row.source);
+     if(note)item.append(button(row.pending?'Open earlier save':'Open saved work',()=>browse(note)));
+     else textElement('p',row.source,item)
+    }
+    if(row.pending)item.append(button('Skip reminder',async()=>{
+     if(!await confirmAction('Skip this reminder?',row.work_id+' · No handoff will be created.','Skip'))return;
+     try{await call('skip-work',{id:row.work_id});await load()}catch(e){notify(e)}
+    }))
+   }
+   if(ordered.length>20)textElement('small','Showing the first 20. Use the continuity command for the full list.',sessions);
+   const learn=group('Learning Inbox');
+   const inner=textElement('div','',learn);
+   async function proposals(){
+    try{
+     const data=await call('learning');
+     inner.replaceChildren();
+     textElement('p',data.enabled?'Suggestions enabled · eligible statements can be reviewed by another agent':'Off · No new suggestions are stored.',inner);
+     inner.append(button(data.enabled?'Turn off':'Enable suggestions',async()=>{
+      if(!data.enabled&&!await confirmAction('Enable suggestions?', 'Keep filtered preference and correction excerpts locally for up to 30 days. Review before saving to notes.','Enable'))return;
+      try{await call('learning-policy',{enabled:data.enabled?'off':'on'});await proposals()}catch(e){notify(e)}
+     }));
+     for(const row of data.proposals){
+      const item=textElement('div','',inner);item.className='workRow';
+      textElement('small','Seen '+row.count+' · '+stamp(row.updated*1000),item);
+      textElement('p',row.text,item);
+      for(const src of row.possible_conflicts)textElement('small','Check against '+src,item);
+      for(const action of ['approve','dismiss'])item.append(button(action==='approve'?'Save note':'Dismiss',async()=>{
+       if(action==='approve'&&!await confirmAction('Save this note?',row.text,'Save note'))return;
+       try{await call(action,{id:row.id});await refresh();if(inner.isConnected)await proposals()}catch(e){notify(e)}
+      }))
+     }
+     if(!data.proposals.length)textElement('p','No suggestions waiting.',inner);
+     if(data.stale.length)textElement('strong','Decisions over 90 days old',inner);
+     for(const path of data.stale){
+      const n=nodes.find(note=>note.path===path);
+      if(n)listNote(n,'Review before relying on this decision',inner);
+      else textElement('small',path,inner)
+     }
+    }catch(e){inner.textContent=e.message}
+   }
+   learn.ontoggle=()=>{if(learn.open)proposals()};
+   if(state.gaps.length)sessions.open=true
+  }catch(error){parent.textContent=error.message}
+ }
+ load()
 }
 
 // navigation.js
@@ -1532,13 +1736,14 @@ function confirmAction(title,detail,action){
 
 // boot.js
 document.querySelectorAll('select').forEach(choices.mount);
+let lastLargeScan=Date.now();
 if(liveMode){
  $('method').hidden=false;
  $('method').append(new Option(features.encoder?'Hybrid':'Ranked search','semantic'));
  if(features.chat)$('method').append(new Option('Local chat','chat'));
  $('vaultSwitch').disabled=true;$('demo').hidden=true;$('folder').parentElement.hidden=true;
  $('choose').hidden=true;$('try').hidden=true;$('startNote').textContent='Reading the local notebook…';
- refresh();setInterval(refresh,5000);document.addEventListener('visibilitychange',refresh);
+ refresh();setInterval(()=>{if(nodes.length<650||Date.now()-lastLargeScan>20000){lastLargeScan=Date.now();refresh()}},5000);document.addEventListener('visibilitychange',refresh);
 }else if(['#demo','#replay'].includes(location.hash)){
  $('demo').click();
  if(location.hash==='#replay')openPage('replay');

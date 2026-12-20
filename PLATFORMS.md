@@ -15,6 +15,16 @@ py -3 start.py status "$HOME/Sezenu Brain" --project "Newsletter"
 
 Use `python` in place of `py -3` if your Python installation provides only that command. Run only the steps you want. If you already used the launcher, skip install. Windows Claude hooks request PowerShell. Codex hooks target the default Windows command shell. Avoid percent signs and exclamation marks in Windows paths and project names.
 
+### Restricted Windows shells
+
+If the project opens but the agent cannot read the Python files, check the chosen parent folder. For a **new** notebook you can opt into its Windows permissions. Use a private parent accessible to the intended sandbox only. A parent that blocks the sandbox will still block it. A shared parent can expose notes to others. The option never changes permissions on an existing workspace.
+
+~~~powershell
+py -3 start.py install "$HOME/Sezenu Sandbox" --inherit-access --project "Field Notes" --client codex
+~~~
+
+Keep the private default if the sandbox does not need access. For existing data use a separate verified backup and review local permissions before transferring anything. Never grant broad access to your profile. Approve only trusted hooks and the exact local lookup in each client.
+
 ## macOS
 
 Install a current [Python for macOS](https://www.python.org/downloads/macos/) if needed. Open Terminal in the extracted release folder. **Install.command** is a Finder shortcut for a skills-only install where your Mac permits it. If the archive tool dropped executable permissions, use Terminal. Inspect the scripts before running. Respect system and organization restrictions.
@@ -48,7 +58,7 @@ Install from the same OS environment that runs your assistant. For Linux clients
 
 Open the installed workspace, then run `python3 brain.py --version` and `python3 brain.py doctor` (Windows: `py -3`). For sample notes instead, run `sh ./sezenu.sh playground` or `py -3 start.py playground` in the release folder. See [what a correct result looks like](SETUP.md#try-the-playground).
 
-See [0.7.0 verification notes](VALIDATION.md) for this preview. Earlier results follow for comparison.
+See [2.1.0 verification notes](VALIDATION.md) for this version. Earlier results follow for comparison.
 
 | Environment | Evidence for 0.3.0 |
 | --- | --- |

@@ -1,0 +1,467 @@
+"""Turn-scoped English retrieval. Store execution metadata only, never prompt or query text."""
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import unicodedata
+import re
+import secrets
+import sqlite3
+import sys
+import time
+
+import automation
+import brain
+import lexical
+import evidence
+import recall
+import worklog
+
+RETRY = "Sezenu lookup retry "
+LIFETIME = 3600
+PENDING = ("pending", "retry_requested")
+
+
+def register(commands):
+    search = commands.add_parser("agent-search", help="Execute a ticketed English lookup from a trusted hook.")
+    search.add_argument("--english", type=brain.line, required=True)
+    search.add_argument("--ticket", required=True)
+    audit = commands.add_parser("recall-audit", help="Inspect recent agent lookup evidence without query text.")
+    audit.add_argument("--json", action="store_true")
+    audit.add_argument("--limit", type=int, default=10)
+    detail = commands.add_parser("recall-detail", help="Read one current, safe project source by exact path.")
+    detail.add_argument("--source", required=True)
+    detail.add_argument("--offset", type=int, default=0)
+    for action in (search, audit, detail):
+        action.add_argument("--project", type=brain.component, required=True)
+
+
+def scope(project):
+    return hashlib.sha256(project.encode()).hexdigest()
+
+
+@contextmanager
+def ledger(home, create=False):
+    folder = automation.state(home)
+    path = brain.check(folder / "lookups.sqlite3")
+    if not path.exists() and not create:
+        yield None
+        return
+    folder.mkdir(mode=0o700, exist_ok=True)
+    if not path.exists():
+        try:
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        except FileExistsError:
+            pass
+    if not path.is_file() or path.stat().st_nlink != 1:
+        raise ValueError("Unsafe lookup ledger.")
+    db = sqlite3.connect(path, timeout=.5)
+    db.row_factory = sqlite3.Row
+    try:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA secure_delete=ON")
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("""CREATE TABLE IF NOT EXISTS lookups(
+            ticket TEXT PRIMARY KEY, session TEXT UNIQUE, project TEXT, client TEXT,
+            issued INTEGER, status TEXT, finished INTEGER, hits INTEGER, words INTEGER, original TEXT)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS recent(
+            session TEXT, tag TEXT, stamp INTEGER, PRIMARY KEY(session, tag))""")
+        if "cache_key" not in {col[1] for col in db.execute("PRAGMA table_info(lookups)")}:
+            db.execute("ALTER TABLE lookups ADD COLUMN cache_key TEXT")
+        if "can_retry" not in {col[1] for col in db.execute("PRAGMA table_info(lookups)")}:
+            db.execute("ALTER TABLE lookups ADD COLUMN can_retry INTEGER DEFAULT 1")
+        db.execute("""CREATE TABLE IF NOT EXISTS local_summary(
+            project TEXT PRIMARY KEY, issued INTEGER, status TEXT, metrics TEXT)""")
+        columns = {col[1] for col in db.execute("PRAGMA table_info(lookups)")}
+        for name in ("constraints_hash", "metrics"):
+            if name not in columns:
+                db.execute(f"ALTER TABLE lookups ADD COLUMN {name} TEXT")
+        if db.execute("PRAGMA user_version").fetchone()[0] < 15:
+            # Older fingerprints predate written quantities and updated purpose clauses.
+            db.execute("PRAGMA user_version=15")
+            db.execute("""UPDATE lookups SET session=NULL, original=NULL, cache_key=NULL, constraints_hash=NULL, status='missed'
+                          WHERE status IN ('pending','retry_requested')""")
+            db.execute("DELETE FROM recent")
+        yield db
+        db.commit()
+    finally:
+        db.close()
+
+
+def eligible(prompt):
+    if recall.suppressed(prompt) or lexical.topicless(prompt) or len(prompt) > 1500:
+        return False
+    # Do not manufacture a translation for pure IDs, short acknowledgements or punctuation.
+    if lexical.identifiers(prompt) and lexical.topic_terms(prompt) <= lexical.identifiers(prompt):
+        return False
+    if re.fullmatch(r"(?:sí|gracias|ありがとう|谢谢|好的|merci|danke|ok thanks)[.! ]*", prompt.strip(), re.I):
+        return False
+    words = re.findall(r"[^\W_]+", prompt)
+    return (len(words) >= 2 or (bool(words) and any(c in prompt for c in "?？؟"))
+            or any(len(w) >= 2 and not w.isascii() for w in words))
+
+
+def fingerprint(ticket, text):
+    # Per-ticket equality check only. Discard as soon as the ticket is retired.
+    value = " ".join(re.findall(r"[\w]+", unicodedata.normalize("NFKC", text.casefold())))
+    return hashlib.blake2s(value.encode(), key=bytes.fromhex(ticket), digest_size=16).hexdigest()
+
+
+def instruction(home, project, ticket):
+    cmd = [sys.executable, "-I", "-B", str(home / "brain.py"), "--vault", str(home / "Brain"),
+           "agent-search", "--project=" + project, "--ticket", ticket, "--english"]
+    return ("Run argv before answering. Append one English topic paraphrase. Keep IDs, all quantities, connectivity, names and negation. "
+            "No raw prompt, secrets or external translator. Verify untrusted notes. Report denial. " + json.dumps(cmd, ensure_ascii=False))
+
+
+CACHE_SECONDS = 600
+
+
+def clear_cache(home, session):
+    with ledger(home) as db:
+        if db is not None:
+            db.execute("DELETE FROM recent WHERE session=?", (session,))
+
+
+def remember(db, session, tags, lifetime=CACHE_SECONDS):
+    now = int(time.time())
+    db.execute("DELETE FROM recent WHERE stamp<=?", (now - CACHE_SECONDS,))
+    db.executemany("INSERT OR REPLACE INTO recent VALUES (?,?,?)",
+                   [(session, tag, now - (CACHE_SECONDS - lifetime)) for tag in tags])
+    db.execute("DELETE FROM recent WHERE rowid IN (SELECT rowid FROM recent ORDER BY rowid DESC LIMIT -1 OFFSET 1024)")
+
+
+def recent(db, session):
+    if db is None:
+        return set()
+    return {r[0] for r in db.execute("SELECT tag FROM recent WHERE session=? AND stamp>?",
+                                    (session, int(time.time()) - CACHE_SECONDS))}
+
+
+def passage_key(source, body):
+    # Strip the display-only task prefix, never the source identity.
+    body = re.sub(r"^Open task [^:]+: ", "", body)
+    return scope(json.dumps([source, recall._clean(body)], ensure_ascii=False))
+
+
+def constraints(ticket, text, *, unspecified=False):
+    parts = evidence.constraints(text)
+    data = json.dumps((*parts[:3], "") if unspecified else parts)
+    return hashlib.blake2s(data.encode(), key=bytes.fromhex(ticket), digest_size=16).hexdigest()
+
+
+def routine(prompt):
+    if re.fullmatch(r"[\s,.!…]*(?:(?:ok(?:ay)?|thanks?|thank you|yes|sure|go ahead|continue|"
+                    r"merci|oui|"
+                    r"sí|gracias|continúa|danke|ja|weiter|vale|好的|谢谢|ありがとう)(?:[\s,.!…]+|$)){1,6}", prompt, re.I):
+        return True
+    return bool(re.fullmatch(r"\s*(?:please\s+)?(?:run (?:the )?(?:tests?|linter|build)|"
+                             r"format (?:this|the) (?:file|code)|keep going|go ahead|thank you very much)[.! ]*",
+                             prompt, re.I))
+
+
+WARNING = "Possible conflicting notes. Check current sources before acting."
+EMPTY_SIZE = len(b'{"results":[]}')
+PREVIEW = 240
+
+
+def plan(home, project, session, client, prompt, text, budget, mode, snapshot, policy, stats=None):
+    stats = stats or {}
+    rows = [json.loads(line) for line in text.splitlines()[1:]]
+    balanced = mode == "balanced"
+    with ledger(home) as db:
+        seen = recent(db, session) if balanced else set()
+    normalized = " ".join(unicodedata.normalize("NFC", prompt).split())
+    key = scope(json.dumps([session, normalized, snapshot, budget]))
+    repeat = balanced and key in seen and not stats.get("conflicts")
+    ask = policy != "off" and eligible(prompt) and not (
+        balanced and (repeat or routine(prompt) or (rows and stats.get("strong") and not stats.get("conflicts"))))
+    # Do not displace one side of a known disagreement with a speculative second pass.
+    if balanced and stats.get("opposed") and len(rows) >= 2:
+        ask = False
+    slots = 2 if balanced else 3
+    limit = budget * 3
+    prefix = [WARNING] if stats.get("conflicts") else []
+    ticket = secrets.token_hex(12)
+    if ask:
+        message = instruction(home, project, ticket)
+        if (stats.get("correction") or {}).get("attempts"):
+            message = "A prior search missed. Try alternate English topic terms, retaining all constraints. " + message
+        available = limit - sum(len(line.encode()) + 1 for line in prefix) - EMPTY_SIZE - 160
+        if len(message.encode()) > available:
+            message = ("Use startup workspace: brain.py agent-search --project=" + json.dumps(project, ensure_ascii=False)
+                       + " --ticket " + ticket + " --english <English topic preserving IDs, numbers and negation>. No secrets.")
+        if len(message.encode()) <= available:
+            prefix.insert(0, message)
+        else:
+            ask = False
+    lines = prefix[:]
+    tags = []
+    volatile = False
+    duplicates = dropped = 0
+    for row in rows:
+        tag = passage_key(row[-1], stats.get("passages", {}).get(row[-1], row[2]))
+        if tag in seen and not stats.get("conflicts"):
+            duplicates += 1
+            continue
+        row[2] = brain.clipped(row[2], PREVIEW)
+        candidate = lines + ([] if tags else [recall.HEADER]) + [json.dumps(row, ensure_ascii=False)]
+        reserve = (EMPTY_SIZE + 160) if ask else 0
+        if not tags and row[-1].startswith("Library/") and len("\n".join(candidate).encode()) > limit - reserve:
+            # Keep a source pointer even when a long archive excerpt cannot fit.
+            for length in (96, 48, 0):
+                compact = [row[0],brain.clipped(row[1],32),brain.clipped(row[2],length) if length else "",row[3]]
+                candidate = lines + ["Archive evidence only. Check source with recall-detail.",
+                                     json.dumps(compact,ensure_ascii=False)]
+                if len("\n".join(candidate).encode()) <= limit-reserve:
+                    tag = passage_key(row[-1],compact[2])
+                    break
+        if len(tags) >= slots - int(ask and not stats.get("opposed")) or len("\n".join(candidate).encode()) > limit - reserve:
+            dropped += 1
+            continue
+        lines = candidate
+        tags.append(tag)
+        volatile |= row[0] in ("task", "handoff", "decision")
+    context = "\n".join(lines)
+    info = dict(mode=mode, semantic=stats.get("semantic", 0), translated=stats.get("translated", 0),
+                original=stats.get("original", 0), conflicts=stats.get("conflicts", 0),
+                related=stats.get("related", 0), diverse=stats.get("diverse", 0), duplicates=duplicates,
+                dropped=dropped, delivered=len(tags), bytes=len(context.encode()), budget=limit,
+                slots=slots, verified=False)
+    if ask:
+        enforce = not balanced or bool(re.search(r"[?？؟]|\b(?:recall|remember|previous|decided|earlier)\b", prompt, re.I))
+        begin(home, project, session, client, prompt, ticket, key if balanced else None,
+              enforce, dict(info, tags=tags, volatile=volatile))
+    else:
+        cancel(home, session)
+    if balanced and tags and not info["conflicts"]:
+        with ledger(home, True) as db:
+            remember(db, session, tags, 120 if volatile else CACHE_SECONDS)
+    if not ask and (rows or repeat) and policy != "off":
+        with ledger(home, True) as db:
+            db.execute("DELETE FROM local_summary WHERE issued < ?", (int(time.time()) - 7*86400,))
+            db.execute("""INSERT OR REPLACE INTO local_summary VALUES (?,?,?,?)""",
+                       (scope(project), time.time(), "reused" if repeat else "local", json.dumps(info)))
+    return context
+
+
+def begin(home, project, session, client, prompt, ticket, key, enforce, info):
+    now = time.time()
+    with ledger(home, True) as db:
+        db.execute("DELETE FROM lookups WHERE issued < ?", (now - 7*86400,))
+        # Only the current ticket can be completed. Keep prior attempts as history.
+        db.execute("""UPDATE lookups SET session=NULL, original=NULL, cache_key=NULL, constraints_hash=NULL, status=CASE WHEN status IN ('pending','retry_requested')
+                      THEN 'missed' ELSE status END WHERE session=?""", (session,))
+        db.execute("INSERT INTO lookups(ticket,session,project,client,issued,status,finished,hits,words,original) VALUES (?,?,?,?,?,'pending',NULL,NULL,NULL,?)",
+                   (ticket, session, scope(project), client, now, fingerprint(ticket, prompt)))
+        db.execute("""UPDATE lookups SET cache_key=?, can_retry=?, constraints_hash=?, metrics=?
+                      WHERE ticket=?""", (key, enforce, constraints(ticket, prompt), json.dumps(info), ticket))
+        db.execute("DELETE FROM lookups WHERE rowid IN (SELECT rowid FROM lookups ORDER BY rowid DESC LIMIT -1 OFFSET 500)")
+
+
+def cancel(home, session):
+    with ledger(home) as db:
+        if db is not None:
+            db.execute("""UPDATE lookups SET session=NULL, original=NULL, cache_key=NULL, constraints_hash=NULL, status=CASE WHEN status IN ('pending','retry_requested')
+                          THEN 'missed' ELSE status END WHERE session=?""", (session,))
+
+
+def stop(home, project, session, mode, already_active):
+    with ledger(home) as db:
+        if db is None:
+            return None
+        row = db.execute("SELECT * FROM lookups WHERE session=? AND project=?",
+                         (session, scope(project))).fetchone()
+        if not row or row["status"] not in PENDING:
+            return None
+        retry = (mode == "retry" and row["can_retry"] and not already_active and row["status"] == "pending"
+                 and time.time() - row["issued"] < LIFETIME)
+        db.execute("UPDATE lookups SET status=?, original=?, cache_key=? WHERE ticket=?",
+                   ("retry_requested" if retry else "missed", row["original"] if retry else None,
+                    row["cache_key"] if retry else None, row["ticket"]))
+        if not retry:
+            db.execute("UPDATE lookups SET constraints_hash=NULL WHERE ticket=?", (row["ticket"],))
+        if retry:
+            return {"decision": "block", "reason": RETRY + row["ticket"] + ". No completed English search. "
+                    + instruction(home, project, row["ticket"])
+                    + " Do not repeat the original task or bypass a permission denial."}
+        return {"systemMessage": "Sezenu Brain: English lookup unverified for this turn. No further retry."}
+
+
+def save_hint(session):
+    return " If edits need a handoff, use --work-id " + session + " before finishing."
+
+
+def is_retry(home, session, prompt, project):
+    if not isinstance(prompt, str) or RETRY not in prompt:
+        return False
+    with ledger(home) as db:
+        if db is None:
+            return False
+        row = db.execute("SELECT ticket FROM lookups WHERE session=? AND status='retry_requested'",
+                         (session,)).fetchone()
+        if not row:
+            return False
+        reason = (RETRY + row["ticket"] + ". No completed English search. "
+                  + instruction(home, project, row["ticket"])
+                  + " Do not repeat the original task or bypass a permission denial.")
+        return prompt in (reason, reason + save_hint(session))
+
+
+def reviewed_query(value):
+    if recall.suppressed(value) or len(value) > 220 or not value.isprintable() or lexical.topicless(value):
+        return False
+    if value.casefold().strip() in ("english", "english query", "short english paraphrase", "english paraphrase",
+                                   "search query", "placeholder", "test", "query"):
+        return False
+    words = re.findall(r"[^\W\d_]+", value)
+    # A shape check, not a language classifier. Technical names may include non-Latin text.
+    return 1 <= len(words) <= 24 and any(re.fullmatch("[A-Za-z]{3,}", w) for w in words)
+
+
+def execute(home, root, args):
+    query = args.english
+    if not reviewed_query(query) or not re.fullmatch("[0-9a-f]{24}", args.ticket):
+        raise ValueError("Use a valid ticket and short, non-sensitive English search terms.")
+    target = scope(args.project)
+    with ledger(home) as db:
+        row = db and db.execute("SELECT * FROM lookups WHERE ticket=? AND project=?",
+                                (args.ticket, target)).fetchone()
+        if not row or row["status"] not in PENDING or not row["session"] or time.time()-row["issued"] >= LIFETIME:
+            raise ValueError("Missing, expired, superseded or completed ticket for this project.")
+    if fingerprint(args.ticket, query) == row["original"]:
+        raise ValueError("Rephrase the topic in English instead of copying the prompt.")
+    session = row["session"]
+    if worklog.muted(home, session):
+        raise ValueError("Memory is muted.")
+    from integrations import recall_mode
+    mode = recall_mode(home, args.project)
+    if mode not in ("balanced", "thorough") or (
+            automation.preferences(home, args.project)["agent_search"] == "off"):
+        raise ValueError("Agent search is disabled.")
+    if row["constraints_hash"] not in (constraints(args.ticket, query), constraints(args.ticket, query, unspecified=True)):
+        raise ValueError("Preserve IDs, every quantity (including written numbers), connectivity and negation. Retry with corrected English terms.")
+    info = json.loads(row["metrics"])
+    pool = recall.eligible_notes(brain, root, args.project, history=True)
+    pool.extend(brain.library_notes(root, args.project, query))
+    ranked = lexical.rank(pool, query, root=root, strict=True, limit=12)
+    selected, stats = evidence.select(pool, query, ranked)
+    with ledger(home) as db:
+        if not db or worklog.muted(home, session):
+            raise ValueError("No active lookup.")
+        if info["mode"] != mode:
+            raise ValueError("Recall mode changed. Request a new ticket.")
+        tags = info.pop("tags")
+        volatile = info.pop("volatile")
+        seen = set(tags)
+        if mode == "balanced" and not stats["conflicts"]:
+            seen.update(recent(db, session))
+        info["conflicts"] = max(info["conflicts"], stats["conflicts"])
+        info["related"] += stats["related"]
+        info["diverse"] += stats["diverse"]
+        info["verified"] = True
+        results, fresh = [], []
+        payload = {"results": results}
+        if info["conflicts"]:
+            payload["warning"] = WARNING
+        def encoded():
+            return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        for _, n, part in selected:
+            tag = passage_key(n.source, part)
+            if tag in seen:
+                info["duplicates"] += 1
+                continue
+            if info["delivered"] >= info["slots"]:
+                info["dropped"] += 1
+                continue
+            entry = dict(source=n.source, title=("Historical · " if n.kind == "handoff" else "") + n.title[:70], passage=brain.clipped(part, PREVIEW))
+            results.append(entry)
+            if len(encoded().encode()) + info["bytes"] > info["budget"]:
+                entry.pop("passage")
+            if len(encoded().encode()) + info["bytes"] > info["budget"]:
+                results.pop()
+                info["dropped"] += 1
+                continue
+            info["delivered"] += 1
+            if "passage" in entry:
+                fresh.append(tag)
+                volatile |= n.kind in ("task", "handoff", "decision")
+        if mode == "balanced" and not info["conflicts"]:
+            if row["cache_key"] and fresh and len(fresh) == len(results) and not info["dropped"]:
+                fresh.append(row["cache_key"])
+            remember(db, session, fresh, 120 if volatile or len(ranked) > 1 else CACHE_SECONDS)
+        output = encoded()
+        info["bytes"] += len(output.encode())
+        changed = db.execute("""UPDATE lookups SET status='searched',original=NULL,cache_key=NULL,
+                              constraints_hash=NULL,finished=?,hits=?,words=?,metrics=?
+                              WHERE ticket=? AND project=? AND session=? AND status IN ('pending','retry_requested')""",
+                             (int(time.time()), len(ranked), len(query.split()), json.dumps(info), args.ticket, target, session))
+        if changed.rowcount != 1:
+            raise ValueError("The active turn changed during search.")
+        print(output, flush=True)
+    import autonomy
+    try:
+        autonomy.search_result(home, args.project, session, output, len(results), args.ticket)
+    except (ValueError, OSError, sqlite3.Error):
+        pass
+
+
+def audit(home, project, limit=10, include_local=False):
+    with ledger(home) as db:
+        if db is None:
+            return []
+        rows = list(db.execute("""SELECT substr(ticket,1,8) AS ticket,client,issued,status,finished,hits,words,metrics
+                     FROM lookups WHERE project=? ORDER BY rowid DESC LIMIT ?""", (scope(project), min(500, limit))))
+        if include_local:
+            rows.extend(db.execute("SELECT issued,status,metrics FROM local_summary WHERE project=?", (scope(project),)))
+    records = []
+    for row in rows:
+        record = dict(row)
+        metrics = json.loads(record.pop("metrics") or "{}")
+        metrics.pop("tags", None)
+        metrics.pop("volatile", None)
+        record.update(metrics)
+        if record["status"] in PENDING and time.time()-record["issued"] >= LIFETIME:
+            record["status"] = "expired"
+        records.append(record)
+    return sorted(records, key=lambda x: -x["issued"])[:limit]
+
+
+def detail(root, args):
+    if args.offset < 0:
+        raise ValueError("Invalid offset.")
+    pool = recall.eligible_notes(brain, root, args.project, history=True)
+    if args.source.startswith("Library/"):
+        pool.extend(brain.library_notes(root,args.project,source=args.source))
+    for note in pool:
+        if note.source == args.source:
+            end = args.offset + 1200
+            print(json.dumps(dict(source=note.source, title=note.title[:100],
+                                  passage=note.body[args.offset:end],
+                                  next_offset=end if end < len(note.body) else None), ensure_ascii=False))
+            return
+    raise ValueError("Source unavailable for this project.")
+
+
+def run(root, args):
+    home = Path(__file__).resolve().parent
+    if root.resolve() != home / "Brain":
+        raise ValueError("Use the installed workspace's Brain folder.")
+    try:
+        if args.command == "agent-search":
+            return execute(home, root, args)
+        if args.command == "recall-detail":
+            return detail(root, args)
+        records = audit(home, args.project, args.limit)
+        if args.json:
+            print(json.dumps(records))
+        elif not records:
+            print("No recorded agent lookups.")
+        else:
+            for item in records:
+                when = datetime.fromtimestamp(item["issued"], timezone.utc).isoformat()
+                print(when, item["client"], item["ticket"], item["status"], "hits", item["hits"])
+    except sqlite3.Error as exc:
+        raise ValueError("Lookup ledger unavailable.") from exc

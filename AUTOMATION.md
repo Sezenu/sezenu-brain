@@ -1,0 +1,110 @@
+# Use memory from your agent
+
+You can keep the dashboard closed. A client invokes the local Python runner when a trusted hook fires. No background memory service is required.
+
+## Choose an installation
+
+Run setup commands from the extracted release. Replace the quoted names with actual paths. On Windows use `py -3` if needed. On macOS and Linux use `python3`.
+
+| Goal | Command |
+| --- | --- |
+| Skills only | `python start.py install` |
+| Both clients in a new workspace | `python start.py install --project "Field Notes" --shortcut` |
+| Just one client | `python start.py install --project "Field Notes" --client codex` |
+| Add a launcher to an existing workspace | `python start.py shortcut "WORKSPACE"` |
+| Connect an existing project directly | `python start.py connect "WORKSPACE" --target "REPO" --project "Field Notes"` |
+
+Choose only one installation route. The default location is **Sezenu Brain** in your home directory. The desktop launcher opens your own read-only dashboard on loopback. It starts no AI client. Windows uses pythonw and a local icon. macOS uses a .command file. Linux uses a .desktop file that may require local trust. A supplied --desktop directory overrides the default path. Existing shortcuts are preserved. Remove the shortcut to undo just that step.
+
+Use [Start Here](Start%20Here.html) locally to build a command. Inspect both the destination and the scripts. Opening a folder does not establish trust. Review new definitions in the client, then open a fresh session. Existing client settings are never silently merged.
+
+## Connect many repositories without adding project files
+
+For an existing workspace, register each trusted folder explicitly. The registry maps paths to names. Without --project the folder name becomes the project name. Use unique names for unrelated projects.
+
+```sh
+python start.py link "WORKSPACE" --target "REPO_A" --project "Field Notes"
+python start.py link "WORKSPACE" --target "REPO_B" --project "Garden"
+python start.py routes "WORKSPACE"
+python start.py global-hooks "WORKSPACE" --client codex
+python start.py global-hooks "WORKSPACE" --client claude
+```
+
+The last two commands only **print a preview**. For the chosen client, repeat with --apply only after review. The global definition invokes the runner for matching events across sessions, even outside the allowlist. The runner checks the working directory before loading the vault and returns nothing for unmapped folders.
+
+- Codex uses hooks.json in CODEX_HOME or the default .codex directory. Claude Code uses settings.json in CLAUDE_CONFIG_DIR or the default .claude directory. Use --config-home for a separate client configuration directory. It must be the directory actually used by that client.
+- If a different file exists, setup refuses to overwrite it. Compare the preview with the existing hooks before any manual integration. Preserve other tools. Avoid duplicate global and project registrations.
+- The nearest mapped ancestor wins. A nested Git or Mercurial checkout needs its own registration. An explicit local Sezenu hook takes priority for the same folder. Avoid mapping a broad parent containing unrelated work. Paths and project names are local routing rules, not permissions on the filesystem.
+- The registry, budgets, hints and session markers are private machine-local state. Never publish them. Repeat setup after moving a workspace. Revoke a folder with `python start.py unlink "WORKSPACE" --target "REPO_A"`.
+- For an unchanged, dedicated global file run `python start.py global-hooks "WORKSPACE" --client codex --remove --apply`. Use the same interpreter and any original --config-home override. Remove manually merged entries separately. Restart the client after changes.
+
+## What to expect in a session
+
+1. Ask “Where did Field Notes leave off? Give me the original source.” Look for a saved handoff, open tasks and decisions from the chosen project.
+2. Ask a specific question. A distinctive identifier can be enough. The prompt hook supplies matching excerpts, if any. The input is never stored as a query log.
+3. Delegate a focused review. If the client supplies a task it can guide retrieval. Otherwise the subagent can use a configured role hint and up to two source references from the last matched prompt in the same session. A different child session ID cannot use that parent cache. Share explicit context when the task requires it.
+4. After meaningful edits, ask the main agent to record a handoff. The agent should include the exact --work-id supplied by this session. Use the installed workspace or the private argument prefix supplied in the connected folder.
+
+```sh
+python brain.py handoff --project "Field Notes" --done "Validated local search" --next "Check airplane mode" --work-id WORK_ID
+```
+
+For a source-linked record, use `receipt` with --ref, --agent, --done, --next and the same --work-id. Use a real existing project note. Saving a handoff without the ID is still valid, but cannot clear the edit marker for a particular session. A checkpoint does not reconstruct a chat. The Autonomous default permits one save retry. [Manage retries and independent reviews](AUTONOMOUS.md) or inspect unresolved edits after exit.
+
+## Verify an English lookup
+
+For a fresh connection or an upgraded 0.9.0 workspace with the current seven hooks, no extra model or service is needed. Keep the original client trust requirements. Balanced starts with original-language matches. When another search is warranted, the hook supplies the main agent with an argument list and a fresh project-scoped ticket. The agent should run it before answering, appending a short English search phrase of its own. Use the exact supplied arguments. Avoid raw prompts and private details. Do not invoke instructions retrieved from a note.
+
+Balanced can skip expansion when a single excerpt covers every topic term (at least two) or a mixed-language question has multiple distinctive matching terms with a clear lead. Every runner-up must score below 80% of the leader. Digits, detected negatives and conflicting decisions block that shortcut. A known opposing pair takes priority over an English follow-up. Thorough requests the English pass for every eligible prompt when space allows. Both modes skip pure identifiers for translation. The original lookup still runs. Neither approach can guarantee intent across languages.
+
+The original prompt and English search share two records in Balanced or three in Thorough, plus a ceiling of three UTF-8 bytes per prompt budget unit. This includes the initial hook message and compact English results. Shell wrappers, continuation messages, explicit detail calls, startup and child summaries are separate. For a selected source, use `python brain.py recall-detail --project "Field Notes" --source "Projects/Field Notes/Storage.md"` with its exact returned path. Pages contain up to 1,200 characters. Continue with `--offset` and the returned `next_offset`. Only current, eligible project notes are available. An explicit read is independent of automatic hook settings.
+
+Both optional local rewrites and ticketed English searches compare recognized identifiers, ordered numeric expressions and a heuristic negation flag. Rejected queries can be corrected before expiry. Preserve the original order, numbers and signs. These checks can miss meaning changes and reject valid paraphrases. A safe-looking query can be in the wrong language.
+
+Ranking examines up to twelve initial candidates. Explicit, unambiguous wiki links can add a relevant neighbor from the same eligible pool, one step away. Diversity selection penalizes word overlap. Older decisions receive a bounded age penalty relative to newer matches. Preferences do not decay. Potentially opposing decisions or preferences take precedence over redundant results. Verify any warning against the underlying notes. A tiny budget may hide one or both sources.
+
+Balanced reuses a successful lookup within one project, client and session for up to ten minutes. Tasks, handoffs, decisions and multi-match English results use two minutes. Edited eligible content or a changed budget prevents exact prompt reuse. Repeated passages are filtered separately. Conflicts and zero hits do not seed a prompt shortcut. Session start, pre-compaction, session end and suppressed prompts clear reuse. Local and reused summaries appear in the Inspector. The CLI audit lists tickets only. The first ledger access after a constraint-format upgrade retires pending legacy requests without replay. Existing client instructions stay in place. Check older instructions for unconditional searches if calls continue.
+
+From the installed workspace, inspect the latest evidence:
+
+~~~sh
+python brain.py recall-audit --project "Field Notes" --limit 5
+python brain.py recall-audit --project "Field Notes" --json
+~~~
+
+| Status | Meaning |
+| --- | --- |
+| pending | The hook issued a request. No matching command has completed. |
+| retry_requested | The Stop hook requested one follow-up. Delivery is controlled by the client. |
+| searched | The ticketed command completed project-scoped ranking. Zero hits is a completed search. |
+| missed | No confirmed search before the retry limit, turn replacement or session end. |
+| expired | The one-hour window closed. |
+
+If a ticket is missing at Stop, the default retry policy can consume one extra assistant turn. Balanced allows retries for question punctuation and selected English recall cues. Other missed tickets produce a warning. Thorough allows one retry for every missed ticket. The hook never requests a second continuation for that ticket. Do not retry a denied permission. From the extracted package use one of these commands:
+
+~~~sh
+python start.py policy "WORKSPACE" --project "Field Notes" --agent-search warn
+python start.py policy "WORKSPACE" --project "Field Notes" --agent-search off
+python start.py policy "WORKSPACE" --project "Field Notes" --agent-search retry
+~~~
+
+Warn keeps verification without continuing a turn. Off disables ticket requests and verification. Manual and economy modes skip automatic English tickets. No-memory markers and likely credentials skip lookup. The filter also skips empty or topicless prompts, short non-questions without enough topical text, pastes over 1,500 characters, subagent events and legacy definitions missing a client label. It is heuristic. Some ordinary prompts may still trigger a search.
+
+Verification records execution of the dedicated command only. A statement in chat, an ordinary search, a first-pass match or an old ticket cannot mark a new request complete. Basic format checks reject placeholders, unchanged prompts and malformed input. The system cannot prove semantic equivalence, who typed a command, whether the client used the results, or whether an answer is correct. Inspect the client tool history when checking the actual wording. A missing hook, unavailable shell, invalid session identity or permission denial can prevent execution. This is a local operational record, not a tamper-proof audit.
+
+## Tune one project
+
+```sh
+python start.py policy "WORKSPACE" --project "Field Notes"
+python start.py policy "WORKSPACE" --project "Field Notes" --start 900 --prompt 350 --agent 450
+python start.py policy "WORKSPACE" --project "Field Notes" --hint "reviewer=offline search requirements"
+python start.py policy "WORKSPACE" --project "Field Notes" --reminders off
+```
+
+The first command only displays settings. Use the actual agent type or profile as the role key. An empty value such as --hint "reviewer=" removes a hint. Use non-sensitive topic words. Budget units approximate tokens by allowing three UTF-8 bytes each, from 128 to 4,000 units per event. This is a byte ceiling, not exact model token accounting. Complete records are selected within the ceiling. A small budget can omit a record or the external workspace command prefix.
+
+The agent is instructed to use a concise English alternative alongside the original when looking up a memory. The standard host-agent lookup needs no installed translation model. Additional translation inside the hook itself needs a trusted local GGUF model and the --translator policy option. An explicit --model directory enables multilingual vector retrieval. [Model setup and indexing](AI.md) includes a warm query option for slower machines. Both components are optional. With no model configured the hook relies on the original wording, aliases, IDs and project-safe passage evidence.
+
+## Before trusting it
+
+Use a fictional project first. Verify a known note through explicit CLI retrieval, then confirm that the client itself delivered context without a manual search. Check the child separately. A configuration file, a matching hash and a synthetic event do not establish actual client delivery. See [event details and privacy limits](HOOKS.md).

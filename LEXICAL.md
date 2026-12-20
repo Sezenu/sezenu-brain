@@ -1,0 +1,38 @@
+# Local lexical retrieval
+
+Search uses the notes the caller has already selected. It keeps no index, contacts no service and does not change the notes. Results contain a score relative to this query and pool, the original note and its highest-scoring passage. Equal scores preserve input order.
+
+The matcher folds Unicode case, accents and dash variants. It splits compounds at punctuation and keeps issue IDs such as `OPS-72` and 12-character hexadecimal task IDs intact. A full ID requires an exact match in the title, aliases, task ID or body. Several IDs request any of them. A family prefix such as `OPS-` can also find `OPS-72`.
+
+Short conversational requests in the default query language are filtered. Other scripts can be searched directly. When spellings differ, the matcher can use a shared stem or a single edit, including a transposition. These are heuristics. They can confuse related words and cannot translate text or reliably segment every script.
+
+Strict mode favors nearby evidence. A rare standalone term can qualify. Longer prompts require several terms in the same passage or its heading. Pasted text is reduced to at most 12 matched terms by document frequency. Repeating a term in one note cannot increase its frequency score.
+
+## Add aliases to one note
+
+Place a line in the Markdown body.
+
+    Aliases: night beacon | North Star | 北極星
+
+The matcher also recognizes a simple leading frontmatter block with an inline list or dash list under `aliases`. It treats those words as title text and excludes the metadata from quoted passages. It does not parse general YAML.
+
+## Add an optional vault glossary
+
+Create a UTF-8 file at `Brain/glossary.json`. Each row lists equivalent spellings, words or phrases. Any language is welcome.
+
+~~~json
+{
+  "groups": [
+    ["lighthouse", "phare", "灯台"],
+    ["polar star", "Polaris", "北極星"]
+  ]
+}
+~~~
+
+Use a distinct first term per group and avoid overlapping groups. The longest phrase wins. The first row wins if a spelling occurs twice. An alias can contain up to five tokens and 80 printable characters. Each row takes 2 to 24 entries. IDs are excluded. Only the first 256 rows are considered. Invalid rows are ignored. A malformed file, file over 64 KiB, linked path or multiply linked file disables glossary expansion.
+
+The Python helper `aliases(text, root=vault_path)` returns up to 12 alternatives in glossary order, excluding terms already present. It reads only the vault glossary. Changes take effect on the next call.
+
+## Search limits
+
+Ranking considers the first 16,000 query characters, up to 5,000 notes in input order and the first 65,536 body characters per note. It stops adding notes once the total reaches four million characters. Exact terms anywhere in the query window qualify. Approximate matching focuses on the first and last 80 distinct terms. Passage windows overlap and contain at most 205 characters of whitespace-normalized prose. For a note without prose the title is used. Only the supplied pool is searched. The caller remains responsible for privacy, eligibility and output budgets.

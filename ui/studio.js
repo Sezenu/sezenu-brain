@@ -93,12 +93,55 @@ function studio(){
   textElement('p','Check sharing with python brain.py profile show on a private screen.');
   if(features.editable){
    const name=features.editable;
-   textElement('p','Recall mode for '+name+' · controls future hook events.');
+   if(features.sessionReview)sessionReview(name);
+   textElement('p','Recall mode for '+name+' · Balanced is the default. Economy skips prompt search. Thorough requests every eligible English lookup. Manual turns hooks off.');
    const bar=actions();
-   for(const level of ['normal','economy','manual'])bar.append(button(level,async()=>{
-    try{const data=await api({action:'mode',project:name,level},lastTag);$('notice').textContent=data.result}
-    catch(error){$('notice').textContent=error.message}
-   }))
+   bar.classList.add('recallModes');
+   const selectMode=()=>{for(const item of bar.children)item.setAttribute('aria-pressed',String(item.dataset.mode===features.mode))};
+   for(const level of ['economy','balanced','thorough','manual']){
+    const item=button(level[0].toUpperCase()+level.slice(1),async()=>{
+     try{
+      const data=await api({action:'mode',project:name,level},lastTag);
+      features.mode=level;selectMode();$('notice').textContent=data.result
+     }catch(error){$('notice').textContent=error.message}
+    });
+    item.dataset.mode=level;bar.append(item)
+   }
+   selectMode();
+   continuityPanel(name);
+   textElement('h3','Memory Inspector');
+   const panel=textElement('div','');panel.className='memoryInspector';
+   panel.setAttribute('aria-live','polite');
+   async function inspectRecall(){
+    try{
+     const {records}=await api({action:'inspector',project:name},lastTag);
+     panel.replaceChildren();
+     if(!records.length){panel.textContent='No recall history for this project yet.';return}
+     records.forEach((r,index)=>{
+      const card=document.createElement('details');card.open=index===0;
+      const summary=document.createElement('summary');
+      const when=new Date(r.issued*1000).toLocaleString();
+      summary.textContent=[r.mode,r.status,when].filter(Boolean).join(' · ');
+      card.append(summary);
+      const list=document.createElement('dl');
+      const values=[['Client',r.client],['Original matches',r.original],['Local rewrites',r.translated],['Vector matches',r.semantic],['English matches',r.hits],
+       ['Duplicates skipped',r.duplicates],['Over budget',r.dropped],['Possible conflicts',r.conflicts],
+       ['Linked candidates',r.related],['Notes emitted',r.delivered],
+       ['Context bytes',r.budget ? r.bytes+' / '+r.budget : null],
+       ['Estimated tokens',r.budget ? '~'+Math.ceil(r.bytes/3) : null],
+       ['Pattern check',r.verified?'Passed':'Unchecked']];
+      for(const [label,value] of values){
+       if(value==null)continue;
+       const term=document.createElement('dt'),count=document.createElement('dd');
+       term.textContent=label;count.textContent=value;list.append(term,count)
+      }
+      card.append(list);panel.append(card)
+     })
+    }catch(error){panel.textContent=error.message}
+   }
+   actions().append(button('Refresh history',inspectRecall));
+   textElement('p','Search execution and output only. A match does not confirm the answer. Estimates use three bytes per token.');
+   inspectRecall()
   }
  }
 }

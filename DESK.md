@@ -70,3 +70,17 @@ python brain.py consolidate "Projects/Atlas/Storage.md" "Projects/Atlas/Requirem
 Maintenance flags older records, exact repeats and differing active claims under one title. These are candidates for review, not proof of factual contradictions. Keyword ranking gradually reduces the score of older entries by at most 15%. Open tasks and preferences are exempt. Nothing is removed. Use [decision history](DAILY.md) for explicit replacements.
 
 Explain prints the saved text, timestamp and matching references. Consolidate previews a synthesis based on your proposed summary. Add `--apply` to create a new linked note. Preserve the originals. The [discovery commands](AI.md) can propose links between existing files without modifying them.
+
+## Memory Inspector
+
+Open Settings in a live dashboard started with `--edit-project`. Refresh history after another prompt. The panel combines the latest local or reused summary with recent English tickets for that project. It shows up to five events. A standalone snapshot has no history.
+
+A match is a ranked candidate. A duplicate was skipped. A record can be omitted for space or sent with title and source only. Notes emitted counts records in the output, including compact references. A linked candidate can be selected and later omitted. Multiple channels can match the same note. The pattern check measures recognized constraints only. A completed search cannot establish what the assistant actually used. Context estimates divide output bytes by three and round up. Model tokenization and pricing vary.
+
+## Session Import
+
+[Start with one history group](SESSION-IMPORT.md#review-in-the-dashboard) to enable the private review panel in Settings. The normal dashboard and offline Explorer do not scan client history.
+
+## Session controls
+
+Open Settings in an editable installed dashboard. Hook Health summarizes observed events. Recent work shows pending work first and lets you open an older saved handoff or skip a reminder. Learning is enabled on fresh Autonomous projects. The inbox shows exceptions for manual review. Independent reviews use the agent workflow. See [continuity and retention](CONTINUITY.md).

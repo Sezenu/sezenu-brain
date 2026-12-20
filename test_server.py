@@ -13,7 +13,7 @@ class ServerTest(unittest.TestCase):
     def test_stdio(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp).resolve()
-            for file in ("brain.py", "memory_server.py"):
+            for file in ("brain.py", "memory_server.py", "retrieval.py", "lexical.py", "recall.py", "evidence.py"):
                 shutil.copyfile(Path(__file__).with_name(file), base / file)
             vault = base / "Brain"
             project = vault / "Projects" / "Demo"
@@ -31,7 +31,9 @@ class ServerTest(unittest.TestCase):
                 (project / "redirect").symlink_to(folder, target_is_directory=True)
             except OSError:
                 pass
-            (project / "one.md").write_text("# Caf\xe9\nneedle " + "x" * 8000, encoding="utf-8")
+            (project / "one.md").write_text("# Caf\xe9\nneedle " + "abc " * 1998 + "xxxxxxxx", encoding="utf-8")
+            (project / "optout.md").write_text("needle [no-memory] PRIVATE", encoding="utf-8")
+            (project / "sensitive.md").write_text("needle PRIVATE " + "x" * 8000, encoding="utf-8")
             for title, kind, digit in (("todo", "task", "1"), ("old", "task", "2"),
                                        ("receipt", "completion", "2")):
                 (project / (title + ".md")).write_text(

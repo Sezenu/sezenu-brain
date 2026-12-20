@@ -1,0 +1,311 @@
+{
+  "notes": [
+    [
+      "Commute rainwear",
+      "I keep a compact rain cape in my work locker because sudden showers are common on my commute."
+    ],
+    [
+      "Sunday meal prep",
+      "On Sunday evenings I make a large pot of chickpea stew to portion for weekday lunches."
+    ],
+    [
+      "Train window seat",
+      "When taking the intercity train, I choose a seat beside the glass so I can watch the landscape."
+    ],
+    [
+      "Plant watering log",
+      "I jot down when each houseplant gets watered in a small calendar by the kitchen."
+    ],
+    [
+      "Pottery class",
+      "I joined a beginner pottery class and enjoy shaping small cups more than plates."
+    ],
+    [
+      "Library novels",
+      "I borrow historical novels from the library and return them before the due date."
+    ],
+    [
+      "Spring lighthouse sketching",
+      "Every spring I take a day trip to a coastal town to sketch old lighthouses."
+    ],
+    [
+      "Bedtime routine",
+      "I leave my phone charging outside the bedroom and read a printed mystery before sleep."
+    ]
+  ],
+  "cases": [
+    {
+      "language": "ar",
+      "query": "أدوّن في تقويم صغير قرب المطبخ مواعيد العناية بنباتاتي المنزلية.",
+      "english": "small kitchen calendar houseplant care dates",
+      "target": 3,
+      "kind": "match"
+    },
+    {
+      "language": "ar",
+      "query": "أترك الهاتف موصولاً بالشاحن خارج غرفة النوم، ثم أقرأ قصة بوليسية مطبوعة قبل النوم.",
+      "english": "phone charging outside bedroom printed detective story before bed",
+      "target": 7,
+      "kind": "match"
+    },
+    {
+      "language": "de",
+      "query": "Am Sonntagabend bereite ich einen großen Kichererbseneintopf vor, damit ich mittags unter der Woche etwas Fertiges habe.",
+      "english": "Sunday evening chickpea stew weekday lunches",
+      "target": 1,
+      "kind": "match"
+    },
+    {
+      "language": "de",
+      "query": "Im Frühling mache ich einen Tagesausflug an die Küste und zeichne dort alte Leuchttürme.",
+      "english": "spring coastal day trip sketching old lighthouses",
+      "target": 6,
+      "kind": "match"
+    },
+    {
+      "language": "en",
+      "query": "At my entry-level ceramics workshop, forming tiny drinking vessels appeals to me more than making flat dishes.",
+      "english": "beginner ceramics workshop tiny drinking vessels flat dishes",
+      "target": 4,
+      "kind": "match"
+    },
+    {
+      "language": "en",
+      "query": "At night I charge my mobile in a different room, then read a whodunit on paper.",
+      "english": "charge phone another room paper whodunit before bed",
+      "target": 7,
+      "kind": "match"
+    },
+    {
+      "language": "en",
+      "query": "What should I check first if my bicycle's rear brake squeals after a rainy ride?",
+      "english": "bicycle rear brake squealing after rain first check",
+      "target": null,
+      "kind": "unrelated"
+    },
+    {
+      "language": "en",
+      "query": "What do I do when it rains on my commute, and where does my phone charge before bed?",
+      "english": "rainy commute routine phone charging place before bed",
+      "target": null,
+      "kind": "ambiguous"
+    },
+    {
+      "language": "en",
+      "query": "For a spring journey to the coast, should I draw the old towers or watch the countryside from a train seat?",
+      "english": "spring coast old tower sketching versus train countryside scenery",
+      "target": null,
+      "kind": "ambiguous"
+    },
+    {
+      "language": "en",
+      "query": "Which routine belongs to my Sunday lunch preparation: keeping track of plant care or returning a library book?",
+      "english": "Sunday lunch preparation chickpea stew plant care library book return",
+      "target": null,
+      "kind": "ambiguous"
+    },
+    {
+      "language": "es",
+      "query": "Para el trayecto diario al trabajo, guardo allí una prenda impermeable por si cae un chaparrón.",
+      "english": "daily commute raincoat work locker sudden downpour",
+      "target": 0,
+      "kind": "match"
+    },
+    {
+      "language": "es",
+      "query": "Cada primavera paso el día en una localidad costera dibujando sus viejas torres de señalización marítima.",
+      "english": "spring coastal town sketch old maritime signal towers",
+      "target": 6,
+      "kind": "match"
+    },
+    {
+      "language": "es",
+      "query": "¿Qué ingredientes necesito para preparar una tortilla de patatas para cuatro personas?",
+      "english": "tortilla de patatas ingredients for four people",
+      "target": null,
+      "kind": "unrelated"
+    },
+    {
+      "language": "fr",
+      "query": "Dans le train entre deux villes, je prends une place près de la vitre pour admirer le paysage.",
+      "english": "intercity train window seat admire scenery",
+      "target": 2,
+      "kind": "match"
+    },
+    {
+      "language": "fr",
+      "query": "J’emprunte à la bibliothèque des récits historiques et je les rapporte avant l’échéance.",
+      "english": "library historical narratives return before due date",
+      "target": 5,
+      "kind": "match"
+    },
+    {
+      "language": "it",
+      "query": "Durante il corso introduttivo di ceramica preferisco modellare piccole tazze invece di piatti.",
+      "english": "introductory ceramics course small cups instead of plates",
+      "target": 4,
+      "kind": "match"
+    },
+    {
+      "language": "it",
+      "query": "Prendo in prestito dalla biblioteca romanzi ambientati in epoche passate e li restituisco puntualmente.",
+      "english": "library historical novels return on time",
+      "target": 5,
+      "kind": "match"
+    },
+    {
+      "language": "ja",
+      "query": "平日の昼ごはん用に、日曜の夜はひよこ豆の煮込みをまとめて作っておく。",
+      "english": "Sunday night batch cooking chickpea stew weekday lunches",
+      "target": 1,
+      "kind": "match"
+    },
+    {
+      "language": "ja",
+      "query": "町から町へ向かう列車では、外の景色が見える側の席に座る。",
+      "english": "intercity train seat side with outside scenery",
+      "target": 2,
+      "kind": "match"
+    },
+    {
+      "language": "pl",
+      "query": "Każdej wiosny jadę na jeden dzień do nadmorskiej miejscowości, by naszkicować dawne latarnie morskie.",
+      "english": "spring seaside day trip sketching old lighthouses",
+      "target": 6,
+      "kind": "match"
+    },
+    {
+      "language": "pl",
+      "query": "Wieczorem ładuję komórkę poza pokojem, a przed zaśnięciem czytam kryminał w papierowym wydaniu.",
+      "english": "evening phone charging outside room paper crime novel bedtime",
+      "target": 7,
+      "kind": "match"
+    },
+    {
+      "language": "pl",
+      "query": "Jak ustawić ostrość aparatu, żeby zrobić zdjęcie gwiaździstego nieba?",
+      "english": "camera focus settings photograph starry sky",
+      "target": null,
+      "kind": "unrelated"
+    },
+    {
+      "language": "pt",
+      "query": "Deixo uma peça leve para me proteger da chuva guardada no armário do serviço, caso o tempo vire no caminho.",
+      "english": "light rainwear stored in work locker for commute",
+      "target": 0,
+      "kind": "match"
+    },
+    {
+      "language": "pt",
+      "query": "No domingo à noite faço uma panela grande de grão-de-bico para ter refeições prontas nos dias úteis.",
+      "english": "Sunday evening large chickpea stew weekday meals",
+      "target": 1,
+      "kind": "match"
+    },
+    {
+      "language": "it",
+      "query": "Tengo un impermeabile leggero nel mio armadietto al lavoro in caso di acquazzoni durante il tragitto.",
+      "english": "commute downpours lightweight raincoat work locker",
+      "target": 0,
+      "kind": "match"
+    },
+    {
+      "language": "it",
+      "query": "Segno su un piccolo calendario in cucina quando ho annaffiato le piante.",
+      "english": "kitchen calendar houseplants last watered",
+      "target": 3,
+      "kind": "match"
+    },
+    {
+      "language": "it",
+      "query": "Quali documenti servono per un primo appuntamento dal dentista?",
+      "english": "new dentist appointment documents to bring",
+      "target": null,
+      "kind": "unrelated"
+    },
+    {
+      "language": "it",
+      "query": "Annaffiare le piante",
+      "english": "houseplant watering dates kitchen calendar",
+      "target": 3,
+      "kind": "match"
+    },
+    {
+      "language": "ja",
+      "query": "日曜にひよこ豆の煮込みを作り置きする",
+      "english": "Sunday chickpea stew weekday lunches",
+      "target": 1,
+      "kind": "match"
+    },
+    {
+      "language": "zh",
+      "query": "春天去海边画旧灯塔",
+      "english": "spring coastal trip sketching old lighthouses",
+      "target": 6,
+      "kind": "match"
+    },
+    {
+      "language": "ar",
+      "query": "أشحن هاتفي خارج غرفة النوم وأقرأ قصة غموض مطبوعة قبل النوم",
+      "english": "phone charging outside bedroom printed mystery before sleep",
+      "target": 7,
+      "kind": "match"
+    },
+    {
+      "language": "ru",
+      "query": "Беру исторические романы в библиотеке и возвращаю их до срока",
+      "english": "library historical novels return before due date",
+      "target": 5,
+      "kind": "match"
+    },
+    {
+      "language": "es",
+      "query": "Guardo un impermeable compacto en mi taquilla del trabajo por si llueve durante el trayecto",
+      "english": "compact rain cape work locker commute sudden showers",
+      "target": 0,
+      "kind": "match"
+    },
+    {
+      "language": "nl",
+      "query": "Uitzicht vanuit de trein",
+      "english": "intercity train window seat watch landscape",
+      "target": 2,
+      "kind": "match"
+    },
+    {
+      "language": "el",
+      "query": "Στο αρχάριο μάθημα κεραμικής προτιμώ να πλάθω μικρά φλιτζάνια αντί για πιάτα",
+      "english": "beginner pottery class small cups instead of plates",
+      "target": 4,
+      "kind": "match"
+    },
+    {
+      "language": "fr",
+      "query": "livres empruntés",
+      "english": "library historical novels return before due date",
+      "target": 5,
+      "kind": "match"
+    },
+    {
+      "language": "de",
+      "query": "Fensterplatz Zug",
+      "english": "train window seat landscape",
+      "target": 2,
+      "kind": "match"
+    },
+    {
+      "language": "ko",
+      "query": "일요일 식사",
+      "english": "Sunday chickpea stew weekday lunches",
+      "target": 1,
+      "kind": "match"
+    },
+    {
+      "language": "pt",
+      "query": "vasos pequenos",
+      "english": "pottery class small cups plates",
+      "target": 4,
+      "kind": "match"
+    }
+  ]
+}

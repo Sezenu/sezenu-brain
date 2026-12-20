@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ("format", "core", "graph", "review", "studio", "navigation", "motion", "shared/choice", "shared/confirm", "boot")
+MODULES = ("format", "core", "graph", "review", "studio", "sessions", "continuity", "navigation", "motion", "shared/choice", "shared/confirm", "boot")
 
 
 def build():

@@ -4,7 +4,7 @@ Describe the task and the observable difference. Link the relevant issue if avai
 
 ## How to try it
 
-Include a minimal example using fictional data.
+Include a minimal example using fictional data. Give the question, expected match or abstention and one thing the agent must exclude. Distinguish simulated events from live sessions.
 
 ## Verification
 

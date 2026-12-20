@@ -14,10 +14,12 @@ import unicodedata
 from uuid import uuid4
 
 
-VERSION = "0.7.0"
+VERSION = "2.1.0"
 KINDS = ("note", "decision", "preference", "handoff")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_CONTEXT_RESULTS = 20
+VIEW_FILES = 5000
+VIEW_BYTES = 64 * 1024**2
 HUB_BODY = "[[Brain]]\n\nOpen backlinks for this project's notes and handoffs."
 MARKER = "<!-- sezenu-brain-v1 -->"
 WELCOME = f"""{MARKER}
@@ -134,9 +136,33 @@ def save(root, args):
         body += f"## Next\n\n{args.next}"
     else:
         title, kind, body, links = args.title, args.kind, args.body, args.link
+    if getattr(args, "alias", []):
+        aliases = list(dict.fromkeys(args.alias))
+        if len(aliases) > 12 or any(len(a) > 80 or "|" in a for a in aliases):
+            raise ValueError("Use at most twelve short aliases without the pipe character.")
+        body += "\n\nAliases: " + " | ".join(aliases)
+    work = getattr(args, "work_id", None)
+    if work:
+        import worklog
+        if not args.project:
+            raise ValueError("A work ID requires a project.")
+        worklog.validate(args.project, work)
+        if root.resolve() != Path(__file__).resolve().parent / "Brain" or worklog.muted(root.parent, work):
+            raise ValueError("Use an active installation with memory enabled.")
     result = save_note(root, project=args.project, title=title, kind=kind,
                        body=body, links=links, now=now)
     print(f"Saved: {result['source']}")
+    if work:
+        if args.command == "handoff":
+            worklog.acknowledge(root, args.project, work, result["source"])
+        import autonomy
+        import sqlite3
+        try:
+            item = autonomy.enqueue(root, args.project, work, result["source"])
+            if item:
+                print("Queued for independent memory review:", item)
+        except (OSError, ValueError, sqlite3.Error):
+            print("Saved, but review queue unavailable.", file=sys.stderr)
 
 
 def save_note(root, *, project, title, kind, body, links=(), now=None):
@@ -439,8 +465,25 @@ def exact_rank(pool, query):
     return sorted(hits, key=lambda pair: pair[0], reverse=True)
 
 
+def library_notes(root, project, query="", source=None, exact=False):
+    if (not project or root != Path(__file__).resolve().parent / "Brain"
+            or not (root.parent/".sezenu-state"/"workspaces.json").is_file()):
+        return []
+    import vault_library
+    return vault_library.records(root,project,query,source,exact=exact)
+
+
 def read_one(root, args):
     # Match real directory entries to exclude aliases and Windows short names.
+    if args.source.startswith("Library/"):
+        items = library_notes(root,args.project,source=args.source)
+        if not items:
+            raise ValueError("Unbound or unavailable library note.")
+        item = items[0]
+        print(json.dumps(dict(source=item.source,title=item.title,kind=item.kind,
+                              created=timestamp(item),text=item.body),ensure_ascii=False)
+              if args.json else f"{item.title} [{item.source}]\n{item.body}")
+        return
     parts = args.source.replace("\\", "/").split("/")
     if not parts[-1].lower().endswith(".md"):
         raise ValueError("Expected a vault-relative Markdown path.")
@@ -570,18 +613,21 @@ def retrieve(root, args):
     kind = getattr(args, "kind", None)
     exact = getattr(args, "exact", False)
     query = normalize(args.query) if exact else terms(args.query)
-    if (args.query or exact) and not query:
+    if (args.query or exact) and not query and (exact or not normalize(args.query)):
         raise ValueError("Try a more specific query.")
     include = None
-    if args.command == "search" and not exact and not blocked(root / ".sezenu-index.sqlite3") and (
+    model, english = getattr(args, "model", None), getattr(args, "english", None)
+    if exact and (model or english):
+        raise ValueError("Exact search cannot be combined with an encoder or a paraphrase.")
+    if args.command == "search" and not exact and not model and not english and (
             root / ".sezenu-index.sqlite3").is_file():
-        if str(Path(__file__).resolve().parent) not in sys.path:
-            sys.path.insert(0, str(Path(__file__).resolve().parent))
         import index_store
-        include = index_store.candidates(root, query)
+        include = index_store.candidates(root, query, raw=args.query)
     pool = sorted(notes(root, project, include=include), key=lambda n: n.created, reverse=True)
     if args.command in ("search", "context"):
         pool = current_notes(pool)
+        if args.query and args.project:
+            pool.extend(library_notes(root,args.project,args.query+" "+(english or ""),exact=exact))
     open_tasks = [n for n in tasks(pool) if n.status == "open"]
     if kind:
         pool = [n for n in pool if n.kind == kind]
@@ -602,13 +648,28 @@ def retrieve(root, args):
         pins.extend(preferences[:5])
     selected = {n.source for n in pins}
     remaining = [n for n in pool if n.source not in selected]
-    ranked = exact_rank(remaining, query) if exact else rank(remaining, query)
+    passages = {}
+    if not exact and args.query and (Path(__file__).parent / "retrieval.py").is_file():
+        import retrieval
+        results = retrieval.search(remaining, args.query, root=root, project=args.project,
+                                   model=model, english=english, limit=limit)
+        ranked = [(score, n) for score, n, _, _ in results]
+        for _, n, part, _ in results:
+            if not model and not english and len(query) == 1 and query[0] in terms(n.body):
+                continue
+            passages[n.source] = part
+        if not results and query and not model and not english:
+            import lexical
+            if not lexical.identifiers(args.query):
+                ranked = rank(remaining, query)
+    else:
+        ranked = exact_rank(remaining, query) if exact else rank(remaining, query)
     rows = []
     for note in pins + [n for _, n in ranked[:limit]]:
         pinned = note.source in selected
         rows.append(dict(source=note.source, title=clipped(note.title, 200), kind=note.kind,
                          created=timestamp(note), pinned=pinned,
-                         text=clipped(note.body, 2000) if pinned else excerpt(note, query, exact)))
+                         text=clipped(note.body, 2000) if pinned else (passages.get(note.source) or excerpt(note, query, exact))))
         if note.task_id:
             rows[-1].update(id=note.task_id, status=note.status or "done")
     if getattr(args, "json", False):
@@ -646,9 +707,12 @@ def main():
     add.add_argument("title", type=line)
     add.add_argument("--body", type=required, required=True)
     add.add_argument("--kind", choices=KINDS, default="note")
+    add.add_argument("--alias", type=line, action="append", default=[], help="Reviewed alternate name. Repeat as needed.")
     add.add_argument("--link", type=line, action="append", default=[])
     add.add_argument("--project", type=line)
+    add.add_argument("--work-id", help="Attribute and queue a scoped result for independent review.")
     handoff = commands.add_parser("handoff", help="Record progress and the next step.")
+    handoff.add_argument("--work-id", help="Opaque session reference supplied by the hook.")
     handoff.add_argument("--project", type=line, required=True)
     for field in ("done", "next", "decision"):
         handoff.add_argument("--" + field, type=required, required=field != "decision")
@@ -679,6 +743,8 @@ def main():
         read = commands.add_parser(command, help=help_text)
         if command != "recent":
             read.add_argument("query", type=required, **({"nargs": "?"} if command == "context" else {}))
+            read.add_argument("--english", type=line, help="Supplement the original with an English paraphrase.")
+            read.add_argument("--model", type=Path, help="Optional local encoder folder.")
             read.add_argument("--exact", action="store_true", help="Match consecutive normalized words.")
         read.add_argument("--project", type=line)
         read.add_argument("--kind", choices=KINDS + ("task", "completion"))
@@ -686,8 +752,20 @@ def main():
         read.add_argument("--limit", type=int, default=5,
                           help="Maximum ranked results, excluding pins (context caps this at 20).")
     if (Path(__file__).parent / "workspace_tools.py").is_file():
+        vectors = commands.add_parser("vector-index", help="Build or update private project passage embeddings.")
+        vectors.add_argument("--project", type=component, required=True)
+        vectors.add_argument("--model", type=Path, required=True)
+        vectors.add_argument("--refresh", action="store_true")
         if str(Path(__file__).resolve().parent) not in sys.path:
             sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import agent_lookup
+        agent_lookup.register(commands)
+        import continuity, learning, devices, autonomy, maintenance, memory_review
+        import engines, workspaces, vault_library
+        for module in (engines, workspaces, vault_library, continuity, learning, devices, autonomy, maintenance, memory_review):
+            module.register(commands)
+        import session_import
+        session_import.register(commands)
         import workspace_tools
         workspace_tools.register(commands)
         import insights
@@ -703,6 +781,28 @@ def main():
             save(root, args)
         elif args.command in ("brief", "weekly", "health", "timeline", "suggest", "ask", "dump", "decide", "activity"):
             insights.run(root, args)
+        elif args.command in ("workspace", "engine", "library", "continuity", "learning", "devices", "memory-review", "nightly", "autonomy"):
+            import sqlite3
+            try:
+                if root.resolve() != Path(__file__).resolve().parent / "Brain":
+                    raise ValueError("Use the installed workspace's Brain folder.")
+                {"workspace": workspaces, "engine": engines, "library": vault_library,
+                 "continuity": continuity, "learning": learning, "devices": devices,
+                 "memory-review": memory_review, "nightly": maintenance,
+                 "autonomy": autonomy}[args.command].run(root, args)
+            except sqlite3.Error as exc:
+                raise ValueError("Local state unavailable.") from exc
+        elif args.command == "session-import":
+            session_import.run(root, args)
+        elif args.command in ("agent-search", "recall-audit", "recall-detail"):
+            agent_lookup.run(root, args)
+        elif args.command == "vector-index":
+            import sqlite3
+            import vector_index
+            try:
+                print(json.dumps(vector_index.build(root, args.project, args.model, refresh=args.refresh)))
+            except (ImportError, sqlite3.Error) as exc:
+                raise ValueError("Cannot build vector cache. Check permissions and model dependencies.") from exc
         elif args.command == "index":
             import index_store
             import sqlite3
