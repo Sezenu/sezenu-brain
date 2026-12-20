@@ -4,6 +4,8 @@ A skill tells an assistant how to carry out a task. A hook runs a local command 
 
 The table below describes normal mode. [Choose how much runs](WORKFLOWS.md#choose-what-runs) or opt into [release notices](WORKFLOWS.md#release-notices). No automatic network request is enabled by default.
 
+For the optional [personal profile](DESK.md#private-profile), only explicitly allowed project names receive selected profile lines at session start. This is independent of manually shared Markdown preferences. People entries from the private profile are excluded. Review the assistant provider before enabling either kind of sharing.
+
 ## Connect a private workspace
 
 Run these commands from the verified release directory. Replace `"My workspace"` with the actual installed path. The quotes protect spaces in paths.

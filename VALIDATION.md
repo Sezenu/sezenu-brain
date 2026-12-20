@@ -1,5 +1,15 @@
 # What has been checked
 
+## 0.6.0 local preview
+
+- The staged Linux package passed 20 focused checks with networking disabled, including synthetic model routing, local connectors, optional tools, hooks and MCP. Several match the Windows checks below.
+- An upgrade from the 0.5.0 local preview preserved a source and returned it through keyword discovery. A simulated startup injected an approved profile line for one project and omitted it for the other.
+- A browser edit persisted in the temporary project. The browser exported a 36-note animated SVG from the fictional workspace. The only text in the downloaded SVG was the brand and count.
+
+- A fresh temporary installation contained 20 skills per client. Browser inspection covered Brain Replay, creating a task, moving it to In progress and a lexical serendipity result. No active user profile was changed.
+- Nineteen focused Windows tests passed across optional tools, local connector fixtures, setup, dashboard boundaries and clients. Inputs included a synthetic PPTX, a reviewed mobile file imported into a temporary vault, profile sharing and an isolated edit. The local encoder fixtures use synthetic vectors.
+- Network extractors, OCR, Whisper, embeddings and generated answers have not been validated end to end with real external content or installed models. No public deployment, live Telegram, phone, proxy, browser extension installation, native Mac or real assistant session was used.
+
 ## 0.5.0 local preview
 
 - The offline Python 3.11 Linux container passed 15 checks across dashboard access, dump preview, setup, client configuration, simulated hook events and MCP. The live browser view updated after another receipt without a page reload.

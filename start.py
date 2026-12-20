@@ -16,6 +16,8 @@ from clients import install_runtime, manage, runtime_files
 
 INSTRUCTIONS = """# Sezenu Brain workspace
 
+Use brain-discover for local search, brain-profile for consent-based sharing,
+brain-synthesis for linking source notes, and brain-capture for explicit collection.
 For a morning brief use brain-brief. Use brain-dump for a reviewed capture,
 brain-review for weekly work and brain-history for changing decisions.
 Use the local brain skills for project recall, task tracking, saved decisions,
@@ -50,6 +52,7 @@ other than the one the user is working on.
 ENGINE = Path(__file__).with_name("brain.py")
 # Add each released engine's LF-normalized digest when preparing its successor.
 PREVIOUS_ENGINES = {
+    "dc5b67febef30754a7eea69fded7dde366d82dd411bdc68f97718d5a68e910d3",  # 0.5 preview
     "7b810ba4d421c255830ceeb26f7bc774121eaebeb7ccf0833674812fc6d2dff5",  # 0.4 preview
     "22527f35f3518e29f561178e603e8a98dc6124acca414a420f78d3dcc2fe58d6",  # 0.3
     "7530a2d5d530b4293d49b369fbedef58e5cede335de7e383c299dcd9e1c90205",  # 0.2

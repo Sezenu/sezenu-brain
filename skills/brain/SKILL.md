@@ -13,7 +13,7 @@ Check any context already supplied by a hook. Run `python brain.py context --pro
 - What remains open, including unresolved decisions.
 - The single best next action.
 
-Use brain-recall for a focused question, brain-tasks for commitments, brain-save for durable information, and brain-handoff after meaningful work. Use brain-audit when a note may be stale. For a broken setup use brain-doctor. Use brain-update only when the user requests an update.
+Use brain-discover for related knowledge, brain-profile for consent-based sharing, brain-capture for documents or media and brain-synthesis for consolidation. Use brain-recall for a focused question, brain-tasks for commitments, brain-save for durable information, and brain-handoff after meaningful work. Use brain-audit when a note may be stale. For a broken setup use brain-doctor. Use brain-update only when the user requests an update.
 
 Use brain-brief for today, brain-dump for unstructured input, brain-review for health and weekly review, and brain-history for prior decisions. Use brain-welcome for onboarding, brain-import for reviewed exports, brain-inbox for sources and brain-receipt for outcomes with project references.
 

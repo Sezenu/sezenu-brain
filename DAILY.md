@@ -1,6 +1,6 @@
 # From a first decision to a weekly review
 
-Run these examples from an installed workspace. Use a disposable project for practice. Assistant skills are optional.
+Read [workspace and edit controls](DESK.md), [optional AI](AI.md) and [source adapters](CAPTURE.md) for the additional 0.6 capabilities. Run these examples from an installed workspace. Use a disposable project for practice. Assistant skills are optional.
 
 ## Open your notebook
 

@@ -6,13 +6,26 @@
 
 [Try the demo](#try-it-without-an-account) · [Install](#install) · [Daily workflows](DAILY.md) · [Skills](skills/README.md) · [Help](SUPPORT.md)
 
-Local preview 0.5.0 · Windows / macOS / Linux · Python 3.11+ · [MIT](LICENSE)
+Local preview 0.6.0 · Windows / macOS / Linux · Python 3.11+ · [MIT](LICENSE)
 
 ## Try it without an account
 
 Open the bundled **[Explorer.html](Explorer.html#demo)** in your browser. Choose **Try demo** if the sample is not already open. In **Ask**, enter *Why did we choose blue ink?* Select the result to read the note behind the answer. Follow **Contrast check** to see what the printer still needs to verify.
 
 **Open vault** lets you explore your own folder instead. The sample never enters your notebook.
+
+## Explore more
+
+Open [**Workspace → Brain Replay**](Explorer.html#replay) to watch recorded notes join the graph. Export an animated SVG without the note text. [View a sample export](replay.svg). Select **Why do I know this?** on a note to inspect its source, dates and relationships.
+
+| Choose | What you get |
+| --- | --- |
+| [Core](DESK.md) | Projects, inbox, people, ideas, task editing by explicit opt-in and a private profile |
+| [Local AI](AI.md) | Optional multilingual retrieval, hybrid ranking and local chat |
+| [Capture](CAPTURE.md) | Articles, repositories, presentations, transcripts and screenshot text |
+| [Connectors](CONNECTORS.md) | Chrome, a mobile share target, iOS Shortcuts instructions and Telegram intake |
+
+No model is downloaded during setup. Use the core on its own or enable one capability at a time.
 
 ## Install
 
@@ -63,7 +76,7 @@ Run `python dashboard.py` from your installed workspace for a read-only live vie
 
 | Tool | Connection |
 | --- | --- |
-| Claude Code and Codex | [16 workspace skills](skills/README.md) and [optional hooks](HOOKS.md) |
+| Claude Code and Codex | [20 workspace skills](skills/README.md) and [optional hooks](HOOKS.md) |
 | Other local assistants | [Read-only MCP](MCP.md) or a [terminal brief](WORKFLOWS.md#connect-another-assistant) |
 | Web assistants | [Reviewed exports](WORKFLOWS.md#bring-your-history) |
 | Obsidian | Open **Brain** as a vault. No plugin required. |

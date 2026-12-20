@@ -1,0 +1,14 @@
+{
+  "name": "Sezenu Brain Inbox",
+  "short_name": "Brain Inbox",
+  "display": "standalone",
+  "start_url": "/",
+  "scope": "/",
+  "icons": [{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"}],
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {"title":"title", "text":"text", "url":"url"}
+  }
+}

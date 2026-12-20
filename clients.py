@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 SKILLS = ("brain", "brain-recall", "brain-save", "brain-handoff", "brain-tasks",
           "brain-audit", "brain-doctor", "brain-update", "brain-welcome",
           "brain-import", "brain-inbox", "brain-receipt", "brain-brief",
-          "brain-dump", "brain-review", "brain-history")
+          "brain-dump", "brain-review", "brain-history", "brain-discover", "brain-profile", "brain-capture", "brain-synthesis")
 CLIENTS = {
     "claude": (".claude", ".claude/settings.local.json"),
     "codex": (".agents", ".codex/hooks.json"),
@@ -37,7 +37,7 @@ def checked(root, relative):
 def runtime_files():
     for filename in ("integrations.py", "memory_server.py", "workspace_tools.py", "index_store.py",
                      "Explorer.html", "capture.py", "release_info.py", "insights.py",
-                     "dashboard.py", "evaluate.py"):
+                     "dashboard.py", "evaluate.py", "collect.py", "semantic.py", "extensions.py", "desk.py"):
         yield filename, (HERE / filename).read_bytes()
     for name in SKILLS:
         raw = (HERE / "skills" / name / "SKILL.md").read_bytes()
