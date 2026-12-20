@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0
+
+- Stage the verified stable package with one prompt. Preview a first project, review an update or restore a backup to a new folder.
+- Run a disposable client trial before and after a source edit. Check the returned citation and the English lookup independently.
+- Index safe aliases from JSON front matter in new Markdown snapshots. Keep those labels out of the quoted body. Existing snapshots keep their original index until imported again under a new name.
+- Group application code, guides, examples and tests. The root start.py and brain.py commands stay available. Installed workspaces keep the existing layout.
+
 ## 2.1.0
 
 - Compare original queries, supplied translations and observed rewrites locally. Exercise both directions of a simulated session handoff.
@@ -10,7 +17,7 @@
 
 ## 2.0.1
 
-This release brings together the changes since 0.3.0. Read the [Autonomous defaults](AUTONOMOUS.md) before connecting agents and the [upgrade instructions](SETUP.md#update-an-existing-workspace) before replacing a previous installation.
+This release brings together the changes since 0.3.0. Read the [Autonomous defaults](docs/AUTONOMOUS.md) before connecting agents and the [upgrade instructions](docs/SETUP.md#update-an-existing-workspace) before replacing a previous installation.
 
 - Keep eligible sentences from mixed-content summaries and independent sections from longer documents. Preserve record-level privacy and opt-out exclusions.
 - Index long projections in overlapping pages. Existing archives stay pinned until a fresh collection is explicitly approved.
@@ -65,7 +72,7 @@ The intermediate versions are milestones in this package. They were not publishe
 ## 0.9.0 · Local preview
 
 - Search the original topic and an English paraphrase together. Save optional aliases and bring your own glossary.
-- Retrieve passages by exact identifiers, distinctive words, nearby spelling and rare terms in long input. Review [matching limits](LEXICAL.md).
+- Retrieve passages by exact identifiers, distinctive words, nearby spelling and rare terms in long input. Review [matching limits](docs/LEXICAL.md).
 - Optional local query rewriting, multilingual passage indexing, incremental rebuilds and a temporary warm encoder.
 - Compare positive, unrelated and ambiguous inputs across ten languages in a self-contained evaluation.
 
@@ -74,7 +81,7 @@ The intermediate versions are milestones in this package. They were not publishe
 - Project-specific startup summaries, subagent recall, optional local semantic retrieval and separate budgets for each event.
 - A folder registry for opt-in global hooks. Unknown projects receive no context. Local hook registration and global installation remain separate.
 - Non-blocking reminders after recognized edits. Pair a saved handoff or receipt with its session ID using --work-id.
-- Optional desktop shortcuts and an interactive installation command builder. [Guide](AUTOMATION.md)
+- Optional desktop shortcuts and an interactive installation command builder. [Guide](docs/AUTOMATION.md)
 
 ## 0.7.0 · Local preview
 
@@ -98,7 +105,7 @@ The intermediate versions are milestones in this package. They were not publishe
 - The offline Explorer separates personal folders and the Harbor demo. The optional local dashboard follows your installed vault.
 - Ask for passages, explore suggested connections and review the week, handoffs, old decisions and possible gaps.
 - Save explicit decision replacements, split rough notes, attribute receipts and capture documents or captioned videos.
-- Four more workspace skills and a reproducible local recall check. [Usage and limits](DAILY.md)
+- Four more workspace skills and a reproducible local recall check. [Usage and limits](docs/DAILY.md)
 
 ## 0.4.0 · Local preview
 
@@ -111,19 +118,19 @@ The intermediate versions are milestones in this package. They were not publishe
 
 ## 0.3.0 · 20 December 2026
 
-[Download](https://github.com/Sezenu/sezenu-brain/releases/tag/v0.3.0) · [Upgrade](SETUP.md#update-an-existing-workspace)
+[Download](https://github.com/Sezenu/sezenu-brain/releases/tag/v0.3.0) · [Upgrade](docs/SETUP.md#update-an-existing-workspace)
 
-- Eight [workspace skills](skills/README.md) for Claude Code and Codex, plus [opt-in project hooks](HOOKS.md) for automatic recall and source-only checkpoints.
+- Eight [workspace skills](skills/README.md) for Claude Code and Codex, plus [opt-in project hooks](docs/HOOKS.md) for automatic recall and source-only checkpoints.
 - A fictional playground with a decision, handoff and open task. Try a fresh session without exposing personal notes.
 - Project task IDs, completion receipts, open tasks in context and full-note reading by relative path.
-- Four [read-only MCP tools](MCP.md) for compatible local clients.
-- [Windows and macOS launchers and a Linux shell entry point](PLATFORMS.md). Windows and Linux exercised. Native macOS validation remains open.
+- Four [read-only MCP tools](docs/MCP.md) for compatible local clients.
+- [Windows and macOS launchers and a Linux shell entry point](docs/PLATFORMS.md). Windows and Linux exercised. Native macOS validation remains open.
 
 Updating does not opt you into hooks or change global client settings. Existing notes, local instructions and the original no-hook CLI remain usable.
 
 ## 0.2.0 · 20 December 2026
 
-[Download the release](https://github.com/Sezenu/sezenu-brain/releases/tag/v0.2.0) · [Upgrade an existing workspace](SETUP.md#update-an-existing-workspace)
+[Download the release](https://github.com/Sezenu/sezenu-brain/releases/tag/v0.2.0) · [Upgrade an existing workspace](docs/SETUP.md#update-an-existing-workspace)
 
 - Explore the Harbor notebook or your own Markdown files in a standalone, offline [Explorer](https://github.com/Sezenu/sezenu-brain/releases/latest/download/Explorer.html). Follow links in both directions, search titles and text, and focus on a note's neighbors.
 - Search for a phrase, filter decisions and handoffs by kind, list recent notes or read structured JSON. Context output now caps long pinned notes and the number of results.

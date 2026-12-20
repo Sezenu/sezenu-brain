@@ -10,8 +10,8 @@ Do not put private information or exploit details in public issues, discussions 
 
 On macOS and Linux, new workspace and vault roots request owner-only permissions. Existing directories retain their permissions. Check access on shared computers, especially for pre-existing folders and backups.
 
-- Hooks are local command execution. Inspect generated commands, keep target settings out of shared repositories, and only trust your own workspace and projects. The startup context can include shared preferences. The prompt hook can read the submitted prompt. Neither writes the prompt to the vault. The independent checkpoint events write relative handoff paths and task IDs. See [hook scope](HOOKS.md).
-- [MCP access](MCP.md) is read-only for the selected project. This is still permission to read the project's notes. Review the client provider's data handling and disconnect the server when it is no longer needed.
+- Hooks are local command execution. Inspect generated commands, keep target settings out of shared repositories, and only trust your own workspace and projects. The startup context can include shared preferences. The prompt hook can read the submitted prompt. Neither writes the prompt to the vault. The independent checkpoint events write relative handoff paths and task IDs. See [hook scope](docs/HOOKS.md).
+- [MCP access](docs/MCP.md) is read-only for the selected project. This is still permission to read the project's notes. Review the client provider's data handling and disconnect the server when it is no longer needed.
 
 - The notebook and its backups are unencrypted local files. Device backups, synced directories and editor plugins can create other copies. Use a private directory and your device's access controls.
 - The assistant you choose may transmit text to its provider. The project filter limits retrieval results, but it does not sandbox an assistant with filesystem access. Review tool permissions.
@@ -36,7 +36,7 @@ The ledger does not store prompt text, English phrases, passage text or source p
 
 ## Agent automation
 
-Global registration is opt-in and receives events outside the allowlist to determine scope. The local runner returns early for unknown directories. Do not register a broad home or projects folder. The private registry contains absolute paths. Session files include hashed identifiers and empty status markers. They are not encrypted. A missing prompt, missing identifier or invalid client event cannot establish an opt-out. Use manual mode or disconnect before sensitive work. The setup does not replace unrelated settings. Review [automation limits](AUTOMATION.md) and client hooks independently.
+Global registration is opt-in and receives events outside the allowlist to determine scope. The local runner returns early for unknown directories. Do not register a broad home or projects folder. The private registry contains absolute paths. Session files include hashed identifiers and empty status markers. They are not encrypted. A missing prompt, missing identifier or invalid client event cannot establish an opt-out. Use manual mode or disconnect before sensitive work. The setup does not replace unrelated settings. Review [automation limits](docs/AUTOMATION.md) and client hooks independently.
 
 ## Optional live dashboard
 
@@ -49,7 +49,7 @@ Open only trusted documents. PDF text extraction uses an optional third-party pa
 - The optional SQLite cache contains private terms and filenames. Rebuild it after deleting sensitive material. Previous backups can still contain that material.
 - The bridge and external-folder startup message can reveal absolute paths to your assistant. Never paste a bridge into a public issue. Use a separate account or workspace where appropriate.
 - Imports and caption capture can bring untrusted text into recall. Preview the files yourself. Pattern matching cannot guarantee redaction.
-- Optional version notices and the explicit check command query the GitHub release API without uploading notes. Startup checks default to off. Control them in [Everyday workflows](WORKFLOWS.md#release-notices).
+- Optional version notices and the explicit check command query the GitHub release API without uploading notes. Startup checks default to off. Control them in [Everyday workflows](docs/WORKFLOWS.md#release-notices).
 
 ## Recall metadata
 
@@ -57,11 +57,11 @@ The project-scoped Inspector reads local counters through the editable dashboard
 
 ## Session history
 
-[Session Import](SESSION-IMPORT.md) requires explicit local source folders. Use a private screen. Treat every candidate as untrusted. Scans may expose excerpts to the local terminal or the authenticated dashboard. A selected excerpt becomes a regular note accessible to subsequent assistant sessions. Closing the preview does not remove saved notes. No source folders are accepted from browser input.
+[Session Import](docs/SESSION-IMPORT.md) requires explicit local source folders. Use a private screen. Treat every candidate as untrusted. Scans may expose excerpts to the local terminal or the authenticated dashboard. A selected excerpt becomes a regular note accessible to subsequent assistant sessions. Closing the preview does not remove saved notes. No source folders are accepted from browser input.
 
 ## Session history and recovery
 
-Continuity records contain opaque work IDs, client labels, event times, statuses and saved source paths. They survive client exit. No automatic expiry is claimed for this ledger. Treat local review evidence, queue metadata, grants and work IDs as sensitive. Work IDs alone cannot claim reviews. A process controlling the local files can still bypass these safeguards. Review history and performance counters may persist after notes change. [Learning Inbox](CONTINUITY.md) is enabled by default for new Autonomous connections. It can store excerpts. Read [the agent workflow](AUTONOMOUS.md) before enabling hooks. A correction may contain private information. Review locally before approving it. Recovery directories for device exchange and configuration changes retain original files and can contain sensitive settings. Store them privately. A synchronized parent can replicate a hidden recovery directory. The automatic filters cannot guarantee removal of sensitive content. Backups of the Brain directory alone do not preserve machine-local state.
+Continuity records contain opaque work IDs, client labels, event times, statuses and saved source paths. They survive client exit. No automatic expiry is claimed for this ledger. Treat local review evidence, queue metadata, grants and work IDs as sensitive. Work IDs alone cannot claim reviews. A process controlling the local files can still bypass these safeguards. Review history and performance counters may persist after notes change. [Learning Inbox](docs/CONTINUITY.md) is enabled by default for new Autonomous connections. It can store excerpts. Read [the agent workflow](docs/AUTONOMOUS.md) before enabling hooks. A correction may contain private information. Review locally before approving it. Recovery directories for device exchange and configuration changes retain original files and can contain sensitive settings. Store them privately. A synchronized parent can replicate a hidden recovery directory. The automatic filters cannot guarantee removal of sensitive content. Backups of the Brain directory alone do not preserve machine-local state.
 
 ## Local exclusions
 
