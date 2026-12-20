@@ -8,6 +8,8 @@
 | Connect assistants | [Hooks](HOOKS.md) · [Connections](CONNECTIONS.md) · [MCP](MCP.md) · [Live check](LIVE.md) |
 | Work across repositories | [Workspaces](WORKSPACES.md) · [Engines](ENGINES.md) · [Skills](../skills/README.md) |
 | Use memory | [Daily](DAILY.md) · [Command line](GUIDE.md) · [Workflows](WORKFLOWS.md) · [Continuity](CONTINUITY.md) |
+| Recover a session | [Coverage and recovery](COVERAGE.md) · [Discussion drafts](DISTILL.md) |
+| Share context selectively | [Repository wiki](WIKI.md) · [Cross-project lessons](LESSONS.md) |
 | Configure automation | [Autonomous](AUTONOMOUS.md) · [Recall policy](AUTOMATION.md) · [Local exclusions](../SECURITY.md#local-exclusions) |
 | Bring your material | [Session import](SESSION-IMPORT.md) · [Capture](CAPTURE.md) · [Connectors](CONNECTORS.md) |
 | Explore notes | [Dashboard](DESK.md) · [Obsidian](OBSIDIAN.md) |

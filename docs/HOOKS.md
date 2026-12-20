@@ -106,3 +106,11 @@ If the shell works, review and run the exact `codex.runtime_check_argv` from the
 ## Shell changes
 
 Fresh connections can pair shell events by tool ID. The observer compares file metadata before and after a command, including failed commands when the client reports them. It keeps no command, tool output, file body or diff. Changes are evidence of activity in a window, not proof of authorship. Missing IDs, incomplete scans, ignored folders and unchanged metadata can hide edits. Review the [merge preview](CONNECTIONS.md) to update older event definitions.
+
+## Discussion and recovery events
+
+Folder ownership is client-specific. If a child directory has only a local Codex connection, a Claude global route can still belong to the parent. Register the child folder explicitly for both clients when project boundaries matter. Wiki discovery excludes a nested documentation folder with either client's own local connection.
+
+A main-session prompt can refresh the work ID even when startup was missed. Autonomous learning checks eligible statements immediately so a missing end event does not lose an already staged [draft](DISTILL.md). The next startup may suggest a [recovery check](COVERAGE.md). Never infer a completed task from this hint.
+
+Main-session prompts can also receive short, separately labeled [wiki](WIKI.md) and [lesson](LESSONS.md) excerpts. They share the overall byte allowance with engine guidance and ordinary recall. Each is optional, is off by default and may be omitted when space is limited. They are not passed directly to a child by these hooks.

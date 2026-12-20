@@ -1,5 +1,11 @@
 # What has been checked
 
+## 2.3.0
+
+Windows checks use a disposable installation, fictional project folders and local hook payloads. The session exercise submits a discussion without a file edit or clean end event, starts another session, recovers the draft by work ID and explicitly publishes it. A second case checks opt-out through session end. A two-project case verifies that wiki and lesson excerpts arrive within the prompt budget and disappear after unlinking or revoking access.
+
+These are local worker and CLI checks. They cannot establish client delivery, the quality of every summary, accurate recall in every language or complete detection of sensitive content. Earlier live results below apply to their stated versions.
+
 ## 2.2.0
 
 On Windows, fresh Claude Code sessions used a fictional non-English question with an English decision. Both the initial and edited trials returned the current random code and exact path, and recorded a completed lookup with hits. Synthetic startup checks kept the target out of the initial context. The trial used scoped client settings and a restricted command tool. The live prompt was a separate translation of the fixture. An earlier trial included the answer at startup and is excluded from this result. No real notebook content was sent.

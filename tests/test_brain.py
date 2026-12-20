@@ -37,7 +37,7 @@ class BrainTests(unittest.TestCase):
         return json.loads(self.cli(*args, "--json"))
 
     def test_version_and_empty(self):
-        self.assertEqual(self.cli("--version").strip(), "2.2.0")
+        self.assertEqual(self.cli("--version").strip(), "2.3.0")
         self.assertEqual(self.rows("recent"), [])
         self.assertIn("No projects", self.cli("projects"))
         self.cli("recent", "--limit", "0", status=2)

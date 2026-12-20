@@ -34,9 +34,22 @@ Connect a disposable project called **Atlas** during setup, or replace Atlas bel
 
 ![A search reveals the note behind a decision.](assets/recall.gif)
 
+## Recover a conversation
+
+A design discussion can change the plan before anyone edits a file. With Autonomous learning enabled, short eligible statements enter a [private review queue](docs/DISTILL.md). Review a draft before publishing it. Full transcripts stay out of this workflow.
+
+From the installed workspace, find the work ID and inspect [what survived](docs/COVERAGE.md).
+
+```sh
+python brain.py coverage --project Atlas
+python brain.py recover --project Atlas --work WORK_ID
+```
+
 ## One notebook, many projects
 
 [Link a folder](docs/WORKSPACES.md) where you already work. [Bind a guide](docs/ENGINES.md) to that project. A design question can surface a style guide while a release question points to a checklist. Check the cited file before acting.
+
+[Enable wiki excerpts](docs/WIKI.md) for a linked folder, or [share one reviewed lesson](docs/LESSONS.md) with another project. Both are off by default.
 
 ![Two projects use separate guides. One agent hands off work and another checks the source before approval.](assets/handoff.svg)
 

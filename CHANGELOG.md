@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.0
+
+- Capture eligible discussion excerpts for review even when no file changed. A host assistant can propose a concise summary in the conversation language.
+- Recover one interrupted session by work ID. Check pending drafts, prior handoffs and outstanding edits without marking the work complete.
+- See which sessions the hooks actually observed and where records may be missing.
+- Read relevant lines from a linked repository wiki with explicit permission for that folder.
+- Share a reviewed lesson with one project. The original source stays outside the destination’s lesson results.
+
+**Upgrade note.** Autonomous projects with learning enabled can retain additional short excerpts. Review [retention and controls](docs/DISTILL.md) before connecting. Wiki excerpts and lessons require separate opt-in. Existing notebook files stay in place.
+
 ## 2.2.0
 
 - Preserve destination permissions when staging Windows runtime updates. Stop on conflicting file permissions before replacing the affected file.

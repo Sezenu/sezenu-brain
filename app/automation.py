@@ -233,6 +233,8 @@ def manage(args):
     if args.action == "unlink":
         if name not in mapping:
             raise ValueError("This folder is not registered.")
+        import wiki_bridge
+        wiki_bridge.revoke(home, mapping[name], target)
         del mapping[name]
     else:
         if (not target.is_dir() or target == Path.home().resolve() or target == Path(target.anchor)

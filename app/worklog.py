@@ -136,11 +136,11 @@ def remember_matches(home, work, context):
         automation.write(marker(home, work, "focus"), ids)
 
 
-def privacy(home, project, work, suppressed):
+def privacy(home, project, work, suppressed, *, preserve_window=False):
     toggle(marker(home, work, "muted"), suppressed)
     drop_shell(home, work)
     clear_focus(home, work)
-    if suppressed:
+    if suppressed and not preserve_window:
         continuity.suppress(home, project, work)
         clear(home, work)
 

@@ -175,6 +175,26 @@ def startup(root, vault, project, work, parallel, reminders, limit):
     return [essential + "\nUse brain-save."], False
 
 
+def project_context(home, project, cwd, prompt, room):
+    """Budget approved auxiliary sources separately from the ticketed lookup."""
+    import sqlite3
+    import shared_lessons
+    import wiki_bridge
+    blocks = []
+    for reader, args in ((wiki_bridge.context, (home, project, cwd, prompt)),
+                         (shared_lessons.context, (home, project, prompt))):
+        if room < 80:
+            break
+        try:
+            block = reader(*args, min(300, room))
+            if block and len(block.encode()) <= room:
+                blocks.append(block)
+                room -= len(block.encode()) + 1
+        except (ValueError, OSError, sqlite3.Error):
+            continue
+    return blocks
+
+
 def handle(args, payload, event, root, project, mode, work, client):
     import agent_lookup
     import automation
@@ -202,7 +222,16 @@ def handle(args, payload, event, root, project, mode, work, client):
                 pass
         if not suppressed and prompt.startswith(("Sezenu review " + work + ". ", "Sezenu save retry " + work + ".")):
             return
-        worklog.privacy(HERE, project, work, suppressed)
+        explicit = (suppressed and (payload.get("explicit_opt_out") is True or (
+            not payload.get("filtered_prompt") and recall.OPT_OUT.search(recall._fold(recall._clean(prompt))))))
+        if args.client and not payload.get("agent_id") and (HERE / "distill.py").is_file():
+            import distill
+            try:
+                if explicit or distill.pending_purge(HERE, work):
+                    distill.forget(HERE, project, work)
+            except (ValueError, OSError, sqlite3.Error):
+                pass
+        worklog.privacy(HERE, project, work, suppressed, preserve_window=not explicit)
     if event in ("SessionStart", "PreCompact", "SessionEnd") or (
             event == "UserPromptSubmit" and (suppressed or mode != "balanced")):
         try:
@@ -226,8 +255,17 @@ def handle(args, payload, event, root, project, mode, work, client):
     vault = brain.open_vault(HERE / "Brain", False)
     settings = automation.preferences(HERE, project)
     auto = bool(args.client and mode != "economy" and settings["autonomy"] == "autonomous")
-    if (args.client and event == "UserPromptSubmit" and not payload.get("agent_id")
-            and not args.lexical and mode != "economy" and settings.get("learning") is True):
+    primary_prompt = args.client and event == "UserPromptSubmit" and not payload.get("agent_id")
+    if primary_prompt and auto and not args.lexical:
+        try:
+            with continuity.ledger(HERE) as db:
+                continuity.touch(db, project, work, client)
+            if settings.get("learning") is True and (HERE / "distill.py").is_file():
+                import distill
+                distill.observe(HERE, project, work, prompt, client)
+        except (ValueError, OSError, sqlite3.Error):
+            pass
+    if (primary_prompt and not args.lexical and mode != "economy" and settings.get("learning") is True):
         import learning
         learning.observe(HERE, project, work, prompt)
     audit_mode = settings["agent_search"] if mode != "economy" and args.client else "off"
@@ -309,6 +347,18 @@ def handle(args, payload, event, root, project, mode, work, client):
             review = ""
         if review:
             prefix.append(review)
+    if (auto and key == "start" and settings["reminders"] and not payload.get("agent_id")
+            and (HERE / "coverage_report.py").is_file()):
+        import coverage_report
+        try:
+            reminder = coverage_report.hint(HERE, project, work, 196)
+            if reminder:
+                prefix.append(reminder)
+        except (ValueError, OSError, sqlite3.Error):
+            pass
+        if settings.get("learning") is True:
+            prefix.append("Even without edits, use distill --project PROJECT --work ID --propose TEXT for "
+                          "a missing decision or rationale. Use this session's scope. Keep private work out.")
     if key == "agent":
         prefix.append("Project evidence only. Respect your delegated scope. Do not write memory for the parent.")
     if key == "start" and audit_mode != "off":
@@ -322,6 +372,13 @@ def handle(args, payload, event, root, project, mode, work, client):
             route = engines.context(HERE,project,Path(payload["cwd"]).resolve(),topic,min(room,400))
             if route:
                 prefix.append(route)
+    extra = []
+    if primary_prompt and not args.lexical and (HERE / "wiki_bridge.py").is_file():
+        # Preserve enough space for a complete lookup request and result.
+        available = budget * 3 - sum(len(s.encode()) + 1 for s in prefix) - 560
+        if available >= 80:
+            extra = project_context(HERE, project, Path(payload["cwd"]), prompt, available)
+            prefix.extend(extra)
     header = pack(prefix, budget * 3 if key != "prompt" else budget * 3 - 220)
     allowance = budget - ((len(header.encode()) + 3) // 3 if header else 0)
     focus = ()
@@ -344,7 +401,7 @@ def handle(args, payload, event, root, project, mode, work, client):
             except (ValueError, OSError):
                 pass
     if not text:
-        if header and (key == "start" or auto or "Engine docs" in header):
+        if header and (key == "start" or auto or extra or "Engine docs" in header):
             context_result(event, header)
         return
     if header:
@@ -390,13 +447,21 @@ def main():
         code = payload.get("exit_code", response.get("exit_code", response.get("exitCode")))
         envelope["is_error"] = bool(envelope.get("is_error") or response.get("is_error")
                                     or (type(code) is int and code != 0))
+    # Preserve explicit intent even when the bounded worker cannot receive
+    # the prompt. Never accept an opt-out flag from the outside envelope.
+    if event == "UserPromptSubmit" and isinstance(payload.get("prompt"), str):
+        envelope["explicit_opt_out"] = "[no-memory]" in payload["prompt"].casefold()
     if len(data) > MAX_PAYLOAD and event == "UserPromptSubmit":
         envelope["prompt"] = "[no-memory]"
+        envelope["filtered_prompt"] = True
     elif event in ("SubagentStart", "UserPromptSubmit", "SessionStart"):
         for k in ("task", "description", "prompt"):
             if k in payload:
                 value = payload[k]
-                envelope[k] = value if isinstance(value, str) and len(value) <= 16000 else "[no-memory]"
+                valid = isinstance(value, str) and len(value) <= 16000
+                envelope[k] = value if valid else "[no-memory]"
+                if not valid and k == "prompt":
+                    envelope["filtered_prompt"] = True
     if "tool_error" in envelope:
         envelope["tool_error"] = bool(envelope["tool_error"])
     data = json.dumps(envelope, ensure_ascii=False).encode()
