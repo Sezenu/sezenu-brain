@@ -20,6 +20,12 @@ On macOS and Linux, new workspace and vault roots request owner-only permissions
 - Only restore backups you trust. Integrity checks detect changes relative to a manifest. They cannot prove the manifest itself is trustworthy.
 - Keep real vaults, backups and private screenshots out of public Git repositories. An ignore file does not prevent forced staging.
 
+## Optional live dashboard
+
+Run the dashboard only on a trusted computer. The random local URL grants read access to all visible Markdown in the selected vault. Keep it out of screen recordings, chat and shared browser history. Never expose the port to a network. The live viewer cannot modify notes. Use the standalone Explorer for a snapshot without a server. Use fictional data for demonstrations.
+
+Open only trusted documents. PDF text extraction uses an optional third-party parser. Encrypted, scanned, malformed or unusually complex documents may not work. Review imported material before making it available to an assistant.
+
 ## Preview features
 
 - The optional SQLite cache contains private terms and filenames. Rebuild it after deleting sensitive material. Previous backups can still contain that material.

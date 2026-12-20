@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 · Local preview
+
+- A new animated introduction and two terminal walkthroughs with fictional data.
+- The offline Explorer separates personal folders and the Harbor demo. The optional local dashboard follows your installed vault.
+- Ask for passages, explore suggested connections and review the week, handoffs, old decisions and possible gaps.
+- Save explicit decision replacements, split rough notes, attribute receipts and capture documents or captioned videos.
+- Four more workspace skills and a reproducible local recall check. [Usage and limits](DAILY.md)
+
 ## 0.4.0 · Local preview
 
 - Dark Monochrome is the new Explorer default. Choose Light, Sezenu or Paper in the header.

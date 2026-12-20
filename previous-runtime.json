@@ -1,13 +1,61 @@
 {
-  "Explorer.html": "34fefc934c850aaf939a20a8e854fec30d1668477fed3efaccd7bd738ad211b9",
-  "integrations.py": "473dc18894f52ddb50c47f7705d6f7cbc12fdc067f13c8967ca39ddbee54cf4a",
-  "memory_server.py": "c0a412b392ee37ff9403ebcdb72b4f99fe697260ff1e19d9c3952d06e1337b3b",
-  "skills/brain-audit/SKILL.md": "74b9496cff32024a3d32d3ac475f4a8c2e98754bdd970c497ae204c70a0c8db2",
-  "skills/brain-doctor/SKILL.md": "c1eedfa8830bb723c6b1194a07037e2e97253b83ff7302e9f829cd561a1070a5",
-  "skills/brain-handoff/SKILL.md": "6ea134e18c53bfd0262a3a672ef98337b547d5847675c3fe2ffcbd6d0c44ae37",
-  "skills/brain-recall/SKILL.md": "3c97c1d76ca05de47ec4e279ee1e20e52c2ad69bd0bca128f5720bd38f87e871",
-  "skills/brain-save/SKILL.md": "7344b4f24d41dc481974889a85009c1cb01ec403b9fd54dc59dadacec2325e76",
-  "skills/brain-tasks/SKILL.md": "a2259223f5ab80ef0a9c8d785e9ab3b49be93d8e00ce9a50cc3a36fc4c5ab1c9",
-  "skills/brain-update/SKILL.md": "715cffd9e1bcdd03f319a32c7971419eef658e36648f2cc5a156bd98d33cc745",
-  "skills/brain/SKILL.md": "cff9e74e61116967a3caa0f916cb34a1ba192701f74594872c7aea8df4642da6"
+  "Explorer.html": [
+    "34fefc934c850aaf939a20a8e854fec30d1668477fed3efaccd7bd738ad211b9",
+    "37750e0cf428acf3101b2c780865b3ac8eaf4f65bc236e0cd2c003902c0ce52e"
+  ],
+  "capture.py": [
+    "00f98df69797f0513a8a7e42f22e89a1c2cacfe6870d5a98cad6029400373850"
+  ],
+  "index_store.py": [
+    "04301461a0550059f3978b083b0bce32556f12dbc343bb8f0877f021dae93e28"
+  ],
+  "integrations.py": [
+    "21e0940201a38a18a6f44bace8a601199445dc1b12bfb60838e8a478808fedeb",
+    "473dc18894f52ddb50c47f7705d6f7cbc12fdc067f13c8967ca39ddbee54cf4a"
+  ],
+  "memory_server.py": [
+    "c0a412b392ee37ff9403ebcdb72b4f99fe697260ff1e19d9c3952d06e1337b3b"
+  ],
+  "skills/brain-audit/SKILL.md": [
+    "74b9496cff32024a3d32d3ac475f4a8c2e98754bdd970c497ae204c70a0c8db2"
+  ],
+  "skills/brain-doctor/SKILL.md": [
+    "c1eedfa8830bb723c6b1194a07037e2e97253b83ff7302e9f829cd561a1070a5"
+  ],
+  "skills/brain-handoff/SKILL.md": [
+    "6ea134e18c53bfd0262a3a672ef98337b547d5847675c3fe2ffcbd6d0c44ae37"
+  ],
+  "skills/brain-import/SKILL.md": [
+    "0e877eee03a65ad90374bfa7e9e461536b7a967a0d206171ea180450d38bc037"
+  ],
+  "skills/brain-inbox/SKILL.md": [
+    "8069572a3d757d8e5d3c63fe3f6b0e9c31b59b429fb71f07bbb900a98d14189c"
+  ],
+  "skills/brain-recall/SKILL.md": [
+    "3c97c1d76ca05de47ec4e279ee1e20e52c2ad69bd0bca128f5720bd38f87e871"
+  ],
+  "skills/brain-receipt/SKILL.md": [
+    "68f882232906399ad902c2f3e8a10f5d0470a736f41414c86e02c74b3481a72c"
+  ],
+  "skills/brain-save/SKILL.md": [
+    "7344b4f24d41dc481974889a85009c1cb01ec403b9fd54dc59dadacec2325e76"
+  ],
+  "skills/brain-tasks/SKILL.md": [
+    "a2259223f5ab80ef0a9c8d785e9ab3b49be93d8e00ce9a50cc3a36fc4c5ab1c9",
+    "af9e5660a4cc5043346ac99812e8474e2244a13accfc5ad03445bfa81b634c48"
+  ],
+  "skills/brain-update/SKILL.md": [
+    "715cffd9e1bcdd03f319a32c7971419eef658e36648f2cc5a156bd98d33cc745",
+    "fe2adc98ce81e7965e1697c770a267fe19766e37a092e837999c0e5f47e83d22"
+  ],
+  "skills/brain-welcome/SKILL.md": [
+    "e9768ef48271abd4e43d330f660276058ae5a234bdb800a18f97d0e1daeacd42"
+  ],
+  "skills/brain/SKILL.md": [
+    "82d4eab0384aa129a0f74e7863886e396adaf39129a96d5d1516fca1ba132885",
+    "cff9e74e61116967a3caa0f916cb34a1ba192701f74594872c7aea8df4642da6"
+  ],
+  "workspace_tools.py": [
+    "a84697682da7fed2695bbba81c09806fd1c0b0aadfabf5b49821555862773839"
+  ]
 }

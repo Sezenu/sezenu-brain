@@ -153,7 +153,7 @@ def worker(args, payload):
         bridge = json.dumps([sys.executable, "-I", "-B", str(HERE / "brain.py"),
                              "--vault", str(HERE / "Brain")], ensure_ascii=False)
         result = ("For explicit saves from here, use this argument array without a shell: " + bridge
-                  + ". Append add TITLE --body TEXT or receipt --done RESULT --next NEXT --ref SOURCE"
+                  + ". Append add TITLE --body TEXT or receipt --agent AGENT --done RESULT --next NEXT --ref SOURCE"
                   + " and --project=" + json.dumps(project) + ". Keep paths private.\n" + result)
     if result and event == "SessionStart" and (HERE / "release_info.py").is_file():
         from release_info import notice

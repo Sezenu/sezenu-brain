@@ -16,6 +16,10 @@ Open the **installed workspace** in Claude Code or Codex. A new session can disc
 | [brain-import](brain-import/SKILL.md) | Bring over my reviewed assistant preferences. | Preview before copying a clean export |
 | [brain-inbox](brain-inbox/SKILL.md) | Keep this transcript for my next article. | A local source with attribution |
 | [brain-receipt](brain-receipt/SKILL.md) | Save the test result with the decision that led to it. | A handoff linking back to the source |
+| [brain-brief](brain-brief/SKILL.md) | What should I pick up today? | Last handoff and open tasks |
+| [brain-dump](brain-dump/SKILL.md) | Sort these rough notes before saving. | A preview separated by kind |
+| [brain-history](brain-history/SKILL.md) | When did we switch databases? | Prior decisions with source paths |
+| [brain-review](brain-review/SKILL.md) | Summarize the week and check stale notes. | Seven days of work and review flags |
 
 ## What gets installed
 

@@ -72,28 +72,54 @@ h3{margin:44px 0 16px}#links button{width:100%;display:flex;gap:8px;padding:12px
 @media(max-width:1110px){header{height:auto;display:grid;grid-template-columns:1fr auto;padding:8px 18px 0;gap:3px 12px}.actions{grid-column:2;grid-row:1}#views{height:44px}main{height:calc(100dvh - 96px)}.search{width:100%}}
 @media(max-width:850px){main{display:block;height:auto}.map{height:60vh;min-height:480px}aside{padding:22px 5%;border:0;border-top:1px solid var(--edge)}nav{top:15px}h1{font-size:21px}#graph{height:calc(100% - 155px);top:70px}#legend button{font-size:12px;padding:4px;max-width:105px}.bottom .tools button,.tools button{padding:6px;font-size:13px}#views{gap:0}}
 @media(max-width:630px){header{padding:8px 12px 0;grid-template-columns:minmax(0,1fr) auto;font-size:13px}.logo{font-size:17px;gap:6px}.logo svg{width:17px}.actions{display:contents}#theme{grid-column:2;grid-row:1;justify-self:end}#demo{grid-column:1;grid-row:2;justify-self:start}.actions label{grid-column:2;grid-row:2;justify-self:end}.search{grid-column:1/-1;grid-row:3;border-block:1px solid var(--edge)}#views{grid-column:1/-1;justify-content:space-between}#views button{font-size:14px}.map{min-height:410px;height:56vh}#graph{height:calc(100% - 124px);top:61px}#legend{min-width:0;flex-wrap:nowrap;overflow-x:auto;pointer-events:auto;scrollbar-width:thin}#legend button{flex:none;max-width:170px;padding:8px 4px}.bottom{bottom:4px;padding-top:5px}#board{padding:28px 20px}#board h1{font-size:32px}#columns{gap:24px}#trail,#kind{font-size:11px}}
+
+#start{padding:clamp(48px,10vh,130px) 7%;max-width:1100px;margin:auto}
+#start h1{font-size:clamp(42px,6vw,80px);letter-spacing:-.055em;max-width:760px}
+#start p{max-width:610px;color:var(--muted);font-size:18px;margin:24px 0}
+#start button,#askForm button,#report,#scope{border:1px solid var(--edge);padding:10px 15px;color:var(--ink);background:var(--bg)}
+#start #choose,#askForm button{background:var(--accent);color:var(--bg);font-weight:bold}
+#start small{margin-top:32px}#sourceTag{display:block;font:12px var(--mono);letter-spacing:0;color:var(--muted)}
+#question{padding:12px;border:1px solid var(--edge);flex:1;min-width:170px}
+#askForm{display:flex;gap:8px;margin:18px 0;flex-wrap:wrap}
+#scope,#report{max-width:100%}
+#report{margin-top:16px}
+#suggestions button{width:100%;border-top:1px solid var(--edge);overflow-wrap:anywhere}
+@media(max-width:1350px){header{height:auto;display:grid;grid-template-columns:1fr auto;padding:8px 18px 0;gap:3px 12px}.actions{grid-column:2;grid-row:1}#views{height:44px}main{height:calc(100dvh - 102px)}.search{width:100%}}
+@media(max-width:820px){#views{grid-column:1/-1;grid-row:3;overflow:auto}.search{grid-column:1/-1;grid-row:2}main{height:auto}}
+@media(max-width:630px){header{grid-template-columns:minmax(0,1fr) auto;padding:8px 12px 0}.search{grid-row:3}#views{grid-row:4}#views button{font-size:13px;padding:6px}#sourceTag{font-size:10px;white-space:normal}}
+body:not(.ready) #demo,body:not(.ready) .actions label{display:none}
 </style></head>
 <body>
 <header>
-<div class="logo flex"><svg viewBox="0 0 19 19" aria-hidden="true" fill="currentColor"><path d="M0 7h5v5H0zM0 14h5v5H0zM7 0h5v5H7zM7 7h5v5H7zM7 14h5v5H7zM14 0h5v5h-5zM14 7h5v5h-5z"/></svg>Sezenu Brain</div>
-<div id="views" role="group" aria-label="Workspace views">
+<div class="logo flex"><svg viewBox="0 0 19 19" aria-hidden="true" fill="currentColor"><path d="M0 7h5v5H0zM0 14h5v5H0zM7 0h5v5H7zM7 7h5v5H7zM7 14h5v5H7zM14 0h5v5h-5zM14 7h5v5h-5z"/></svg><div>Sezenu Brain<small id="sourceTag"></small></div></div>
+<div id="views" hidden role="group" aria-label="Workspace views">
 <button id="viewGraph" aria-pressed="true">Graph</button>
 <button id="viewWork" aria-pressed="false">Task board</button>
 <button id="viewNotes" aria-pressed="false">Notebook</button>
+<button id="viewReview" aria-pressed="false">Review</button>
+<button id="viewAsk" aria-pressed="false">Ask</button>
 </div>
-<div class="flex search"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Search notes" aria-label="Search notes" id="q" autocomplete="off"><kbd>/</kbd><div id="results" hidden></div></div>
+<div class="flex search" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Search notes" aria-label="Search notes" id="q" autocomplete="off"><kbd>/</kbd><div id="results" hidden></div></div>
 <div class="flex actions"><select id="theme" aria-label="Theme" title="Theme">
 <option value="dark">Dark Monochrome</option><option value="light">Light</option>
-<option value="sezenu">Sezenu</option><option value="paper">Paper</option></select><button id="demo">Harbor demo</button><label><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7"><path d="M2 19V5h8l2 3h10v11Z"/></svg>Open vault<input type="file" webkitdirectory multiple id="folder"></label></div>
+<option value="sezenu">Sezenu</option><option value="paper">Paper</option></select><button id="demo">Try demo</button><label><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7"><path d="M2 19V5h8l2 3h10v11Z"/></svg>Open vault<input type="file" webkitdirectory multiple id="folder"></label></div>
 </header>
-<section id="board" hidden><h1 id="boardTitle"></h1><p id="hint"></p><div id="columns"></div></section>
-<main><div class="map">
+<section id="start">
+<h1>Where did you leave off?</h1>
+<p id="startNote">Choose a Markdown folder to explore its decisions, open tasks and connections. Or try a fictional project before opening your own notes.</p>
+<button id="choose">Open vault</button> <button id="try">Try demo</button>
+<small>Local files only · Read-only · No sign-in</small>
+</section>
+<section id="board" hidden><h1 id="boardTitle"></h1><select id="report" aria-label="Review period" hidden>
+<option value="brief">Morning brief</option><option value="weekly">Weekly review</option><option value="timeline">Decision timeline</option><option value="activity">Agent activity</option><option value="health">Memory health</option><option value="gaps">Knowledge gaps</option></select>
+<form id="askForm" hidden><input id="question" placeholder="Why did we choose blue ink?" aria-label="Question" maxlength="250" autocomplete="off" required><select id="scope" aria-label="Project"></select><button>Find sources</button></form><p id="hint" role="status"></p><div id="columns"></div></section>
+<main hidden><div class="map">
 <svg id="graph" viewBox="0 0 1000 650" role="group" aria-label="Linked notes"></svg>
 <nav><div><h1 id="title"></h1><small id="stats"></small></div><div class="tools"><button id="global" aria-pressed="true">All notes</button><button id="local" aria-pressed="false">Neighbors</button></div></nav>
 <div class="bottom"><div id="legend"></div><div class="tools"><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div></div>
 </div>
 <aside><div id="message" role="status"></div><div class="space"><div id="trail" class="flex"></div><span id="kind"></span><button id="back" disabled>← Back</button></div>
-<h2 id="name"></h2><div id="body"></div><h3 id="count"></h3><div id="links"></div><div id="path"></div><small id="where"></small><div id="status">Read-only · Files stay in this tab</div></aside></main>
+<h2 id="name"></h2><div id="body"></div><h3 id="count"></h3><div id="links"></div><h3 id="similar" hidden>Suggested connections</h3><div id="suggestions"></div><div id="path"></div><small id="where"></small><div id="status">Read-only · Files stay in this tab</div></aside></main>
 <script>
 const example = [["Brain.md", "\u003c!-- sezenu-brain-v1 -->\n# Brain\n\nKeep shared notes in Notes and project work in Projects.\nOpen a project's backlinks to see its notes, decisions and handoffs.\nYou can edit the Markdown directly. Keep the first line of this file.\n"], ["Notes/House style.md", "# House style\n\nKind: preference  \nCreated: 2026-12-20T13:37:18.512407+00:00  \nHome: [[Brain]]\n\nUse plain English and local times. Spell out place names on first mention.\n\n## Related\n\n- [[Free After Five]]\n- [[Pocket index]]\n"], ["Projects/Field Guide/Accessible route.md", "# Accessible route\n\nKind: note  \nCreated: 2026-12-20T13:37:18.467331+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nThe eastern ramp reaches the archive entrance without stairs.\n\n## Related\n\n- [[Quiet rooms]]\n- [[Tide chart]]\n"], ["Projects/Field Guide/Ferry stops.md", "# Ferry stops\n\nKind: note  \nCreated: 2026-12-20T13:37:18.464839+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nMark North Quay, Lantern Pier and the Old Market. North Quay has a step-free entrance.\n\n## Related\n\n- [[Accessible route]]\n- [[Last ferry]]\n"], ["Projects/Field Guide/Field Guide.md", "# Field Guide\n\n[[Brain]]\n\nOpen backlinks for this project's notes and handoffs.\n"], ["Projects/Field Guide/Last ferry.md", "# Last ferry\n\nKind: note  \nCreated: 2026-12-20T13:37:18.471364+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nThe night ferry leaves Lantern Pier at 22:15 on Saturdays. Confirm before printing.\n\n## Related\n\n- [[Saturday edition]]\n"], ["Projects/Field Guide/Map first.md", "# Map first\n\nKind: decision  \nCreated: 2026-12-20T13:37:18.462324+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nWe chose a map for the opening spread because readers arrive at three different ferry stops.\n\n## Related\n\n- [[Ferry stops]]\n- [[First print]]\n"], ["Projects/Field Guide/Pocket index.md", "# Pocket index\n\nKind: note  \nCreated: 2026-12-20T13:37:18.473701+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nGroup places by walking time from the water.\n\n## Related\n\n- [[Map first]]\n- [[Paper size]]\n"], ["Projects/Field Guide/Quiet rooms.md", "# Quiet rooms\n\nKind: note  \nCreated: 2026-12-20T13:37:18.467331+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nRecord the reading room before visitors arrive. The clock chimes every hour.\n\n## Related\n\n- [[Room tone]]\n"], ["Projects/Field Guide/Tide chart.md", "# Tide chart\n\nKind: note  \nCreated: 2026-12-20T13:37:18.470227+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nA high tide closes the lower path. Use the upper promenade on those days.\n\n## Related\n\n- [[Rain plan]]\n- [[Last ferry]]\n"], ["Projects/Print Studio/Blue ink.md", "# Blue ink\n\nKind: decision  \nCreated: 2026-12-20T13:37:18.477470+00:00  \nProject: [[Projects/Print Studio/Print Studio|Print Studio]]\n\nWe chose blue ink for the harbor map because the old gray route disappeared in low light.\n\n## Related\n\n- [[Map first]]\n- [[Contrast check]]\n"], ["Projects/Print Studio/Contrast check.md", "# Contrast check\n\nKind: note  \nCreated: 2026-12-20T13:37:18.480047+00:00  \nProject: [[Projects/Print Studio/Print Studio|Print Studio]]\n\nThe night route needs a dashed outline as well as a color. Review the grayscale proof.\n\n## Related\n\n- [[Night route]]\n- [[First print]]\n"], ["Projects/Print Studio/First print.md", "# First print\n\nKind: note  \nCreated: 2026-12-20T13:37:18.482434+00:00  \nProject: [[Projects/Print Studio/Print Studio|Print Studio]]\n\nRun a short proof before ordering the full batch. Check the fold against the pier names.\n\n## Related\n\n- [[Paper size]]\n- [[Print deadline]]\n"], ["Projects/Print Studio/Paper size.md", "# Paper size\n\nKind: note  \nCreated: 2026-12-20T13:37:18.483434+00:00  \nProject: [[Projects/Print Studio/Print Studio|Print Studio]]\n\nThe folded guide fits a coat pocket. Leave space on the inner panel for walking times.\n\n## Related\n\n- [[Pocket index]]\n"], ["Projects/Print Studio/Paper stock.md", "# Paper stock\n\nKind: note  \nCreated: 2026-12-20T13:37:18.475327+00:00  \nProject: [[Projects/Print Studio/Print Studio|Print Studio]]\n\nChoose recycled uncoated paper so pencil marks stay legible in bright sunlight.\n\n## Related\n\n- [[First print]]\n- [[Blue ink]]\n"], ["Projects/Print Studio/Print deadline.md", "# Print deadline\n\nKind: note  \nCreated: 2026-12-20T13:37:18.485646+00:00  \nProject: [[Projects/Print Studio/Print Studio|Print Studio]]\n\nDeliver approved pages on Thursday morning for the Saturday launch.\n\n## Related\n\n- [[Saturday edition]]\n- [[Launch checklist]]\n"], ["Projects/Print Studio/Print Studio.md", "# Print Studio\n\n[[Brain]]\n\nOpen backlinks for this project's notes and handoffs.\n"], ["Projects/Sound Walk/Clock tower.md", "# Clock tower\n\nKind: note  \nCreated: 2026-12-20T13:37:18.491885+00:00  \nProject: [[Projects/Sound Walk/Sound Walk|Sound Walk]]\n\nUse the bell as the transition between the archive and the outdoor walk.\n\n## Related\n\n- [[Quiet rooms]]\n- [[Opening sound]]\n"], ["Projects/Sound Walk/Listening pass.md", "# Listening pass\n\nKind: note  \nCreated: 2026-12-20T13:37:18.497561+00:00  \nProject: [[Projects/Sound Walk/Sound Walk|Sound Walk]]\n\nTry the walk with the screen off. Mark any point where the directions become confusing.\n\n## Related\n\n- [[Accessible route]]\n"], ["Projects/Sound Walk/Market voices.md", "# Market voices\n\nKind: note  \nCreated: 2026-12-20T13:37:18.495037+00:00  \nProject: [[Projects/Sound Walk/Sound Walk|Sound Walk]]\n\nUse only contributions cleared for the public walk. Collect permission before recording.\n\n## Related\n\n- [[Listening pass]]\n- [[Credits]]\n"], ["Projects/Sound Walk/Night route.md", "# Night route\n\nKind: note  \nCreated: 2026-12-20T13:37:18.487464+00:00  \nProject: [[Projects/Sound Walk/Sound Walk|Sound Walk]]\n\nBegin at the clock tower, pass the market and end at Lantern Pier.\n\n## Related\n\n- [[Clock tower]]\n- [[Market voices]]\n- [[Last ferry]]\n"], ["Projects/Sound Walk/Opening sound.md", "# Opening sound\n\nKind: note  \nCreated: 2026-12-20T13:37:18.496560+00:00  \nProject: [[Projects/Sound Walk/Sound Walk|Sound Walk]]\n\nStart with the sound of the boat approaching, followed by a single bell.\n\n## Related\n\n- [[Listening pass]]\n- [[Ferry stops]]\n"], ["Projects/Sound Walk/Room tone.md", "# Room tone\n\nKind: note  \nCreated: 2026-12-20T13:37:18.490401+00:00  \nProject: [[Projects/Sound Walk/Sound Walk|Sound Walk]]\n\nKeep a few quiet seconds in every recording so cuts feel natural.\n\n## Related\n\n- [[Clock tower]]\n- [[Listening pass]]\n"], ["Projects/Sound Walk/Sound Walk.md", "# Sound Walk\n\n[[Brain]]\n\nOpen backlinks for this project's notes and handoffs.\n"], ["Projects/Weekend Letter/Credits.md", "# Credits\n\nKind: note  \nCreated: 2026-12-20T13:37:18.508005+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nSpell out contributor names only after permission. Match images to the rights ledger.\n\n## Related\n\n- [[Launch checklist]]\n"], ["Projects/Weekend Letter/Free After Five.md", "# Free After Five\n\nKind: decision  \nCreated: 2026-12-20T13:37:18.499550+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nWe chose the headline Free After Five because it tells readers when free entry begins.\n\n## Related\n\n- [[Saturday edition]]\n- [[Museum hours]]\n"], ["Projects/Weekend Letter/Handoff 2026-12-20 133718 UTC.md", "# Handoff 2026-12-20 133718 UTC\n\nKind: handoff  \nCreated: 2026-12-20T13:37:18.514532+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\n## Done\n\nSelected the headline [[Free After Five]].\n\n## Decision\n\nKeep free entry and the ferry reminder together.\n\n## Next\n\nConfirm the [[Last ferry]] departure time before sending the letter.\n"], ["Projects/Weekend Letter/Launch checklist.md", "# Launch checklist\n\nKind: note  \nCreated: 2026-12-20T13:37:18.511700+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nVerify prices, travel times, accessibility and source credits before publication.\n\n## Related\n\n- [[Last ferry]]\n- [[Print deadline]]\n- [[Rain plan]]\n"], ["Projects/Weekend Letter/Museum hours.md", "# Museum hours\n\nKind: note  \nCreated: 2026-12-20T13:37:18.500177+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nFriday admission becomes free at 5 PM. The west gallery remains closed.\n\n## Related\n\n- [[Quiet rooms]]\n- [[Accessible route]]\n"], ["Projects/Weekend Letter/Photo picks.md", "# Photo picks\n\nKind: note  \nCreated: 2026-12-20T13:37:18.506391+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nKeep the pier at dusk and the blue guide on a cafe table. Drop the blurry boat shot.\n\n## Related\n\n- [[Blue ink]]\n- [[Credits]]\n"], ["Projects/Weekend Letter/Rain plan.md", "# Rain plan\n\nKind: note  \nCreated: 2026-12-20T13:37:18.509520+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nIf it rains, move the listening session into the archive and show the upper route.\n\n## Related\n\n- [[Museum hours]]\n- [[Night route]]\n"], ["Projects/Weekend Letter/Saturday edition.md", "# Saturday edition\n\nKind: note  \nCreated: 2026-12-20T13:37:18.504251+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nLead with the headline, then show the ferry reminder and walking map.\n\n## Related\n\n- [[Free After Five]]\n- [[Map first]]\n- [[Photo picks]]\n"], ["Projects/Weekend Letter/Weekend Letter.md", "# Weekend Letter\n\n[[Brain]]\n\nOpen backlinks for this project's notes and handoffs.\n"]];
 const $=id=>document.getElementById(id), svg=$('graph');
@@ -121,14 +147,18 @@ function make(tag,attrs={},parent=svg){
 }
 function dot(){return document.createElement('i')}
 function button(text,fn){const el=document.createElement('button');el.textContent=text;el.onclick=fn;return el}
-function changeView(view){
+function changeView(next){
+ view=next;
+ $('report').hidden=view!=='Review';$('askForm').hidden=view!=='Ask';
  const graph=view==='Graph',work=view==='Work';
- for(const v of ['Graph','Work','Notes']) $('view'+v).setAttribute('aria-pressed',String(v===view));
+ for(const v of ['Graph','Work','Notes','Review','Ask']) $('view'+v).setAttribute('aria-pressed',String(v===view));
  document.querySelector('main').hidden=!graph;$('board').hidden=graph;
  $('columns').replaceChildren();
  if(graph)return;
+ if(view==='Review'){$('boardTitle').textContent='Review';review();return}
+ if(view==='Ask'){$('boardTitle').textContent='Ask your brain';ask();return}
  $('boardTitle').textContent=work?'Task board':'Notebook';
- $('hint').textContent=work?'Select a card to see its source. Reopen your folder after editing a task.':'Decisions, handoffs and saved sources. Select any card to see its connections.';
+ $('hint').textContent=work?'Select a card to see its source.':'Decisions, handoffs and saved sources. Select any card to see its connections.';
  const columns=work?['Open','In progress','Waiting','Done']:['Decisions','Handoffs','Inbox','Other notes'];
  const lanes=columns.map(()=>[]);
  const field=(n,key)=>n.raw.match(new RegExp('^'+key+': ([^\\r\\n]+)','m'))?.[1].trim();
@@ -155,8 +185,9 @@ function changeView(view){
   }
  }
 }
-for(const v of ['Graph','Work','Notes'])$('view'+v).onclick=()=>{changeView(v);if(v==='Graph')render()};
+for(const v of ['Graph','Work','Notes','Review','Ask'])$('view'+v).onclick=()=>{changeView(v);if(v==='Graph')render()};
 function read(files,title,isDemo){
+  $('question').value='';
   changeView('Graph');$('where').textContent=title+'  ·  '+(isDemo?'Sample data':'Local files');
   const byPath=new Map(),byName=new Map();
   nodes=files.map(([path,raw],id)=>{
@@ -166,11 +197,12 @@ function read(files,title,isDemo){
     byPath.set(path.replace(/\.md$/i,'').toLowerCase(),id);
     let k=base.toLowerCase();byName.set(k,byName.has(k)?null:id);
     let body=raw.replace(/\r/g,'').replace(/^<!-- sezenu-brain-v1 -->\n/,'').replace(/^# .+\n/,'').replace(/^(Kind|Created|Project|Home): .*$/gm,'').split('\n## Related\n')[0].replace(/^## (.*)$/gm,'$1').replace(/\[\[([^\]|]+\|)?([^\]]+)\]\]/g,'$2').replace(/\n{3,}/g,'\n\n').trim();
-    return {id,path,raw,body,name,kind,project,links:new Set()};
+    return {id,path,raw,body,name,kind,project,links:new Set(),missing:[]};
   });
   for(let n of nodes)for(let m of n.raw.matchAll(/\[\[([^|\]#]+)(?:[|#][^\]]*)?\]\]/g)){
     let key=m[1].trim().toLowerCase().replace(/\.md$/,'');
     let j=key.includes('/')?byPath.get(key):byName.get(key);
+    if(j==null)n.missing.push(m[1]);
     if(j!=null&&j!==n.id){n.links.add(j);nodes[j].links.add(n.id)}
   }
   groups=Array.from(new Set(nodes.map(n=>n.project))).filter(p=>!['Shared','Notes'].includes(p)).sort();
@@ -189,8 +221,10 @@ function read(files,title,isDemo){
       n.x=cx+1.29*r*Math.cos(a); n.y=cy+r*Math.sin(a)
     });
   });
-  exampleMode=isDemo;stack=[];near=false;current=isDemo?nodes.find(n=>n.name==='Blue ink'):nodes.find(n=>n.kind==='decision')||nodes[0];
+  exampleMode=isDemo;stack=[];near=false;current=isDemo?nodes.find(n=>n.name==='Blue ink'):nodes[0];
   $('title').textContent=title;
+  loaded();
+  if(!isDemo)current=nodes.filter(n=>n.kind==='decision'&&!n.replaced).sort((a,b)=>dateOf(b)-dateOf(a))[0]||nodes.find(n=>n.kind==='handoff')||nodes[0];
   $('stats').textContent=nodes.length+' notes  ·  '+nodes.reduce((a,n)=>a+n.links.size,0)/2+' links';
   $('legend').replaceChildren();
   for(let p of groups.slice(0,6)){const n=nodes.find(n=>n.project===p&&n.kind==='Project')||nodes.find(n=>n.project===p);let b=button(p,()=>select(n));b.dataset.project=p;b.prepend(dot());$('legend').append(b)}
@@ -208,14 +242,15 @@ function render(){
  $('back').disabled=!stack.length;
  $('global').setAttribute('aria-pressed',String(!near));$('local').setAttribute('aria-pressed',String(near));
  $('name').textContent=current.name;$('body').textContent=current.body||'Explore the connected notes below.';
- $('kind').textContent=current.kind;$('path').textContent=current.path;
+ suggest();
+ $('kind').textContent=current.replaced?'Superseded':current.kind;$('path').textContent=current.path;
  $('trail').textContent=current.project;
  for(const btn of $('legend').children)btn.setAttribute('aria-current',String(btn.dataset.project===current.project));
  $('count').textContent='Connections  /  '+current.links.size;$('links').replaceChildren();
  for(let id of current.links){
   const n=nodes[id],b=button(n.name,()=>select(n));let arrow=document.createElement('span');arrow.textContent='+';b.append(arrow);$('links').append(b)
  }
- if(!current.links.size)$('links').textContent='Add [[Note title]] to a Markdown file, then reopen the folder.';
+ if(!current.links.size)$('links').textContent=liveMode?'Add [[Note title]] to this Markdown file to connect it.':'Add [[Note title]] to a Markdown file, then reopen the folder.';
  $('name').closest('aside').scrollTop=0;
  svg.replaceChildren();let layer=make('g');transform();
  let active=near?[current,...Array.from(current.links,id=>nodes[id])]:nodes;
@@ -278,13 +313,13 @@ function lookup(){
  for(let [n] of hits){let b=button(n.name,()=>{reset();select(n)});let p=document.createElement('small');p.textContent=n.path;b.append(p);box.append(b)}
 }
 $('q').oninput=lookup;
-document.onkeydown=e=>{if(e.target===themePicker)return;if(e.key==='Escape')$('results').hidden=true;if(e.key==='/'&&document.activeElement!==$('q')){e.preventDefault();$('q').focus()}if(e.key==='Enter'&&document.activeElement===$('q')&&!$('results').hidden)$('results').querySelector('button')?.click()};
+document.onkeydown=e=>{if(!current||e.target===themePicker||e.target.closest('#askForm,#report'))return;if(e.key==='Escape')$('results').hidden=true;if(e.key==='/'&&document.activeElement!==$('q')){e.preventDefault();$('q').focus()}if(e.key==='Enter'&&document.activeElement===$('q')&&!$('results').hidden)$('results').querySelector('button')?.click()};
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))$('results').hidden=true});
 $('folder').onchange=async e=>{
  const token=++openId;
  const files=Array.from(e.target.files).filter(f=>/\.md$/i.test(f.name)&&!f.webkitRelativePath.split('/').some(s=>s.startsWith('.')));
  e.target.value='';
- if(!files.length||files.length>650||files.some(f=>f.size>4194304)||files.reduce((s,f)=>s+f.size,0)>20971520){$('message').textContent='Choose a smaller folder with 1–650 visible Markdown files, up to 4 MiB each and 20 MiB total.';return}
+ if(!files.length||files.length>650||files.some(f=>f.size>4194304)||files.reduce((s,f)=>s+f.size,0)>20971520){($('start').hidden?$('message'):$('startNote')).textContent='Choose a smaller folder with 1–650 visible Markdown files, up to 4 MiB each and 20 MiB total.';return}
  try{
   const content=await Promise.all(files.map(async f=>[f.webkitRelativePath.split('/').slice(1).join('/'),await f.text()]));
   if(openId!==token)return;
@@ -298,6 +333,132 @@ const sampleWork=['Confirm the last ferry','Check the Sunday timetable','Print a
 });
 sampleWork.push(['Projects/Print Studio/Done 000000000004.md','# Palette approved\n\nKind: completion  \nCreated: 2026-06-06T10:00:00Z  \nTask ID: 000000000004']);
 $('demo').onclick=()=>{openId++;$('message').textContent='';read([...example,...sampleWork],'Harbor',true)};
-$('demo').click();
+const liveMode=false;
+let view='Graph', lastTag='', refreshing=false;
+const fieldValue=(n,key)=>n.raw.match(new RegExp('^'+key+': ([^\\r\\n]+)','m'))?.[1].trim()||'';
+const dateOf=n=>Date.parse(fieldValue(n,'Created'))||0;
+const contentNodes=()=>nodes.filter(n=>!['Project','completion'].includes(n.kind)&&n.path!=='Brain.md');
+const taskKey=n=>JSON.stringify([n.path.slice(0,n.path.lastIndexOf('/')),fieldValue(n,'Task ID')]);
+const terms=text=>new Set((text.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(t=>t.length>1&&!/^(an|and|are|at|be|by|can|could|did|do|does|for|from|have|how|in|is|it|of|on|or|our|please|show|that|the|this|to|was|we|were|what|when|where|which|why|with|would|you|me|my|about|chosen|choose|chose|decide|decided)$/.test(t)));
+function computeMemory(){
+ const paths=new Map(nodes.map(n=>[n.path,n]));
+ const completed=new Set(nodes.filter(n=>n.kind==='completion').map(taskKey));
+ for(const n of nodes){
+  n.done=n.kind==='task'&&!!fieldValue(n,'Task ID')&&completed.has(taskKey(n));
+  const old=paths.get((n.raw.match(/\n\nSupersedes: \[\[([^\]\n]+)\]\]\r?\n/)||[])[1]+'.md');
+  if(old&&old!==n&&old.kind==='decision'&&n.kind==='decision'&&n.project===old.project&&dateOf(old)<=dateOf(n))old.replaced=true;
+  n.words=terms(n.name+' '+n.body.slice(0,6000));
+ }
+}
+function column(title,entries,caption){
+ const lane=document.createElement('div'),heading=document.createElement('h3');
+ lane.className='lane';heading.textContent=title+'  /  '+entries.length;
+ lane.append(heading);$('columns').append(lane);
+ if(!entries.length){let msg=document.createElement('small');msg.textContent='No entries';lane.append(msg)}
+ for(const n of entries){
+  const btn=button(n.name,()=>{reset();select(n);$('name').scrollIntoView({block:'nearest'})});
+  const details=document.createElement('small');details.textContent=caption(n);
+  btn.prepend(details);lane.append(btn);
+ }
+}
+function review(){
+ $('columns').replaceChildren();
+ const noteList=contentNodes().sort((a,b)=>dateOf(b)-dateOf(a));
+ const list=noteList.filter(n=>!n.replaced), label=n=>n.project+'  /  '+(fieldValue(n,'Created').slice(0,10)||n.kind);
+ const chosen=$('report').value;
+ $('hint').textContent='Choose any entry to inspect the original Markdown.';
+ if(chosen==='gaps'){
+  $('hint').textContent='Missing or ambiguous links and empty notes. Open the source to decide what to add.';
+  column('Unresolved references',list.filter(n=>n.missing.length),n=>label(n)+' · '+n.missing.slice(0,5).join(', '));
+  column('Empty notes',list.filter(n=>!n.body),label);
+ }else if(chosen==='health'){
+  $('hint').textContent='Review flags are suggestions. A shared title alone cannot establish a contradiction.';
+  const decisions=list.filter(n=>n.kind==='decision');
+  column('Check decisions',decisions.filter(n=>decisions.some(o=>n!==o&&o.project===n.project&&o.name.toLowerCase()===n.name.toLowerCase()&&o.body!==n.body)),label);
+  column('No content links',list.filter(n=>['decision','note'].includes(n.kind)&&![...n.links].some(i=>nodes[i].kind!=='Project'&&nodes[i].path!=='Brain.md')),label);
+  column('Over 90 days',decisions.filter(n=>dateOf(n)&&Date.now()-dateOf(n)>90*86400000),label);
+ }else if(chosen==='timeline'){
+  column('Decision timeline',noteList.filter(n=>n.kind==='decision'),n=>(n.replaced?'Superseded':'Current')+' / '+label(n)+' · '+n.body.slice(0,110));
+ }else if(chosen==='activity'){
+  column('Recorded handoffs',noteList.filter(n=>n.kind==='handoff'),n=>(fieldValue(n,'Agent')||'Unattributed')+' / '+label(n)+' · '+n.body.slice(0,100));
+ }else if(chosen==='weekly'){
+  const recent=nodes.filter(n=>dateOf(n)&&Date.now()-dateOf(n)>=0&&Date.now()-dateOf(n)<7*86400000).sort((a,b)=>dateOf(b)-dateOf(a));
+  column('Decisions',recent.filter(n=>n.kind==='decision'),label);
+  column('Completed',recent.filter(n=>n.kind==='completion'),n=>label(n)+' · '+n.body.slice(-80));
+  column('Handoffs',recent.filter(n=>n.kind==='handoff'),label);
+ }else{
+  column('Next tasks',list.filter(n=>n.kind==='task'&&!n.done),label);
+  column('Latest decisions',list.filter(n=>n.kind==='decision').slice(0,5),label);
+  column('Resume work',list.filter(n=>n.kind==='handoff').slice(0,5),n=>label(n)+' · '+n.body.slice(0,100));
+ }
+}
+function ask(){
+ $('columns').replaceChildren();
+ const query=terms($('question').value.trim()),project=$('scope').value;
+ $('hint').textContent='Search saved text for supporting passages. Results are excerpts, not generated answers.';
+ if(!query.size){if($('question').value.trim())$('hint').textContent='Add a specific topic or project keyword.';return;}
+ const hits=contentNodes().filter(n=>!n.replaced&&(!project||n.project===project)).map(n=>{
+  const matched=[...query].filter(w=>n.words.has(w));
+  return {n,score:matched.length,matched};
+ }).filter(h=>h.score>=Math.min(2,query.size)&&h.score*2>=query.size).sort((a,b)=>b.score-a.score||dateOf(b.n)-dateOf(a.n));
+ if(!hits.length){
+  $('hint').textContent='Knowledge gap · No strong match in this selection. Check the project, try different terms or save a source.';
+  return;
+ }
+ column('Source matches',hits.slice(0,5).map(h=>h.n),n=>{
+  const idx=Math.max(0,n.body.toLowerCase().search(new RegExp([...query].join('|')))-45);
+  return n.path+'   /   '+(idx?'…':'')+n.body.slice(idx,idx+245);
+ });
+}
+function suggest(){
+ const dest=$('suggestions');dest.replaceChildren();
+ const similar=contentNodes().filter(n=>n!==current&&!n.replaced&&n.project===current.project&&!current.links.has(n.id))
+ .map(n=>({n,count:[...current.words].filter(w=>n.words.has(w)).length})).filter(h=>h.count>=2).sort((a,b)=>b.count-a.count).slice(0,3);
+ $('similar').hidden=!similar.length;
+ for(const {n,count} of similar)dest.append(button(n.name+'  ·  '+count+' shared terms',()=>select(n)));
+}
+$('report').onchange=review;
+$('askForm').onsubmit=e=>{e.preventDefault();ask()};
+$('scope').onchange=ask;
+$('try').onclick=()=>$('demo').click();
+$('choose').onclick=()=>$('folder').click();
+function loaded(){
+ document.body.classList.add('ready');
+ $('start').hidden=true;$('views').hidden=false;document.querySelector('.search').hidden=false;
+ $('question').value='';$('scope').replaceChildren(new Option('All projects',''));
+ for(const p of new Set(nodes.map(n=>n.project)))$('scope').append(new Option(p,p));
+ $('sourceTag').textContent=liveMode?'Personal · Live':exampleMode?'Sample · Harbor':'Local · Snapshot';
+ $('status').textContent=liveMode?'Read-only · Updated from this computer':'Read-only · Files stay in this tab';
+ computeMemory();
+}
+async function refresh(){
+ if(refreshing||document.hidden)return;
+ refreshing=true;
+ try{
+  const res=await fetch('notes',{cache:'no-store',headers:lastTag?{'If-None-Match':lastTag}:{}});
+  if(res.status===304){$('sourceTag').textContent='Personal · Live';return}
+  if(!res.ok)throw Error();
+  const files=await res.json();
+  if(!files.length)throw Error();
+  const prev=current?.path,oldView=view,scope=$('scope').value,question=$('question').value,query=$('q').value;
+  const oldNear=near,oldZoom=zoom,oldPan=pan,position=document.querySelector('aside').scrollTop;
+  read(files,'My brain',false);
+  current=nodes.find(n=>n.path===prev)||current;
+  near=oldNear;zoom=oldZoom;pan=oldPan;
+  $('question').value=question;$('scope').value=scope;
+  changeView(oldView);if(oldView==='Graph')render();
+  document.querySelector('aside').scrollTop=position;
+  if(query){$('q').value=query;lookup()}
+  lastTag=res.headers.get('ETag');
+ }catch{
+  $('sourceTag').textContent='Refresh stopped · Check the local server';
+  $('startNote').textContent='Could not load your notebook. Check the local server and the vault size.';
+ }finally{refreshing=false}
+}
+if(liveMode){
+ $('demo').hidden=true;$('folder').parentElement.hidden=true;
+ $('choose').hidden=true;$('try').hidden=true;$('startNote').textContent='Reading the local notebook…';
+ refresh();setInterval(refresh,5000);document.addEventListener('visibilitychange',refresh);
+}else if(location.hash==='#demo')$('demo').click();
 
 </script></body></html>

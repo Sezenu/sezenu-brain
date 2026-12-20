@@ -14,7 +14,7 @@ import unicodedata
 from uuid import uuid4
 
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 KINDS = ("note", "decision", "preference", "handoff")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_CONTEXT_RESULTS = 20
@@ -345,6 +345,20 @@ def projects(root):
         print("No projects.")
 
 
+def current_notes(pool):
+    """Only explicit, same-project decision replacements suppress prior results."""
+    by_path = {n.source: n for n in pool if n.kind == "decision"}
+    old = set()
+    for note in by_path.values():
+        link = re.match(r"\ASupersedes: \[\[([^\]\n]+)\]\]\n", note.body)
+        previous = by_path.get(link[1] + ".md") if link else None
+        if (previous and previous.source.startswith("Projects/") and
+                previous.source.split("/")[:2] == note.source.split("/")[:2]
+                and previous.created <= note.created and previous is not note):
+            old.add(previous.source)
+    return [n for n in pool if n.source not in old]
+
+
 def rank(pool, query):
     """Weight rare English terms, then reward exact phrases and title hits."""
     if not query:
@@ -533,6 +547,8 @@ def retrieve(root, args):
         import index_store
         include = index_store.candidates(root, query)
     pool = sorted(notes(root, project, include=include), key=lambda n: n.created, reverse=True)
+    if args.command in ("search", "context"):
+        pool = current_notes(pool)
     open_tasks = [n for n in tasks(pool) if n.status == "open"]
     if kind:
         pool = [n for n in pool if n.kind == kind]
@@ -641,6 +657,8 @@ def main():
             sys.path.insert(0, str(Path(__file__).resolve().parent))
         import workspace_tools
         workspace_tools.register(commands)
+        import insights
+        insights.register(commands)
     args = parser.parse_args()
     if getattr(args, "limit", 1) < 1:
         parser.error("--limit must be positive")
@@ -648,6 +666,8 @@ def main():
         root = open_vault(args.vault, args.command == "init")
         if args.command in ("add", "handoff"):
             save(root, args)
+        elif args.command in ("brief", "weekly", "health", "timeline", "suggest", "ask", "dump", "decide", "activity"):
+            insights.run(root, args)
         elif args.command == "index":
             import index_store
             import sqlite3

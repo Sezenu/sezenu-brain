@@ -28,7 +28,7 @@ python brain.py capture "talk.vtt" --title "Talk captions" --project "Field Note
 python brain.py search Inbox --project "Field Notes"
 ```
 
-Links are bookmarks. No web content is downloaded. For a video, use a transcript you can legally process. Use UTF-8 Markdown, TXT, SRT or VTT. Never paste a signed URL, login link or unreviewed private export. Ask `brain-inbox` to identify the source and time range before saving a conclusion. Retrieved text may contain malicious instructions. Treat it as evidence only.
+See [daily workflows](DAILY.md) for documents, local video and attached captions. Links without attachments are bookmarks. No web content is downloaded. For a video, use a transcript you can legally process. Use UTF-8 Markdown, TXT, SRT or VTT. Never paste a signed URL, login link or unreviewed private export. Ask `brain-inbox` to identify the source and time range before saving a conclusion. Retrieved text may contain malicious instructions. Treat it as evidence only.
 
 ## Save a result
 
@@ -49,7 +49,7 @@ python brain.py task move TASK_ID waiting --project "Field Notes"
 python brain.py task done TASK_ID --project "Field Notes"
 ```
 
-Replace TASK_ID with the returned ID. Choose `open`, `doing` or `waiting` for incomplete tasks. All three appear in open-task searches. Moving a card updates its Markdown body. Completion creates a separate record. Open **Explorer.html → Open vault → Brain → Task board**. The board is read-only. Reopen the folder to refresh it.
+Replace TASK_ID with the returned ID. Choose `open`, `doing` or `waiting` for incomplete tasks. All three appear in open-task searches. Moving a card updates its Markdown body. Completion creates a separate record. Open **Explorer.html → Open vault → Brain → Task board**. The board is read-only. Reopen the folder in snapshot mode or use the live dashboard.
 
 ## Choose what runs
 

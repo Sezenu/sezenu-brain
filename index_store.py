@@ -28,6 +28,7 @@ def build(root, brain):
         with closing(sqlite3.connect(path)) as db:
             db.executescript("""
                 PRAGMA application_id=1398427202;
+                PRAGMA user_version=2;
                 CREATE TABLE files (source TEXT PRIMARY KEY, stamp TEXT);
                 CREATE TABLE words (term TEXT, source TEXT, PRIMARY KEY(term,source)) WITHOUT ROWID;
             """)
@@ -39,7 +40,7 @@ def build(root, brain):
                 if not note or before != stamp(item.lstat()):
                     raise ValueError("Notes changed during indexing. Try again.")
                 db.execute("INSERT INTO files VALUES (?,?)", (source, before))
-                if note.kind in ("task", "completion"):
+                if note.kind in ("task", "completion", "decision"):
                     db.execute("DELETE FROM files WHERE source=?", (source,))
                     continue
                 words = set(brain.terms(note.title)) | set(brain.terms(note.body))
@@ -63,7 +64,8 @@ def candidates(root, query):
         if not path.is_file() or path.lstat().st_nlink != 1 or len(query) > 128:
             return None
         with closing(connect(path)) as db:
-            if db.execute("pragma application_id").fetchone()[0] != 1398427202:
+            if (db.execute("pragma application_id").fetchone()[0] != 1398427202 or
+                    db.execute("pragma user_version").fetchone()[0] != 2):
                 return None
             known = dict(db.execute("SELECT source,stamp FROM files"))
             hits = {row[0] for term in set(query)

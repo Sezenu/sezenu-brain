@@ -1,0 +1,108 @@
+"""Read-only local view of the installed notebook. No filesystem routes or remote requests."""
+import argparse
+import hashlib
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+from pathlib import Path
+import secrets
+import stat
+import sys
+import time
+import webbrowser
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import brain
+
+
+def snapshot(root):
+    root = brain.open_vault(root, False)
+    result = []
+    size = 0
+
+    def visit(folder):
+        nonlocal size
+        for path in sorted(folder.iterdir()):
+            if path.name.startswith(".") or brain.blocked(path):
+                continue
+            info = path.lstat()
+            if stat.S_ISDIR(info.st_mode):
+                visit(path)
+            elif (path.suffix.lower() == ".md" and stat.S_ISREG(info.st_mode)
+                  and info.st_nlink == 1):
+                size += info.st_size
+                if info.st_size > brain.MAX_BYTES or size > 20 * 1024**2 or len(result) >= 650:
+                    raise ValueError("Vault exceeds viewer limits.")
+                result.append([path.relative_to(root).as_posix(), path.read_text(encoding="utf-8-sig")])
+    visit(root)
+    return json.dumps(result, ensure_ascii=False).encode()
+
+
+def server_for(root):
+    key = "/" + secrets.token_urlsafe(32) + "/"
+    page = (HERE / "Explorer.html").read_text(encoding="utf8")
+    page = page.replace("connect-src 'none'", "connect-src 'self'").replace(
+        "const liveMode=false;", "const liveMode=true;").encode()
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            address = f"127.0.0.1:{self.server.server_port}"
+            if (self.headers.get("Host") != address or self.path not in (key, key + "notes")
+                    or self.headers.get("Origin", "http://" + address) != "http://" + address
+                    or self.headers.get("Sec-Fetch-Site") == "cross-site"):
+                self.send_error(404)
+                return
+            html = self.path == key
+            try:
+                content = page if html else snapshot(root)
+            except (OSError, ValueError, RecursionError):
+                self.send_error(422, "Cannot load vault. Check folder, encoding and size limits.")
+                return
+            self.server.touched = time.monotonic()
+            etag = '"' + hashlib.sha256(content).hexdigest() + '"'
+            unchanged = not html and self.headers.get("If-None-Match") == etag
+            self.send_response(304 if unchanged else 200)
+            self.send_header("Content-Type", ("text/html" if html else "application/json") + "; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("ETag", etag)
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            if not unchanged:
+                self.send_header("Content-Length", str(len(content)))
+            self.end_headers()
+            if not unchanged:
+                self.wfile.write(content)
+
+    class LocalServer(HTTPServer):
+        def get_request(self):
+            conn, address = super().get_request()
+            conn.settimeout(4)
+            return conn, address
+
+    server = LocalServer(("127.0.0.1", 0), Handler)
+    server.timeout = 1
+    server.touched = time.monotonic()
+    server.url = f"http://127.0.0.1:{server.server_port}{key}"
+    return server
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--vault", type=Path, default=HERE / "Brain")
+    parser.add_argument("--no-browser", action="store_true")
+    args = parser.parse_args()
+    with server_for(brain.open_vault(args.vault, False)) as server:
+        print("Private local address (do not share):", server.url, flush=True)
+        print("Close with Ctrl+C. Stops after 15 minutes without requests.", flush=True)
+        if not args.no_browser:
+            webbrowser.open(server.url)
+        try:
+            while time.monotonic() - server.touched < 900:
+                server.handle_request()
+        except KeyboardInterrupt:
+            pass
