@@ -6,7 +6,7 @@ See [Windows, macOS, Linux and WSL](PLATFORMS.md) for launchers, the correct Pyt
 
 ## Installation instructions for people and assistants
 
-**Local 0.5.0 preview.** If you already have this local package, use its adjacent checksum and inspect the extracted files. Skip the public download in step 1. For the checksum commands, substitute the actual local preview ZIP and .sha256 names. Never mix the preview with a different public release. For a visual walkthrough, open [Start Here](Start%20Here.html) locally.
+**Local 0.6.0 preview.** If you already have this local package, use its adjacent checksum and inspect the extracted files. Skip the public download in step 1. For the checksum commands, substitute the actual local preview ZIP and .sha256 names. Never mix the preview with a different public release. For a visual walkthrough, open [Start Here](Start%20Here.html) locally.
 
 1. For published versions, get `sezenu-brain.zip` and `sezenu-brain.zip.sha256` from the **same** [official release](https://github.com/Sezenu/sezenu-brain/releases/latest). Use the named package, not the automatic GitHub source archive. Check the digest below. If it differs or cannot be verified, stop before running downloaded code. A checksum detects a changed download. Only use releases from the intended source.
 2. Extract into an empty folder. Inspect the Python files. Open a terminal in the directory containing `start.py`. Check Python 3.11 or newer. Use `python`, `py -3` or `python3` as appropriate. No package install or admin access is needed.
@@ -51,7 +51,7 @@ python brain.py context "Which headline did we choose?" --project "Weekend Lette
 python brain.py task list --project "Weekend Letter"
 ```
 
-Expect **Free After Five** and **Confirm the last ferry**. Playground creates a separate sample workspace with sixteen skills per client, the Harbor files, an open task and local hook configurations pointing at Weekend Letter. It does not edit your personal installation. Review the commands before trusting the workspace. Choose `--client codex` or `--client claude` when creating it to limit the hooks. For no hooks use `demo` instead.
+Expect **Free After Five** and **Confirm the last ferry**. Playground creates a separate sample workspace with twenty skills per client, the Harbor files, an open task and local hook configurations pointing at Weekend Letter. It does not edit your personal installation. Review the commands before trusting the workspace. Choose `--client codex` or `--client claude` when creating it to limit the hooks. For no hooks use `demo` instead.
 
 ## What gets installed
 
@@ -59,6 +59,10 @@ Expect **Free After Five** and **Confirm the last ferry**. Playground creates a 
 Sezenu Brain/
   brain.py          Memory commands
   dashboard.py      Optional live local dashboard
+  desk.py           Session-scoped dashboard actions
+  semantic.py       Keyword and optional local vector discovery
+  extensions.py     Profile, synthesis and local model bridge
+  collect.py        Review-first source adapters
   insights.py       Brief, history, review and capture commands
   evaluate.py       Disposable recall fixtures
   workspace_tools.py  Import, inbox, modes, bridge and receipts
@@ -79,7 +83,7 @@ Sezenu Brain/
     Projects/    A separate folder for each project
 ```
 
-Keep the release directory for maintenance. A normal install has skills and no active hooks. To prepare a connected workspace, explicitly choose its project and client. See [hook setup and removal](HOOKS.md), [skill discovery](skills/README.md) and [other assistants through MCP](MCP.md). No global client profile changes.
+Keep the release directory for maintenance and optional connectors. The Chrome extension and phone tools stay under connectors in the extracted package. They are not copied to your private workspace. A normal install has skills and no active hooks. To prepare a connected workspace, explicitly choose its project and client. See [hook setup and removal](HOOKS.md), [skill discovery](skills/README.md) and [other assistants through MCP](MCP.md). No global client profile changes.
 
 ## Update an existing workspace
 
@@ -90,7 +94,7 @@ python start.py backup "PATH_TO_WORKSPACE" "PATH_TO_NEW_BACKUP"
 python start.py update "PATH_TO_WORKSPACE"
 ```
 
-The updater recognizes stock engines from 0.1.0 through the local 0.4.0 preview. It can replace recognized 0.3.0 and 0.4.0 skills and runners. Before replacing an older engine it makes a dated backup beside the workspace. It also installs missing bundled skills and runners, including when the engine is already current. Notes and edited client instructions stay in place. Customized local integration files or unrecognized engine versions stop the upgrade. Keep both copies and compare them manually. Connect the desired [hooks](HOOKS.md) explicitly after upgrading.
+The updater recognizes stock engines from 0.1.0 through the local 0.5.0 preview. It can replace recognized 0.3.0 through 0.5.0 skills and runners. Before replacing an older engine it makes a dated backup beside the workspace. It also installs missing bundled skills and runners, including when the engine is already current. Notes and edited client instructions stay in place. Customized local integration files or unrecognized engine versions stop the upgrade. Keep both copies and compare them manually. Connect the desired [hooks](HOOKS.md) explicitly after upgrading.
 
 ## Recover into a new folder
 

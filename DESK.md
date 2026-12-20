@@ -1,0 +1,52 @@
+# The private workspace
+
+Open Explorer.html for a read-only snapshot or launch the live dashboard from the installed workspace. No extra packages, model, remote account or service is required for the core.
+
+## A useful first minute
+
+1. Open **Try demo** and choose **Workspace → Home**. Review the next task and the latest handoff.
+2. Choose **Brain Replay**. Move the slider or play the sequence. Open the displayed event to inspect the original note.
+3. Expand **Why do I know this?** for its path, date, explicit source or agent fields and wiki neighbors. Links alone do not prove that a source supports a claim.
+4. Use **Projects** to jump to a project question. **Insights** lists hubs and repeated text. In live mode, select a current project note in Graph and open Insights for smart links, serendipity and duplicate checks within its project.
+5. **Inbox** shows captured material. **People** lists ordinary project notes titled “Person - Name”. These notes can be searched and may enter recall. Store only reviewed, non-sensitive information.
+
+Replay orders the files present now by the Created field. Undated items appear first. The graph uses today's links and layout. It cannot recover deleted notes, link creation times or historical edits. The animation shows up to 4,000 edges. Export creates a local animated SVG with the graph structure and count, without titles, paths or note bodies. Review before sharing, as even the shape can be recognizable.
+
+## Control writes
+
+```sh
+python dashboard.py
+python dashboard.py --edit-project "Print Studio"
+```
+
+Choose one command. The first starts a read-only session. The second lets someone with the private address add entries to Print Studio, edit ordinary generated notes in that project, change open task columns or record completion. Use **+ New** or the move menu below a task. Imported and custom-format notes, decisions and receipts use their original editors. The project setting limits changes. The whole eligible vault is still visible to the local viewer.
+
+Keep the private address secret. Never forward this port. The server rejects stale snapshots on a change. If a save is rejected, copy your draft, close the form and check the latest file before retrying. Avoid simultaneous editing. Keep backups. Restart without flags to turn editing off. Settings displays current capabilities and allows a project recall mode change when editing the installed workspace.
+
+## Private profile
+
+```sh
+python brain.py profile add --section "Working Style" --text "Start with a small example."
+python brain.py profile add --section Goals --text "Publish one field guide this season."
+python brain.py profile propose --project Atlas
+python brain.py profile show
+python brain.py profile allow --project Atlas
+python brain.py profile deny --project Atlas
+python brain.py profile forget --id ENTRY_ID
+```
+
+Profile, Preferences, Working Style, Goals and People live in the unencrypted hidden **.personal.json** in Brain. They are excluded from normal Markdown search and the dashboard snapshot. Backups include them. Show the profile only on a private display. An allowed project receives up to five eligible lines at session start, subject to space limits. This can send profile text to the assistant provider. People entries stay private. The project name must match the connected name. Deny affects future sessions. It cannot retract past messages or backups.
+
+Propose looks for repeated identical project preference notes. The user decides whether to save them. Existing explicitly shared Markdown preferences under Notes remain shared independently. Use project notes for decisions that should stay within one project.
+
+## Keep memory useful
+
+```sh
+python brain.py maintenance --project Atlas
+python brain.py explain "Projects/Atlas/Storage.md" --project Atlas
+python brain.py consolidate "Projects/Atlas/Storage.md" "Projects/Atlas/Requirements.md" --title "Offline plan" --summary "Keep search local." --project Atlas
+```
+
+Maintenance flags older records, exact repeats and differing active claims under one title. These are candidates for review, not proof of factual contradictions. Keyword ranking gradually reduces the score of older entries by at most 15%. Open tasks and preferences are exempt. Nothing is removed. Use [decision history](DAILY.md) for explicit replacements.
+
+Explain prints the saved text, timestamp and matching references. Consolidate previews a synthesis based on your proposed summary. Add `--apply` to create a new linked note. Preserve the originals. The [discovery commands](AI.md) can propose links between existing files without modifying them.

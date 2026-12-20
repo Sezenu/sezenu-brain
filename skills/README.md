@@ -20,6 +20,10 @@ Open the **installed workspace** in Claude Code or Codex. A new session can disc
 | [brain-dump](brain-dump/SKILL.md) | Sort these rough notes before saving. | A preview separated by kind |
 | [brain-history](brain-history/SKILL.md) | When did we switch databases? | Prior decisions with source paths |
 | [brain-review](brain-review/SKILL.md) | Summarize the week and check stale notes. | Seven days of work and review flags |
+| [brain-discover](brain-discover/SKILL.md) | What else connects to this idea? | Ranked matches and possible duplicates |
+| [brain-capture](brain-capture/SKILL.md) | Preview this talk or screenshot. | Reviewed source extraction with optional tools |
+| [brain-profile](brain-profile/SKILL.md) | Share my writing preferences with Atlas. | Explicit scope and revocable preferences |
+| [brain-synthesis](brain-synthesis/SKILL.md) | Pull these findings into one note. | Linked summary with originals preserved |
 
 ## What gets installed
 

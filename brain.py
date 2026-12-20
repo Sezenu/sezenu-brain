@@ -14,7 +14,7 @@ import unicodedata
 from uuid import uuid4
 
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 KINDS = ("note", "decision", "preference", "handoff")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_CONTEXT_RESULTS = 20
@@ -381,6 +381,10 @@ def rank(pool, query):
             points += 4 * (phrase in " " + " ".join(body) + " ")
             points *= len(hits) / len(weights)
         if points:
+            # Gentle age decay on broad matches. Never suppress a source or unpin active tasks.
+            days = max(0, (datetime.now(timezone.utc).timestamp() - note.created) / 86400)
+            if note.kind not in ("task", "preference"):
+                points *= .85 + .15 / (1 + days / 180)
             ranked.append((points, note))
     return sorted(ranked, key=lambda pair: pair[0], reverse=True)
 
@@ -659,6 +663,8 @@ def main():
         workspace_tools.register(commands)
         import insights
         insights.register(commands)
+        import extensions
+        extensions.register(commands)
     args = parser.parse_args()
     if getattr(args, "limit", 1) < 1:
         parser.error("--limit must be positive")
@@ -686,6 +692,8 @@ def main():
                 raise SystemExit(1)
         elif args.command == "projects":
             projects(root)
+        elif args.command not in ("init", "search", "recent", "context"):
+            extensions.run(root, args)
         elif args.command != "init":
             args.query = getattr(args, "query", None) or ""
             retrieve(root, args)

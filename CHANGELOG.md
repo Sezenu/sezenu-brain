@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 · Local preview
+
+- Replay note creation, export a text-free graph, inspect evidence and edit one project from the dashboard.
+- Explore related notes and duplicates with keywords or an optional local multilingual encoder. Local chat requires a separate model.
+- Profile sharing requires explicit project approval. Consolidation creates a new note without rewriting its sources.
+- Review documents, talk captions, local recordings, screenshots and public web sources before saving.
+- Optional phone, Telegram and Chrome tools live in the extracted package. No service starts at installation.
+
 ## 0.5.0 · Local preview
 
 - A new animated introduction and two terminal walkthroughs with fictional data.

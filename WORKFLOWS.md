@@ -49,7 +49,7 @@ python brain.py task move TASK_ID waiting --project "Field Notes"
 python brain.py task done TASK_ID --project "Field Notes"
 ```
 
-Replace TASK_ID with the returned ID. Choose `open`, `doing` or `waiting` for incomplete tasks. All three appear in open-task searches. Moving a card updates its Markdown body. Completion creates a separate record. Open **Explorer.html → Open vault → Brain → Task board**. The board is read-only. Reopen the folder in snapshot mode or use the live dashboard.
+Replace TASK_ID with the returned ID. Choose `open`, `doing` or `waiting` for incomplete tasks. All three appear in open-task searches. Moving a card updates its Markdown body. Completion creates a separate record. Open **Explorer.html → Open vault → Brain → Task board**. The standalone board is read-only. The local dashboard can [enable project edits](DESK.md). Reopen the folder in snapshot mode or use the live dashboard.
 
 ## Choose what runs
 

@@ -6,7 +6,7 @@
 <style>
 *{box-sizing:border-box}body{background:#101010;color:#f1f1f1;font:17px/1.55 "Segoe UI",system-ui,sans-serif;margin:0 auto;max-width:1040px;padding:clamp(16px,4vw,50px)}img{width:100%;display:block;border-radius:2px}a{color:#f1f1f1}header,footer{display:flex;gap:1em;align-items:center;justify-content:space-between;flex-wrap:wrap}header{margin-bottom:18px;font-size:14px}h1{letter-spacing:-1.5px;font-size:clamp(30px,4vw,46px);margin:32px 0 12px;line-height:1.15}h2{font-size:21px;margin:0 0 8px}p{color:#bfbfbf;margin:5px 0 14px}button{font:inherit;background:#161616;border:1px solid #484848;border-radius:2px;color:#dcdcdc;padding:9px 16px;cursor:pointer}button[aria-pressed=true],#copy{background:#f1f1f1;color:#101010;font-weight:650}nav{display:flex;flex-wrap:wrap;gap:6px;margin:24px 0}article{display:grid;grid-template-columns:54px 1fr;gap:8px;padding:24px 0;border-top:1px solid #383838}b{color:#efefef;font-family:monospace;font-size:18px}pre{font:15px/1.55 Consolas,monospace;white-space:pre-wrap;background:#1d1d1d;padding:18px;border-radius:2px;color:#ededed;overflow-wrap:anywhere}footer{border-top:1px solid #383838;padding:20px 0;color:#ababab;font-size:14px}#result{margin-left:10px;color:#dddddd}section{min-width:0}
 </style>
-<header><strong>LOCAL PREVIEW &nbsp; / &nbsp; 0.5.0</strong><a href="Explorer.html#demo">Try the sample dashboard ↗</a></header>
+<header><strong>LOCAL PREVIEW &nbsp; / &nbsp; 0.6.0</strong><a href="Explorer.html#demo">Try the sample dashboard ↗</a></header>
 <img alt="Sezenu Brain. Switch assistants. Keep your context." src="cover.svg">
 <h1>Save your first decision.</h1>
 <p>Use the extracted package and Python 3.11 or newer. No account needed for the terminal route.</p>
@@ -17,6 +17,7 @@
 <article><b>02</b><section><h2>Give your project a memory</h2><p>Open the installed Sezenu Brain folder in your home directory. Work from that folder for the next two steps.</p><pre id="save"></pre></section></article>
 <article><b>03</b><section><h2>Start a fresh session</h2><pre id="recall"></pre><p>Check for “works offline” and the file Projects/Field Notes/Storage.md. Open the file and read the original reason.</p></section></article>
 <article><b>04</b><section><h2>See new notes as you work</h2><p>Run this from your installed workspace to open your own live notebook. Keep the private address to yourself. Stop it with Ctrl+C.</p><pre id="live">python dashboard.py</pre></section></article>
+<article><b>05</b><section><h2>Choose only what you need</h2><p>Open Workspace → Brain Replay in the demo. The core runs without models. For optional capabilities, read <a href="AI.md">AI</a>, <a href="CAPTURE.md">capture</a> and <a href="CONNECTORS.md">phone and browser setup</a>. Nothing starts on its own.</p></section></article>
 <footer><a href="Explorer.html">Open Explorer</a><span>Open the Brain subfolder in Obsidian to see your connections.</span></footer>
 <script>
 const $=id=>document.getElementById(id),message=$('cmd').textContent;

@@ -22,7 +22,7 @@ On macOS and Linux, new workspace and vault roots request owner-only permissions
 
 ## Optional live dashboard
 
-Run the dashboard only on a trusted computer. The random local URL grants read access to all visible Markdown in the selected vault. Keep it out of screen recordings, chat and shared browser history. Never expose the port to a network. The live viewer cannot modify notes. Use the standalone Explorer for a snapshot without a server. Use fictional data for demonstrations.
+Run the dashboard only on a trusted computer. The random local URL grants read access to all visible Markdown in the selected vault. Keep it out of screen recordings, chat and shared browser history. Never expose the port to a network. The default viewer is read-only. Model selection and write permissions are fixed at startup. The local edit form requires a matching snapshot, private path and same-origin browser request. With --edit-project, the private URL also enables note and task changes in the named project. A project write scope does not limit the data visible to a reader of the dashboard. Restart without flags to turn editing off. Only trust a local model service you control. The Ollama endpoint is loopback, but the service controls where inference runs. Use local models and disable cloud features separately. No chat request is sent until Local chat is selected and submitted. Use the standalone Explorer for a snapshot without a server. Use fictional data for demonstrations.
 
 Open only trusted documents. PDF text extraction uses an optional third-party parser. Encrypted, scanned, malformed or unusually complex documents may not work. Review imported material before making it available to an assistant.
 
