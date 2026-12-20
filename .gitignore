@@ -1,0 +1,14 @@
+# Personal notes and local client configuration
+/Brain/
+/Sezenu Demo/
+/Sezenu Brain/
+.obsidian/
+.trash/
+AGENTS.md
+CLAUDE.md
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.DS_Store
+Thumbs.db
