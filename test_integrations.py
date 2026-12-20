@@ -1,0 +1,99 @@
+"""Offline adapter tests using only a disposable installation and synthetic notes."""
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+import brain
+
+
+class AdapterTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.root = self.home / "Connected folder"
+        self.cwd = self.root / "nested"
+        self.cwd.mkdir(parents=True)
+        for name in ("integrations.py", "brain.py"):
+            shutil.copyfile(Path(__file__).with_name(name), self.home / name)
+        self.cli("init")
+
+    def cli(self, *args):
+        subprocess.run([sys.executable, "-I", "-B", "brain.py", *args], cwd=self.home,
+                       check=True, capture_output=True)
+
+    def hook(self, event="SessionStart", cwd=None, raw=None, **values):
+        data = json.dumps(dict(hook_event_name=event, cwd=str(cwd or self.cwd),
+                               session_id="fixture", **values)).encode() if raw is None else raw
+        result = subprocess.run([sys.executable, "-I", "-B", str(self.home / "integrations.py"),
+                                 "--project", "Map", "--root", str(self.root)],
+                                cwd=self.cwd, input=data, capture_output=True, timeout=10)
+        self.assertEqual((result.returncode, result.stderr), (0, b""))
+        if not result.stdout:
+            return ""
+        out = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(out["hookEventName"], event)
+        return out["additionalContext"]
+
+    def test_resume(self):
+        self.cli("add", "Shared", "--kind", "preference", "--body", "Short answers")
+        self.cli("add", "Hidden", "--body", "Personal material")
+        self.cli("add", "Hidden", "--project", "Else", "--kind", "preference", "--body", "Other data")
+        self.cli("add", "Recent", "--project", "Map", "--body", "Recent\x1b note\u202e")
+        self.cli("handoff", "--project", "Map", "--done", "Checked colors", "--next", "Print proof")
+        self.cli("add", "Unsafe", "--project", "Map", "--body", "api_key = examplevalue")
+        self.cli("task", "add", "Print", "--project", "Map", "--body", "Inspect images")
+        self.assertIn("Inspect images", self.hook())
+        result = self.hook(cwd=self.root)
+        for phrase in ("Checked colors", "Print proof", "Short answers", "Recent note", "brain-handoff"):
+            self.assertIn(phrase, result)
+        for phrase in ("Other data", "Personal material", "examplevalue", "\u202e", "\x1b"):
+            self.assertNotIn(phrase, result)
+        self.assertLess(len(result), 3000)
+
+    def test_checkpoint_only_records_pointers(self):
+        self.cli("handoff", "--project", "Map", "--done", "Selected blue", "--next", "Inspect print")
+        self.cli("task", "add", "Print", "--project", "Map")
+        for event in ("PreCompact", "SessionEnd"):
+            self.assertEqual(self.hook(event, prompt="private query", transcript_path="private log"), "")
+            files = list((self.home / ".sezenu-state").glob("*.json"))
+            self.assertEqual(len(files), 1)
+            raw = files[0].read_text(encoding="utf-8")
+            state = json.loads(raw)
+            self.assertEqual(state["event"], event)
+            self.assertTrue(state["handoff"].startswith("Projects/Map/Handoff"))
+            self.assertEqual(len(state["open_tasks"]), 1)
+            for text in ("private", "Selected blue", "Inspect print"):
+                self.assertNotIn(text, raw)
+
+    def test_prompt(self):
+        for title in ("Colors", "Duplicate"):
+            self.cli("add", title, "--project", "Map", "--body", "Ocean palette chosen for contrast")
+        self.cli("add", "Ocean palette", "--project", "Other", "--body", "Hidden")
+        self.cli("add", "Ocean palette", "--kind", "preference", "--body", "Also hidden")
+        before = {p: p.stat().st_mtime_ns for p in self.home.rglob("*")}
+        event = "UserPromptSubmit"
+        result = self.hook(event, prompt="What did we choose for the ocean palette?")
+        self.assertEqual(result.count("chosen for contrast"), 1)
+        self.assertNotIn("hidden", result.lower())
+        for prompt in ("ok", "Show my tasks", "Describe ocean wildlife", "[NO-MEMORY] ocean palette"):
+            self.assertFalse(self.hook(event, prompt=prompt))
+        self.assertEqual(before, {p: p.stat().st_mtime_ns for p in self.home.rglob("*")})
+
+    def test_fail_open(self):
+        self.assertFalse(self.hook("Stop"))
+        self.assertFalse(self.hook(cwd=self.home))
+        self.assertFalse(self.hook(cwd="relative"))
+        self.assertFalse(self.hook(raw=b"{"))
+        self.assertFalse(self.hook(raw=b" " * 140000 + b"{}"))
+        (self.home / "Brain" / "Brain.md").unlink()
+        self.assertFalse(self.hook())
+
+
+if __name__ == "__main__":
+    unittest.main()

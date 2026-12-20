@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 · 20 December 2026
+
+[Download](https://github.com/Sezenu/sezenu-brain/releases/tag/v0.3.0) · [Upgrade](SETUP.md#update-an-existing-workspace)
+
+- Eight [workspace skills](skills/README.md) for Claude Code and Codex, plus [opt-in project hooks](HOOKS.md) for automatic recall and source-only checkpoints.
+- A fictional playground with a decision, handoff and open task. Try a fresh session without exposing personal notes.
+- Project task IDs, completion receipts, open tasks in context and full-note reading by relative path.
+- Four [read-only MCP tools](MCP.md) for compatible local clients.
+- [Windows and macOS launchers and a Linux shell entry point](PLATFORMS.md). Windows and Linux exercised. Native macOS validation remains open.
+
+Updating does not opt you into hooks or change global client settings. Existing notes, local instructions and the original no-hook CLI remain usable.
+
 ## 0.2.0 · 20 December 2026
 
 [Download the release](https://github.com/Sezenu/sezenu-brain/releases/tag/v0.2.0) · [Upgrade an existing workspace](SETUP.md#update-an-existing-workspace)

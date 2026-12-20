@@ -37,7 +37,7 @@ class BrainTests(unittest.TestCase):
         return json.loads(self.cli(*args, "--json"))
 
     def test_version_and_empty(self):
-        self.assertEqual(self.cli("--version").strip(), "0.2.0")
+        self.assertEqual(self.cli("--version").strip(), "0.3.0")
         self.assertEqual(self.rows("recent"), [])
         self.assertIn("No projects", self.cli("projects"))
         self.cli("recent", "--limit", "0", status=2)
@@ -67,6 +67,65 @@ class BrainTests(unittest.TestCase):
         self.assertEqual(self.rows("search", "chosen", "--project", "Map")[0]["kind"], "handoff")
         self.assertIn("Map | Notes: 1", self.cli("projects"))
         self.cli("context", "--project", "../Other", status=2)
+
+    def test_durable_tasks_and_completion(self):
+        project = ("--project", "Map")
+        task = self.rows("task", "add", "Check proof", *project, "--body", "First")
+        self.assertEqual(task["status"], "open")
+        self.assertEqual(self.rows("task", "list", "--project", "map"), [task])
+        self.cli("task", "done", task["id"], "--project", "Other", status=2)
+        original = self.root / task["source"]
+        edited = original.read_bytes() + b"Edited by hand.\n"
+        original.write_bytes(edited)
+        done = self.rows("task", "done", task["id"], *project)
+        self.assertEqual(done["status"], "done")
+        self.assertIn("Edited by hand.", done["text"])
+        self.assertEqual(self.rows("task", "done", task["id"], *project), done)
+        self.assertEqual(original.read_bytes(), edited)
+        self.assertEqual(self.rows("task", "list", *project), [])
+        self.assertEqual(self.rows("task", "list", *project, "--all"), [done])
+        self.assertFalse(any(r["pinned"] for r in self.rows("context", *project)))
+        self.assertIn("Broken links: 0", self.cli("doctor"))
+
+    def test_task_pins_and_project_boundaries(self):
+        project = ("--project", "Map")
+        self.cli("handoff", *project, "--done", "Looked", "--next", "Plan")
+        self.cli("task", "add", "Private", "--project", "Other")
+        for i in range(5):
+            self.cli("task", "add", "Draft", *project)
+        tasks = self.rows("task", "list", *project)
+        self.assertEqual(len({t["id"] for t in tasks}), 5)
+        rows = self.rows("context", "unmatched", *project, "--limit", "1")
+        self.assertEqual(rows[0]["kind"], "handoff")
+        self.assertTrue(all(r["pinned"] for r in rows))
+        self.assertEqual([r["id"] for r in rows[1:]], [t["id"] for t in tasks[:3]])
+        self.assertEqual(self.rows("context", *project, "--kind", "decision"), [])
+        self.cli("task", "add", "Bad", "--project", "../Other", status=2)
+        self.cli("task", "list", status=2)
+
+    def test_completion_preserves_unrecognized_files(self):
+        project = ("--project", "Map")
+        task = self.rows("task", "add", "Test", *project)
+        path = self.root / "Projects/Map" / f"Done {task['id']}.md"
+        path.write_bytes(b"Personal note")
+        self.cli("task", "done", task["id"], *project, status=2)
+        self.assertEqual(path.read_bytes(), b"Personal note")
+        self.assertEqual(self.rows("task", "list", *project), [task])
+
+    def test_read_single_note(self):
+        body = "Long note. " * 300 + "End"
+        self.cli("add", "Plan", "--project", "Map", "--body", body)
+        source = "Projects/Map/Plan.md"
+        row = self.rows("read", source, "--project", "map")
+        self.assertEqual(row["source"], source)
+        self.assertEqual(row["text"], body)
+        self.assertIn(body, self.cli("read", source))
+        self.cli("read", source, "--project", "Other", status=2)
+        (self.root / ".hidden.md").write_bytes(b"Hidden")
+        for unsafe in ("../outside.md", str(self.root / source), ".hidden.md",
+                       "Projects/Map/../../Brain.md", "Notes/data.txt", "C:private.md",
+                       r"Projects\Map\..\..\Brain.md"):
+            self.cli("read", unsafe, status=2)
 
     def test_bounds(self):
         for i in range(28):
@@ -116,6 +175,7 @@ class BrainTests(unittest.TestCase):
             os.link(source, self.root / "Notes/linked.md")
         except OSError:
             self.skipTest("Hard links unavailable on this filesystem")
+        self.cli("read", "Notes/linked.md", status=2)
         self.assertEqual(self.rows("recent"), [])
         self.assertIn("Skipped entries: 1", self.cli("doctor", status=1))
 

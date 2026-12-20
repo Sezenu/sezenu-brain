@@ -1,6 +1,11 @@
 # Personal notes and local client configuration
 /Brain/
 /Sezenu Demo/
+/Sezenu Playground/
+/.sezenu-state/
+/.agents/
+/.claude/
+/.codex/
 /Sezenu Brain/
 .obsidian/
 .trash/

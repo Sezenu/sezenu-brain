@@ -2,6 +2,8 @@
 
 **Choose one route.** Open [Explorer.html](https://github.com/Sezenu/sezenu-brain/releases/latest/download/Explorer.html) for a read-only demo, or install the Python tools to save and resume work. Obsidian and Git are optional.
 
+See [Windows, macOS, Linux and WSL](PLATFORMS.md) for launchers, the correct Python command and common platform surprises.
+
 ## Installation instructions for people and assistants
 
 1. Get `sezenu-brain.zip` and `sezenu-brain.zip.sha256` from the **same** [official release](https://github.com/Sezenu/sezenu-brain/releases/latest). Use the named package, not the automatic GitHub source archive. Check the digest below. If it differs or cannot be verified, stop before running downloaded code. A checksum detects a changed download. Only use releases from the intended source.
@@ -35,11 +37,29 @@ sha256sum -c sezenu-brain.zip.sha256
 
 If you are reviewing a source checkout, you can run the same Python commands directly from it. The release checksum applies only to its matching ZIP.
 
+## Try the playground
+
+In the extracted release folder, run the following with a supported Python interpreter.
+
+```sh
+python start.py playground
+python start.py status "Sezenu Playground" --project "Weekend Letter"
+cd "Sezenu Playground"
+python brain.py context "Which headline did we choose?" --project "Weekend Letter" --limit 1
+python brain.py task list --project "Weekend Letter"
+```
+
+Expect **Free After Five** and **Confirm the last ferry**. Playground creates a separate sample workspace with eight skills per client, the Harbor files, an open task and local hook configurations pointing at Weekend Letter. It does not edit your personal installation. Review the commands before trusting the workspace. Choose `--client codex` or `--client claude` when creating it to limit the hooks. For no hooks use `demo` instead.
+
 ## What gets installed
 
 ```text
 Sezenu Brain/
   brain.py       Standalone memory commands
+  integrations.py  Local hook runner
+  memory_server.py Read-only project tools for MCP clients
+  .agents/skills/  Codex skills
+  .claude/skills/  Claude Code skills
   AGENTS.md      Local instructions for Codex
   CLAUDE.md      Local instructions for Claude Code
   .gitignore     Keeps this workspace out of ordinary Git staging
@@ -49,7 +69,7 @@ Sezenu Brain/
     Projects/    A separate folder for each project
 ```
 
-Keep the release directory for the maintenance commands and Explorer. The installer never changes a global client profile. The local instructions can be reviewed and edited. See [Claude Code memory](https://code.claude.com/docs/en/memory) and [Codex project instructions](https://developers.openai.com/codex/guides/agents-md/).
+Keep the release directory for maintenance. A normal install has skills and no active hooks. To prepare a connected workspace, explicitly choose its project and client. See [hook setup and removal](HOOKS.md), [skill discovery](skills/README.md) and [other assistants through MCP](MCP.md). No global client profile changes.
 
 ## Update an existing workspace
 
@@ -60,7 +80,7 @@ python start.py backup "PATH_TO_WORKSPACE" "PATH_TO_NEW_BACKUP"
 python start.py update "PATH_TO_WORKSPACE"
 ```
 
-The updater recognizes the original release, makes a dated backup beside the workspace before a change, then replaces only `brain.py`. The notes and edited client instructions stay in place. If the engine already matches, nothing changes. If you customized the engine or the version is unrecognized, the updater stops. Keep both copies and compare them before making any manual change.
+The updater recognizes the original release and 0.2.0. Before replacing an older engine it makes a dated backup beside the workspace. It also installs missing bundled skills and runners, including when the engine is already current. Notes and edited client instructions stay in place. Differing local integration files or unrecognized engine versions stop the upgrade. Keep both copies and compare them manually. Connect the desired [hooks](HOOKS.md) explicitly after upgrading.
 
 ## Recover into a new folder
 
@@ -70,8 +90,8 @@ python start.py restore "PATH_TO_BACKUP" "PATH_TO_NEW_WORKSPACE"
 
 Use a trusted backup folder containing `backup-v1.json` and `workspace/`. Restore checks the manifest, copies the notes and local client instructions, and installs the engine from the release you are running. It leaves the current installation alone. Open the recovered folder and check `python brain.py doctor` before using it. For the previous engine, use its trusted release for recovery.
 
-Backups include the entire Brain directory, attachments and settings, the installed engine, client instructions and workspace ignore file. They exclude unrelated files at the workspace root. Backups are plain files. Store them privately, with a copy on a separate device. A manifest cannot establish who made a backup.
+Backups include the entire Brain directory, attachments and settings, the installed engine, client instructions and workspace ignore file. They exclude other root files, skills, hooks, MCP settings and checkpoints. Preserve any local customizations separately. Restore installs fresh skills and runners from the trusted release. Reconnect hooks explicitly. Backups are plain files. Store them privately, with a copy on a separate device. A manifest cannot establish who made a backup.
 
 ## Remove the tools
 
-Keep **Brain** and your backups. Move the local instruction files and Python program out of the workspace. No service or global hook needs to be removed. Your notes remain ordinary Markdown.
+First [disconnect](HOOKS.md#disconnect-or-switch) every linked folder and remove any MCP entry you added. Preserve **Brain** and your private backups. Move the dedicated workspace out of use. No system service needs removal. Your notes remain ordinary Markdown.

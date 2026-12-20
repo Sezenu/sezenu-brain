@@ -6,6 +6,8 @@ Sign in to GitHub to post. If the issue picker is unavailable, try the direct bu
 
 ## What went wrong?
 
+For platform-specific commands see [Windows, macOS and Linux](PLATFORMS.md). For a missing skill or hook, run `python start.py status "WORKSPACE" --project "PROJECT"` in the release directory with the same target and client options used during setup. Check the [hook guide](HOOKS.md) and [skill list](skills/README.md). For a missing MCP tool, check the selected project and the printed executable path in [MCP setup](MCP.md).
+
 | Symptom | First step |
 | --- | --- |
 | Python is missing or too old | Check `python --version`. Try `py -3` on Windows or `python3` on macOS and Linux. Use Python 3.11 or later. |
