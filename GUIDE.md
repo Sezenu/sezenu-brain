@@ -1,0 +1,48 @@
+# Using your memory
+
+Run these commands in your installed workspace. If you only have the source folder, create a new notebook first with `python brain.py init`. To choose a different notebook, put `--vault "Folder"` before the command.
+
+## Save a decision
+
+```sh
+python brain.py add "Writing style" --kind preference --body "Use short paragraphs and spell out dates."
+python brain.py add "Friday schedule" --project "Newsletter" --kind decision --body "We chose Friday because the museum publishes its weekend hours on Thursday."
+python brain.py add "Editorial checklist" --project "Newsletter" --link "Friday schedule" --body "Confirm the hours before publication."
+python brain.py handoff --project "Newsletter" --done "Drafted the introduction." --decision "Send on Friday." --next "Confirm the museum hours."
+```
+
+The first preference is shared. Put a preference in a project to keep it scoped. Duplicate titles receive numbered filenames. Handoffs are dated in UTC.
+
+## Resume work
+
+```sh
+python brain.py projects
+python brain.py context "Why did we choose Friday?" --project "Newsletter"
+python brain.py recent --project "Newsletter" --limit 3
+```
+
+Context includes the latest matching handoff, up to five newest relevant preferences and ranked results. Shared preferences join an existing project's context. Pins are clipped at 2,000 characters each. The default is five extra results, with at most twenty in context. Open the listed source when details matter. Without a project filter, results can span projects.
+
+## Search in English
+
+```sh
+python brain.py search "Why did we choose Friday?" --kind decision
+python brain.py search "weekend hours" --exact --project "Newsletter"
+python brain.py recent --kind handoff --json
+```
+
+Search ranks uncommon words, titles and nearby phrases. It folds case, accents, English plurals and selected related forms such as *choose*, *chose* and *chosen*. It does not infer arbitrary synonyms. Try a shorter phrase or a word from the source. `--exact` matches consecutive normalized words, including common words. It is not a byte-for-byte comparison.
+
+Search, context and recent accept `--kind` with `note`, `decision`, `preference` or `handoff`. Use `--json` for an array with `source`, `title`, `kind`, `created`, `text` and `pinned`. Exact context matching affects ranked results. The kind filter also applies to pinned items. Empty results return an empty array in JSON mode.
+
+## Bring your own Markdown
+
+Keep a backup. Initialize an empty vault and copy selected UTF-8 Markdown into it. Keep the first line of Brain.md. In generated notes keep the heading, Kind and Created fields to preserve their type and order. Use plain text editors or [Obsidian](OBSIDIAN.md). Hidden folders, linked files and files over 4 MiB are outside normal scanning. Search picks up saved changes the next time it runs.
+
+## Use memory from another project
+
+Open your installed workspace in a terminal, then run `python brain.py context --project "Newsletter"`. Review the results and share only the relevant lines with the assistant in the other project. A project name is a search filter, not an access control boundary. Keep unrelated clients in separate private vaults. The default installation never changes other repositories or silently connects every project.
+
+## When a decision changes
+
+Open the old note and mark it superseded. Save the new decision with a link to its predecessor and state the reason. In the next handoff, name the active decision. If a search returns both, inspect both sources rather than silently treating an older choice as current.
