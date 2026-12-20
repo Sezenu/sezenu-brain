@@ -170,6 +170,44 @@ def merge(home, target, project, client, global_home=None, remove=False, apply=N
     return info
 
 
+def codex_diagnostics(home, project, configured):
+    """Read historical project evidence without creating a database or invoking a client."""
+    from contextlib import closing
+    import sqlite3
+    import agent_lookup
+
+    report = dict(trust="unverified", review=clients.CODEX_REVIEW, last_lookup=None)
+    if configured:
+        report["runtime_check_argv"] = [sys.executable, "-I", "-B", str(home / "brain.py"), "--version"]
+    else:
+        report["settings"] = "Local hooks differ or are absent. Check the target, installer Python and global routing."
+    path = brain.check(automation.state(home) / "lookups.sqlite3")
+    try:
+        if path.is_file() and path.stat().st_nlink == 1:
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=.3)) as db:
+                db.execute("PRAGMA trusted_schema=OFF")
+                row = db.execute("SELECT status, issued, hits FROM lookups WHERE project=? AND client='codex' "
+                                 "ORDER BY rowid DESC LIMIT 1", (agent_lookup.scope(project),)).fetchone()
+                if row:
+                    status, issued, hits = row
+                    if status in agent_lookup.PENDING:
+                        import time
+                        if time.time() - issued >= agent_lookup.LIFETIME:
+                            status = "expired"
+                    report["last_lookup"] = dict(status=status, issued=issued, hits=hits)
+    except (sqlite3.Error, OSError, TypeError, ValueError):
+        report["lookup_history"] = "unavailable"
+    last = report["last_lookup"]
+    if last is None:
+        report["next"] = "No recorded Codex lookup here. Check /hooks and recall mode. Balanced may skip a lookup."
+    elif last["status"] in (*agent_lookup.PENDING, "expired", "missed"):
+        report["next"] = ("A request was recorded. Check Python and workspace access inside the sandbox, "
+                          "then check whether agent-search was allowed to write its local result.")
+    else:
+        report["next"] = "Historical only. Confirm the current answer and its source in a new session."
+    return report
+
+
 def verify(home, project, client, target):
     from start import location
     target = location(target or home)
@@ -200,8 +238,11 @@ def verify(home, project, client, target):
     report = continuity.report(home, project)
     matches = all(clients.checked(home, name).is_file() and (home/name).read_bytes() == data
                   for name, data in clients.runtime_files())
-    return dict(runtime_matches=matches, local_hooks=configured, synthetic_fresh_session=passed,
+    result = dict(runtime_matches=matches, local_hooks=configured, synthetic_fresh_session=passed,
                 observed_client=report["hooks"].get(client), outstanding=len(report["gaps"]))
+    if client == "codex":
+        result["codex"] = codex_diagnostics(home, project, configured)
+    return result
 
 
 def onboard(args):
@@ -230,6 +271,8 @@ def onboard(args):
     print("Local hooks", file)
     print(json.loads(expected)["hooks"]["SessionStart"][0]["hooks"][0]["command"])
     if not args.apply:
+        if args.client == "codex":
+            clients.codex_review()
         print("Preview only. Review the path and command before adding --apply.")
         return
     if existing:
@@ -273,4 +316,6 @@ def run(args):
         if args.target and args.global_home:
             raise ValueError("Choose one scope.")
         result = merge(home, args.target or home, args.project, args.client, args.global_home, args.remove, args.apply)
+        if args.client == "codex" and not args.remove:
+            result["review"] = clients.CODEX_REVIEW
     print(json.dumps(result, indent=2))

@@ -206,7 +206,11 @@ def global_hooks(home, args):
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         with path.open("xb") as stream:
             stream.write(data)
-        print("Review the commands in your client. Open a fresh session.")
+        if codex:
+            from clients import codex_review
+            codex_review()
+        else:
+            print("Review the commands in your client. Open a fresh session.")
 
 
 def manage(args):

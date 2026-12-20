@@ -1,6 +1,7 @@
 """Opt-in, synthetic client acceptance check. Never launches an assistant."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -29,12 +30,14 @@ def body(code):
     return f"The current lighthouse lamp code for fog and foggy weather is {code}."
 
 
-def prepare(root, client, lang):
-    root.mkdir(mode=0o700)
+def prepare(root, client, lang, *, inherit_access=False):
+    if inherit_access and os.name != "nt":
+        raise ValueError("Inherited permissions are available only on Windows.")
+    root.mkdir(mode=0o777 if inherit_access else 0o700)
     home = root / "workspace"
     target = root / "trial"
     target.mkdir()
-    setup("install", home)
+    setup("install", home, *(["--inherit-access"] if inherit_access else []))
     setup("connect", home, "--target", target, "--project", PROJECT, "--client", client)
     setup("policy", home, "--project", PROJECT, "--learning", "off")
     state = dict(client=client, lang=lang, phase="fresh", since=time.time())
@@ -106,10 +109,12 @@ def main():
         command.add_argument("root", type=Path)
     command.add_argument("--client", choices=("claude", "codex"), required=True)
     command.add_argument("--lang", choices=PROMPTS, required=True)
+    command.add_argument("--inherit-access", action="store_true",
+                         help="Windows only. Let the new synthetic trial inherit its private parent permissions.")
     args = parser.parse_args()
     root = args.root.absolute()
     if args.action == "prepare":
-        result = prepare(root, args.client, args.lang)
+        result = prepare(root, args.client, args.lang, inherit_access=args.inherit_access)
     elif args.action == "edit":
         result = edit(root)
     else:

@@ -1,5 +1,7 @@
 # Check recall in a real client
 
+**Codex** · Review project trust and new or changed commands in `/hooks` or Desktop **Settings → Hooks**. Open a fresh session. [Verify automatic recall](HOOKS.md#codex-after-installation-or-an-update) before relying on it.
+
 Use a trusted source checkout and a **new, disposable directory** outside your work. This is an optional acceptance exercise. The helper never starts an assistant, grants trust, changes global settings or saves an answer. Running the assistant yourself can incur charges and send synthetic text, tool arguments and local paths to its provider. Clients may keep their own histories. Use an isolated client configuration without other hooks or personal context. Keep trial files local.
 
 ## Run a pair
@@ -9,6 +11,8 @@ From the source checkout, choose a new directory whose parent exists. Use a diff
 ~~~sh
 python -X utf8 app/live_check.py prepare "NEW_DIR" --client codex --lang fr
 ~~~
+
+On Windows, use the same trusted Python that the agent can run inside its sandbox. For a **new synthetic trial only**, append `--inherit-access` to prepare if the parent is private and already accessible to the intended client. This also makes the trial answer file inherit the parent permissions. Never use a shared parent. Keep the default elsewhere. The two sibling folders are separate. Allow only the required workspace access, including local state writes, and review [Codex setup](HOOKS.md#codex-after-installation-or-an-update).
 
 Choose codex or claude and fr, de or ja. Setup installs a separate workspace, disables learning for the test project and connects just the selected client in the trial folder. The answer key stays outside that folder. Both folders are synthetic. Project routing cannot restrict filesystem access.
 

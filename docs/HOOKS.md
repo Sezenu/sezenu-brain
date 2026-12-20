@@ -78,6 +78,31 @@ See [Codex hooks](https://developers.openai.com/codex/hooks/), [Claude Code hook
 
 English rewrites distinguish recognized online, offline and mixed conditions from prohibitions. A missing network connection and a ban on network requests have different meanings. These language patterns are limited. If a lookup is rejected, report that the search did not complete. Do not claim that no record exists. See [Windows access](PLATFORMS.md#restricted-windows-shells) for local permission issues.
 
+## Codex after installation or an update
+
+Project trust and hook approval are separate. Open the folder that contains the generated `.codex/hooks.json`. For external projects, this can be a different folder from the notebook. Review the project before trusting it. In the CLI open `/hooks`. In Desktop open **Review hooks** or **Settings → Hooks**. Inspect the program, arguments and destination before approving the Sezenu handlers you want. For automatic retrieval check **SessionStart** and **UserPromptSubmit**. **Stop** handles a missed lookup retry when enabled.
+
+[Codex records approval for a specific hook definition](https://developers.openai.com/codex/hooks/). A changed command, path or matcher can prompt another review. A new version alone does not mean the definition changed. Review the updated runtime even if the client keeps the approval. Sezenu never sets trust for you.
+
+Open a fresh session. Ask for a known decision in a different language without giving away the answer. Confirm the cited note. From the release folder, use the same Python interpreter as setup and substitute your workspace and project.
+
+```sh
+python start.py verify-setup "WORKSPACE" --project Atlas --client codex
+```
+
+For a separate repository append `--target "PROJECT_FOLDER"`. Keep the output private. The local configuration check compares generated commands. It cannot confirm global routing, hook approval or sandbox permissions.
+
+| Observation | What to check |
+| --- | --- |
+| No observed events | Check project trust, hook review and the selected folder. The [global bridge](AUTOMATION.md) also needs an active route. |
+| Events but no lookup | Check the mode. Balanced may already have an answer. Try the [isolated client trial](LIVE.md) with a new question. |
+| Pending, expired or missed lookup | The request reached the local ledger. Check command execution and access to the workspace and its local state. |
+| Searched | Check the timestamp, number of hits and actual answer. Old entries from the same project do not prove a new session worked. |
+
+**Windows.** Hook execution and the assistant's shell may have different permissions. In the actual client, first run a harmless command such as `Write-Output READY`. If that fails, resolve the [Windows sandbox setup](https://developers.openai.com/codex/windows/) before changing the notebook. When launching a CLI from inside an app, also try a normal terminal with the standalone CLI.
+
+If the shell works, review and run the exact `codex.runtime_check_argv` from the report inside the client. This reads the installed version without reading notes. Python under a restricted user directory may work in a terminal yet be inaccessible in the sandbox. Choose a trusted interpreter the client can execute. Use it for setup and verification. For existing connections, back up first and compare the original and proposed handlers. Follow [the connection guide](CONNECTIONS.md) to replace only previously generated entries you own. Review changed definitions again. For a separate workspace, grant only the required local access. Never disable sandboxing, broaden access to a user profile or scan files to work around a denial.
+
 ## Shell changes
 
 Fresh connections can pair shell events by tool ID. The observer compares file metadata before and after a command, including failed commands when the client reports them. It keeps no command, tool output, file body or diff. Changes are evidence of activity in a window, not proof of authorship. Missing IDs, incomplete scans, ignored folders and unchanged metadata can hide edits. Review the [merge preview](CONNECTIONS.md) to update older event definitions.

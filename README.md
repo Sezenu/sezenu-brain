@@ -14,6 +14,8 @@ Paste this into an assistant that can download files and run commands.
 
 > Follow https://raw.githubusercontent.com/Sezenu/sezenu-brain/main/INSTALL.md to install the latest stable Sezenu Brain. Verify the package. Ask which project and client I use. Preview changes and wait for approval before running downloaded code or changing settings. Preserve existing notes and hooks. Check recall in a fresh session.
 
+**Using Codex?** Open the connected folder and review project trust. Check `/hooks` in the CLI or **Settings → Hooks** in Desktop. Review new or changed Sezenu commands after setup or an update. Start a fresh session. [Check automatic recall](docs/HOOKS.md#codex-after-installation-or-an-update).
+
 Prefer to look around first? [Download the standalone Explorer](https://github.com/Sezenu/sezenu-brain/releases/latest/download/Explorer.html), open it and choose **Try demo**. In **Ask**, try *Why did we choose blue ink?* Follow **Contrast check** from the result.
 
 [Manual setup](docs/SETUP.md) · [Already installed?](docs/CARE.md) · [Switch a local connection](docs/CUTOVER.md)

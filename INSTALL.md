@@ -1,5 +1,7 @@
 # Install Sezenu Brain with one prompt
 
+**Codex** · Review project trust and new or changed commands in `/hooks` or Desktop **Settings → Hooks**. Open a fresh session. [Verify automatic recall](docs/HOOKS.md#codex-after-installation-or-an-update) before relying on it.
+
 Paste this into an assistant that can download public files and run local commands.
 
 > Help me install the latest stable Sezenu Brain from https://raw.githubusercontent.com/Sezenu/sezenu-brain/main/INSTALL.md. Follow its verification steps. Ask before running downloaded code or making changes to my workspace or client. Preserve my notes, settings and hooks. Show me how to check recall in a new session.

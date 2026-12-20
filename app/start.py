@@ -335,6 +335,8 @@ def update(target):
     backup(target, saved, compatibility=compatibility)
     _apply_update(target, changes, saved)
     print(f"Updated {len(changes)} managed files. Kept customized instructions and project settings.")
+    from clients import codex_review
+    codex_review()
 
 
 def _publish_new(staged, path):
@@ -363,6 +365,47 @@ def _rollback_file(target, path, info, data, original, displaced):
         _publish_new(original, path)
 
 
+def _windows_dacl(path):
+    """Read the file's discretionary permissions, including inheritance flags."""
+    import ctypes
+    from ctypes import wintypes
+    get = ctypes.WinDLL("advapi32", use_last_error=True).GetFileSecurityW
+    get.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                    ctypes.POINTER(wintypes.DWORD))
+    get.restype = wintypes.BOOL
+    size = wintypes.DWORD()
+    get(str(path), 4, None, 0, ctypes.byref(size))
+    if ctypes.get_last_error() != 122 or not size.value:  # ERROR_INSUFFICIENT_BUFFER
+        raise ctypes.WinError(ctypes.get_last_error())
+    data = ctypes.create_string_buffer(size.value)
+    if not get(str(path), 4, data, size, ctypes.byref(size)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return data.raw[:size.value]
+
+
+def _prepare_runtime_file(staged, path, existing):
+    """Create a blank file with the destination folder's normal permissions."""
+    if os.name != "nt":
+        return
+    # A private TemporaryDirectory on Windows can be inaccessible to a
+    # sandbox account that has access to the installed workspace. Move an
+    # empty sibling into private staging before writing any runtime bytes.
+    # Never reset permissions on a user's existing file or directory.
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        sibling = Path(stream.name)
+        identity = os.fstat(stream.fileno())
+    try:
+        sibling.rename(staged)
+    except OSError:
+        if sibling.exists() and os.path.samestat(identity, sibling.lstat()):
+            sibling.unlink()
+        raise
+    if plain(staged) or not os.path.samestat(identity, staged.stat()):
+        raise ValueError("Runtime staging file changed.")
+    if existing is not None and _windows_dacl(staged) != _windows_dacl(path):
+        raise ValueError("Runtime permissions differ from the folder. Review before updating.")
+
+
 def _apply_update(target, changes, saved):
     from clients import checked
     # Outside the restorable workspace manifest. Keep runtime originals and
@@ -373,7 +416,6 @@ def _apply_update(target, changes, saved):
         pending = []
         for index, (path, existing, data) in enumerate(changes):
             staged = Path(temp) / str(index)
-            staged.write_bytes(data if data is not None else b"")
             relative = path.relative_to(target)
             original = recovery / "original" / relative
             displaced = recovery / "rollback" / relative
@@ -395,11 +437,16 @@ def _apply_update(target, changes, saved):
                     if parent.is_relative_to(target) and not parent.exists():
                         parent.mkdir()
                         created_dirs.append(parent)
+                if data is not None:
+                    _prepare_runtime_file(staged, path, existing)
+                staged.write_bytes(data if data is not None else b"")
                 attempted.append((path, staged, staged.stat(), data, original, displaced))
                 if existing is not None:
                     path.rename(original)
                     if plain(original) or original.read_bytes() != existing:
                         raise ValueError("File changed during update.")
+                    if os.name == "nt" and data is not None and _windows_dacl(original) != _windows_dacl(staged):
+                        raise ValueError("Runtime permissions changed during update.")
                 if data is not None:
                     _publish_new(staged, path)
         except BaseException as error:

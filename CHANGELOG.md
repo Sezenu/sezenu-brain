@@ -2,6 +2,10 @@
 
 ## 2.2.0
 
+- Preserve destination permissions when staging Windows runtime updates. Stop on conflicting file permissions before replacing the affected file.
+
+- Guide Codex users through project trust and changed hook review. Diagnose missing lookups separately from sandbox access and completed searches.
+
 - Stage the verified stable package with one prompt. Preview a first project, review an update or restore a backup to a new folder.
 - Run a disposable client trial before and after a source edit. Check the returned citation and the English lookup independently.
 - Index safe aliases from JSON front matter in new Markdown snapshots. Keep those labels out of the quoted body. Existing snapshots keep their original index until imported again under a new name.
