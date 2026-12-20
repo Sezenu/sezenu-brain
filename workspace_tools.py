@@ -21,12 +21,14 @@ def register(commands):
     capture.add_argument("source")
     capture.add_argument("--title")
     capture.add_argument("--summary")
+    capture.add_argument("--captions", type=Path, help="Attach reviewed local SRT or VTT to a video URL or file.")
     ingest = commands.add_parser("import", help="Preview a Markdown folder or text export. Add --apply to copy.")
     ingest.add_argument("source", type=Path)
     ingest.add_argument("--apply", action="store_true")
     receipt = commands.add_parser("receipt", help="Record a result linked to existing project notes.")
     receipt.add_argument("--done", required=True)
     receipt.add_argument("--next", required=True)
+    receipt.add_argument("--agent", choices=("Claude Code", "Codex", "Other", "Human"), default="Other")
     receipt.add_argument("--ref", action="append", required=True)
     for action in (mode, capture, ingest, receipt):
         action.add_argument("--project", type=component, required=True)
@@ -46,11 +48,39 @@ def source_text(path):
     path = path.absolute()
     validate_source(path)
     info = path.lstat()
-    if (path.suffix.lower() not in (".md", ".txt", ".vtt", ".srt")
+    if (path.suffix.lower() not in (".md", ".txt", ".vtt", ".srt", ".pdf", ".docx", ".csv")
             or path.name.startswith(".") or not stat.S_ISREG(info.st_mode)
             or info.st_size > MAX_BYTES or info.st_nlink != 1):
-        raise ValueError("Choose an ordinary UTF-8 Markdown, text or caption file up to 4 MiB.")
-    text = path.read_text(encoding="utf-8-sig").strip()
+        raise ValueError("Choose a supported local document or caption file up to 4 MiB.")
+    if path.suffix.lower() == ".pdf":
+        try:
+            from pypdf import PdfReader
+        except ImportError as exc:
+            raise ValueError("PDF text requires optional pypdf in this Python environment.") from exc
+        try:
+            pdf = PdfReader(str(path))
+            if len(pdf.pages) > 100:
+                raise ValueError
+            text = "\n\n".join(page.extract_text() or "" for page in pdf.pages).strip()
+        except Exception as exc:
+            raise ValueError("Use a trusted text PDF with up to 100 pages.") from exc
+    elif path.suffix.lower() == ".docx":
+        from zipfile import ZipFile, BadZipFile
+        from xml.etree import ElementTree as ET
+        try:
+            with ZipFile(path) as archive:
+                if archive.getinfo("word/document.xml").file_size > MAX_BYTES:
+                    raise ValueError("Document text is too large.")
+                xml = archive.read("word/document.xml")
+            if b"<!DOCTYPE" in xml.upper():
+                raise ValueError("Unsupported document structure.")
+            doc = ET.fromstring(xml)
+            text = "\n".join("".join(t.text or "" for t in p.findall(".//{*}t"))
+                             for p in doc.findall(".//{*}p")).strip()
+        except (KeyError, BadZipFile, ET.ParseError, RuntimeError) as exc:
+            raise ValueError("Cannot read DOCX text.") from exc
+    else:
+        text = path.read_text(encoding="utf-8-sig").strip()
     if not text or "\0" in text or SENSITIVE.search(text):
         raise ValueError("Empty, binary or potentially sensitive source. Review and use a clean extract.")
     return text
@@ -88,7 +118,11 @@ def import_folder(root, args):
             if part.is_relative_to(root):
                 check(part)
         if check(target).exists():
-            print(f"Already present, left untouched: {rel}")
+            info = target.lstat()
+            same = (stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= MAX_BYTES
+                    and target.read_bytes() == (text + "\n").encode())
+            state = "Already present" if same else "Different content"
+            print(f"{state}, left untouched: {rel}")
             continue
         print(f"{'Copy' if args.apply else 'Preview'}: {rel}")
         if args.apply:
@@ -140,8 +174,9 @@ def run(root, args):
         if SENSITIVE.search(args.done + " " + args.next):
             raise ValueError("Remove potentially sensitive details.")
         return save(root, Namespace(command="handoff", project=project, decision=None,
-                                    done=args.done + "\n\n## Sources\n\n" + "\n".join(refs),
+                                    done="Agent: " + args.agent + "\n\n" + args.done + "\n\n## Sources\n\n" + "\n".join(refs),
                                     next=args.next))
+    video = (".mp4", ".mov", ".webm", ".mkv", ".m4v")
     if args.source.startswith(("https://", "http://")):
         url = urlsplit(args.source)
         if (not url.hostname or url.username is not None or re.search(r"[\s\\]", args.source)
@@ -151,8 +186,20 @@ def run(root, args):
         name = url.hostname
     else:
         path = Path(args.source)
-        body = "Source: " + path.name + "\n\n" + source_text(path)
+        if path.suffix.lower() in video:
+            validate_source(path.absolute())
+            if not path.is_file() or path.stat().st_nlink != 1:
+                raise ValueError("Choose a local video file.")
+            body = "Video: " + path.name
+            if not args.captions and not args.summary:
+                raise ValueError("Provide --captions or a reviewed --summary for the video.")
+        else:
+            body = "Source: " + path.name + "\n\n" + source_text(path)
         name = path.stem
+    if args.captions:
+        if args.captions.suffix.lower() not in (".srt", ".vtt"):
+            raise ValueError("Attach local SRT or VTT captions.")
+        body += "\n\nCaptions: " + args.captions.name + "\n\n" + source_text(args.captions)
     if args.summary:
         body += "\n\n" + args.summary
     title = filename(args.title or name)

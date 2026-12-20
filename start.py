@@ -16,6 +16,8 @@ from clients import install_runtime, manage, runtime_files
 
 INSTRUCTIONS = """# Sezenu Brain workspace
 
+For a morning brief use brain-brief. Use brain-dump for a reviewed capture,
+brain-review for weekly work and brain-history for changing decisions.
 Use the local brain skills for project recall, task tracking, saved decisions,
 source checks, handoffs, diagnostics and upgrades. If a hook already supplied
 relevant context, inspect it before requesting more. If the user includes
@@ -36,7 +38,7 @@ other than the one the user is working on.
   Use --kind preference for a confirmed preference. Omit --project only for
   an explicitly shared preference. Link related notes using --link "Exact title".
 - At the end of meaningful work, save a concise handoff unless the user has
-  declined memory. Use `python brain.py handoff --project "PROJECT" --done "Verified work" --decision "Reason" --next "One specific next action"`.
+  declined memory. When a source note is available use brain-receipt with the actual client label. Otherwise use `python brain.py handoff --project "PROJECT" --done "Verified work" --decision "Reason" --next "One specific next action"`.
   Do not imply that a planned step happened. Report the actual saved path.
 - Never store secrets, personal identifiers, private transcripts or raw client data.
   Respect requests to omit memory. Do not sync, upload or publish this folder.
@@ -48,6 +50,7 @@ other than the one the user is working on.
 ENGINE = Path(__file__).with_name("brain.py")
 # Add each released engine's LF-normalized digest when preparing its successor.
 PREVIOUS_ENGINES = {
+    "7b810ba4d421c255830ceeb26f7bc774121eaebeb7ccf0833674812fc6d2dff5",  # 0.4 preview
     "22527f35f3518e29f561178e603e8a98dc6124acca414a420f78d3dcc2fe58d6",  # 0.3
     "7530a2d5d530b4293d49b369fbedef58e5cede335de7e383c299dcd9e1c90205",  # 0.2
     "6b99483e80d6179cafa4115118034fc5eef613f3b4dc65526fba2182e219bf78",  # 0.1
@@ -194,7 +197,7 @@ def update(target):
             continue
         if existing is not None:
             key = "skills/" + name.split("/skills/", 1)[1] if "/skills/" in name else name
-            allowed = PREVIOUS_ENGINES if name == "brain.py" else {previous.get(key)}
+            allowed = PREVIOUS_ENGINES if name == "brain.py" else previous.get(key, [])
             if digest(path) not in allowed:
                 raise ValueError(f"Local customization at {name}. Compare before upgrading.")
         changes.append((path, existing, data))

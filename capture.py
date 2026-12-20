@@ -21,12 +21,12 @@ def main():
     frame.pack(fill="both", expand=True)
     frame.columnconfigure(0, weight=1)
     ttk.Label(frame, text=args.project, font=("Helvetica", 16, "bold")).grid(sticky="w")
-    ttk.Label(frame, text="Public URL or local Markdown, text, SRT or VTT file").grid(sticky="w", pady=(16, 4))
+    ttk.Label(frame, text="Link, document, video or captions (PDF requires pypdf)").grid(sticky="w", pady=(16, 4))
     source = ttk.Entry(frame, width=55)
     source.grid(row=2, column=0, sticky="ew")
 
     def choose():
-        path = filedialog.askopenfilename(filetypes=[("Text", "*.txt *.md *.vtt *.srt")])
+        path = filedialog.askopenfilename(filetypes=[("Text", "*.txt *.md *.vtt *.srt *.csv *.pdf *.docx *.mp4 *.mov *.webm *.mkv *.m4v")])
         if path:
             source.delete(0, "end")
             source.insert(0, path)
@@ -35,7 +35,7 @@ def main():
     ttk.Label(frame, text="Why keep this? (optional)").grid(sticky="w", pady=(14, 4))
     summary = ttk.Entry(frame)
     summary.grid(sticky="ew")
-    status = ttk.Label(frame, text="URLs are saved as links. Review files for secrets first.", wraplength=420)
+    status = ttk.Label(frame, text="Links are bookmarks. Add a summary for local videos.", wraplength=420)
     status.grid(sticky="w", pady=12)
 
     def save():

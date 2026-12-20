@@ -78,7 +78,7 @@ def lookup(project, name, args):
         return dict(**summary(note), text=note.body[start:end],
                     next_offset=end if end < len(note.body) else None)
 
-    pool = sorted(notes, key=lambda n: n.created, reverse=True)
+    pool = brain.current_notes(sorted(notes, key=lambda n: n.created, reverse=True))
     query = []
     if name == "memory_open_tasks":
         pool = [n for n in brain.tasks(pool) if n.status == "open"]

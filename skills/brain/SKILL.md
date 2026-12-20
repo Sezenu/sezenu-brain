@@ -15,7 +15,7 @@ Check any context already supplied by a hook. Run `python brain.py context --pro
 
 Use brain-recall for a focused question, brain-tasks for commitments, brain-save for durable information, and brain-handoff after meaningful work. Use brain-audit when a note may be stale. For a broken setup use brain-doctor. Use brain-update only when the user requests an update.
 
-Use brain-welcome for onboarding, brain-import for reviewed exports, brain-inbox for sources and brain-receipt for outcomes with project references.
+Use brain-brief for today, brain-dump for unstructured input, brain-review for health and weekly review, and brain-history for prior decisions. Use brain-welcome for onboarding, brain-import for reviewed exports, brain-inbox for sources and brain-receipt for outcomes with project references.
 
 An empty project may be new. Ask for its goal before saving anything. Never create fictional history.
 

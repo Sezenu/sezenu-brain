@@ -1,6 +1,17 @@
 # What has been checked
 
-This is a local 0.4.0 preview. The app does not require a cloud account for command-line use.
+## 0.5.0 local preview
+
+- The offline Python 3.11 Linux container passed 15 checks across dashboard access, dump preview, setup, client configuration, simulated hook events and MCP. The live browser view updated after another receipt without a page reload.
+- Five local CLI fixtures passed on Windows with Python 3.12. Run **python evaluate.py** in a package or installed workspace. The fixture creates and discards a notebook. These are narrow correctness checks, not a model accuracy score.
+- The current decision and source were returned after replacing an older value. The original remained in history. An unseen topic returned no supported match. A second project's note stayed outside the search. A deleted source disappeared from indexed search. The index file can still contain old terms until rebuilt.
+- A temporary 0.4.0 installation retained a saved note during an upgrade to 0.5.0. Tested a text PDF with pypdf, a synthetic DOCX text fixture, VTT with a public example URL and a reviewed three-line dump.
+- In a browser, the standalone sample opened separately. The live dashboard loaded an isolated vault, found the saved SQLite passage and displayed an additional attributed handoff without a page reload.
+- The animated header is an illustration. The terminal clips show selected CLI lines. Agent labels were supplied by the fixture. Real client handoffs, native macOS, the native capture window and GitHub rendering of this unpublished preview remain unverified.
+
+## Earlier 0.4.0 evidence
+
+This was a local 0.4.0 preview. The app does not require a cloud account for command-line use.
 
 | Environment | Evidence | Remaining gap |
 | --- | --- | --- |
