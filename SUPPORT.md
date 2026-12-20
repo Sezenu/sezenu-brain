@@ -6,13 +6,13 @@ Sign in to GitHub to post. If the issue picker is unavailable, try the direct bu
 
 ## What went wrong?
 
-For platform-specific commands see [Windows, macOS and Linux](PLATFORMS.md). For a missing skill or hook, run `python start.py status "WORKSPACE" --project "PROJECT"` in the release directory with the same target and client options used during setup. Check the [hook guide](HOOKS.md) and [skill list](skills/README.md). For a missing MCP tool, check the selected project and the printed executable path in [MCP setup](MCP.md).
+For platform-specific commands see [Windows, macOS and Linux](docs/PLATFORMS.md). For a missing skill or hook, run `python start.py status "WORKSPACE" --project "PROJECT"` in the release directory with the same target and client options used during setup. Check the [hook guide](docs/HOOKS.md) and [skill list](skills/README.md). For a missing MCP tool, check the selected project and the printed executable path in [MCP setup](docs/MCP.md).
 
 | Symptom | First step |
 | --- | --- |
 | Python is missing or too old | Check `python --version`. Try `py -3` on Windows or `python3` on macOS and Linux. Use Python 3.11 or later. |
 | Cannot find start.py | Extract the complete package. Run start.py in the release folder, and brain.py in your installed workspace. |
-| The install folder is not empty | Leave it untouched. Choose another folder for a new install, or [update a recognized installation](SETUP.md#update-an-existing-workspace). |
+| The install folder is not empty | Leave it untouched. Choose another folder for a new install, or [update a recognized installation](docs/SETUP.md#update-an-existing-workspace). |
 | No matching notes | Run `python brain.py projects`. Check the project name, try fewer words and remove `--exact`. |
 | The assistant forgot the handoff | Open the folder containing AGENTS.md and CLAUDE.md in a fresh session. Ask the client to run the exact context command and show its output. Check its permission prompts. |
 | Explorer shows Harbor instead of my notes | Open the downloaded HTML file in a desktop browser and choose **Open vault**. Select the Brain subfolder. Reopen the folder after editing. |

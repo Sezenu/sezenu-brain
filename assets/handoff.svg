@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 294" role="img" aria-labelledby="title desc">
+<title id="title">From project to verified handoff</title>
+<desc id="desc">Atlas and Harbor have separate sources. A writer records the Atlas decision. A different session checks it before accepting the handoff.</desc>
+<style>
+text{font-family:system-ui,sans-serif;fill:#f6f6f6;font-size:19px;font-weight:550}.small{font:13px monospace;letter-spacing:1.3px;fill:#aaa}.sub{font-size:15px;fill:#bdbdbd;font-weight:400}
+.wire{fill:none;stroke:#535353;stroke-width:2}.flow{stroke:#eee;stroke-dasharray:15 170;animation:run 3.8s linear infinite}.check{animation:pulse 3.8s ease-in-out infinite}
+@keyframes run{to{stroke-dashoffset:-370}}@keyframes pulse{0%,33%,100%{opacity:.4}65%,82%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.flow,.check{animation:none}}
+</style>
+<rect width="920" height="294" rx="16" fill="#111"/>
+<g class="small"><text x="35" y="42" class="small">01 / SCOPE</text><text x="362" y="42" class="small">02 / RECORD</text><text x="677" y="42" class="small">03 / VERIFY</text></g>
+<path class="wire" d="M244 110H357M561 110H673M244 226H277V190"/>
+<path class="wire flow" d="M244 110H357M561 110H673"/>
+<g fill="#1c1c1c" stroke="#494949"><rect x="34" y="66" width="210" height="90" rx="9"/><rect x="356" y="66" width="205" height="90" rx="9"/><rect x="673" y="66" width="211" height="90" rx="9"/><rect x="34" y="188" width="210" height="76" rx="9" fill="#161616" stroke-dasharray="4 4"/></g>
+<text x="55" y="102">Atlas</text><text x="55" y="130" class="sub">Storage.md</text>
+<text x="377" y="102">Writer</text><text x="377" y="130" class="sub">SQLite works offline</text>
+<text x="694" y="102">Reviewer</text><text x="694" y="130" class="sub">Read the source</text>
+<g class="check" stroke="#fff" fill="none" stroke-width="2"><circle cx="847" cy="98" r="13"/><path d="m841 98 4 4 8-9"/></g>
+<text x="55" y="219" class="sub">Harbor</text><text x="55" y="243" class="sub">Storage.md</text><path d="M270 190H284" class="wire"/>
+<text x="356" y="224" class="sub">Harbor stays outside this handoff.</text>
+<text x="356" y="249" class="sub">Approval applies to the reviewed revision.</text>
+</svg>

@@ -1,52 +1,66 @@
 # Sezenu Brain
 
-**Local Markdown memory for any AI agent that can read files or run commands.** Save a decision in one session. In the next, ask a different assistant why you made it and open the note behind the answer.
+**Start a new session without starting over.** Keep decisions, evidence and unfinished work in local Markdown. Any agent that can read files or run commands can use it.
 
-![A decision becomes a network of notes. Claude Code saves why SQLite was chosen. Codex finds the reason and the unfinished task in a fresh session.](cover.svg)
+![One assistant saves the reason for a decision. A second assistant retrieves the note and the next action.](assets/cover.svg)
 
-[Try the demo](#try-it-without-an-account) · [Install](#install) · [Connect an agent](#connect-an-agent) · [Contribute a case](#contribute-a-case) · [Help](SUPPORT.md)
+[Install](#install-with-one-prompt) · [First five minutes](#your-first-five-minutes) · [Connect an agent](#connect-an-agent) · [Contribute](#bring-a-case) · [Help](SUPPORT.md)
 
-v2.1.0 · Windows / macOS / Linux · Python 3.11+ · [MIT](LICENSE)
+Windows / macOS / Linux · Python 3.11+ · [MIT](LICENSE) · [Latest release](https://github.com/Sezenu/sezenu-brain/releases/latest)
 
-## Try it without an account
+## Install with one prompt
 
-Download [Explorer.html](https://github.com/Sezenu/sezenu-brain/releases/download/v2.1.0/Explorer.html) and open it in your browser. Choose **Try demo**, open **Ask** and enter *Why did we choose blue ink?* Open the result, then follow **Contrast check** to see what the printer still needs to verify. The sample stays separate from your notebook.
+Paste this into an assistant that can download files and run commands.
 
-## Install
+> Follow https://raw.githubusercontent.com/Sezenu/sezenu-brain/main/INSTALL.md to install the latest stable Sezenu Brain. Verify the package. Ask which project and client I use. Preview changes and wait for approval before running downloaded code or changing settings. Preserve existing notes and hooks. Check recall in a fresh session.
 
-1. Download [sezenu-brain.zip](https://github.com/Sezenu/sezenu-brain/releases/download/v2.1.0/sezenu-brain.zip) and its [SHA-256 checksum](https://github.com/Sezenu/sezenu-brain/releases/download/v2.1.0/sezenu-brain.zip.sha256). [Verify the package](SETUP.md#verify-the-download) and extract it.
-2. Open the extracted folder in an assistant with terminal access. Paste the prompt below or follow [manual setup](SETUP.md).
-3. Review [local exclusions](SECURITY.md#local-exclusions) and any requested permissions. In a fresh session, ask for the decision and its source.
+Prefer to look around first? [Download the standalone Explorer](https://github.com/Sezenu/sezenu-brain/releases/latest/download/Explorer.html), open it and choose **Try demo**. In **Ask**, try *Why did we choose blue ink?* Follow **Contrast check** from the result.
 
-> Read GET-STARTED.md here. Install in a new private workspace. Preserve existing notes and hooks. Ask me which project and client to connect. Preview the commands before changing settings. Help me save a decision and check it from a new session.
+[Manual setup](docs/SETUP.md) · [Already installed?](docs/CARE.md) · [Switch a local connection](docs/CUTOVER.md)
 
-[Update an existing installation](SETUP.md#update-an-existing-workspace) · [Move a local connection](CUTOVER.md) · [Import past conversations](SESSION-IMPORT.md)
+## Your first five minutes
+
+Connect a disposable project called **Atlas** during setup, or replace Atlas below with the connected project. Try these requests in order.
+
+| Step | What to ask |
+| --- | --- |
+| Personalize | “Ask how I work. Suggest a setup without changing anything.” |
+| Remember | “Save that Atlas uses SQLite because trains lose signal.” |
+| Plan | “Add an Atlas task to test a tunnel crossing.” |
+| Start a new session | “Why did Atlas choose SQLite? Show me the source.” |
+| Check the handoff | “What still needs testing? Which project owns it?” |
+
+![A search reveals the note behind a decision.](assets/recall.gif)
+
+## One notebook, many projects
+
+[Link a folder](docs/WORKSPACES.md) where you already work. [Bind a guide](docs/ENGINES.md) to that project. A design question can surface a style guide while a release question points to a checklist. Check the cited file before acting.
+
+![Two projects use separate guides. One agent hands off work and another checks the source before approval.](assets/handoff.svg)
+
+## What happens automatically?
+
+| When connected | Default |
+| --- | --- |
+| A session starts | Project context and open work, subject to the client and its permissions |
+| A match is weak | Balanced may ask your assistant for an English lookup. No extra model required. |
+| A candidate enters review | Autonomous can request an independent check. A reviewer still needs to act. |
+| History import, local models and sync | Optional |
+
+Try *Pourquoi avons-nous choisi SQLite ?* against the English note. [Inspect the lookup](docs/AUTOMATION.md#verify-an-english-lookup) to see whether the agent actually searched. [Check your client](docs/LIVE.md) · [See measured limits](docs/VALIDATION.md)
 
 ## Connect an agent
 
-| Your agent can… | Start here |
-| --- | --- |
-| Read local files | Open the project’s Markdown notes in **Brain**. [Obsidian](OBSIDIAN.md) works too. |
-| Run commands | Request a [terminal brief](WORKFLOWS.md#connect-another-assistant) or use the [CLI](GUIDE.md). |
-| Call MCP tools | Connect the [read-only server](MCP.md) or use an [adapter](CONNECTIONS.md). |
-| Run Claude Code or Codex hooks | Enable [automatic context](HOOKS.md) and [seven workspace skills](skills/README.md). |
-| Accept pasted text only | Share a [reviewed export](WORKFLOWS.md#bring-your-history). |
+- **Claude Code and Codex** have [project hooks](docs/HOOKS.md) and [seven skills](skills/README.md). Try `brain-recall` for a decision or `brain-doctor` for a connection check.
+- **Other harnesses** can use [read-only MCP](docs/MCP.md), [client adapters](docs/CONNECTIONS.md), the [CLI](docs/GUIDE.md) or [reviewed exports](docs/WORKFLOWS.md#bring-your-history). Automatic delivery varies by client.
+- **You** can open [Obsidian](docs/OBSIDIAN.md) or the [dashboard](docs/DESK.md). Both are optional.
 
-Automatic startup and handoff behavior depends on the client and its permissions. Your assistant may send retrieved notes and paths to its provider. [Privacy and local exclusions](SECURITY.md) · [Tested configurations](VALIDATION.md)
+![A workday moves from an open task to a recorded handoff.](assets/workday.gif)
 
-## Work across projects
+Your assistant may send retrieved notes and paths to its provider. Review [local exclusions](SECURITY.md#local-exclusions) and [learning settings](docs/AUTONOMOUS.md) before connecting.
 
-- [Link repositories](WORKSPACES.md) without moving your code. Bind a [local engine](ENGINES.md) to a project to surface selected guides.
-- [Resume unfinished work](CONTINUITY.md) and check the source behind a handoff. Connected projects default to [Balanced + Autonomous](AUTONOMOUS.md). Review the learning settings and choose Assisted if you prefer manual review.
-- Ask in another language. When a match is weak, Balanced can request an English search from your assistant. [Check whether it ran](AUTOMATION.md#verify-an-english-lookup). No additional model is required.
-- Open the [optional dashboard](DESK.md) to browse notes or inspect what reached a session. Explore [capture](CAPTURE.md), [connectors](CONNECTORS.md) and [local AI](AI.md).
+## Bring a case
 
-![Dark Monochrome, Light, Sezenu and Paper](themes.svg)
+Recreate a situation with fictional data. Share a [missed note](https://github.com/Sezenu/sezenu-brain/issues/1), a [project boundary](https://github.com/Sezenu/sezenu-brain/issues/2) or a [handoff](https://github.com/Sezenu/sezenu-brain/issues/3). [Send a pull request](CONTRIBUTING.md#your-first-case) or [measure recall privately](docs/BENCHMARK.md). Keep real prompts and logs local.
 
-## Contribute a case
-
-What did your agent forget? Recreate the situation with fictional notes. For example, give **Atlas** and **Harbor** a note called **Launch**. Ask for Atlas’s date. A useful result cites Atlas and leaves Harbor out.
-
-[Share a case](https://github.com/Sezenu/sezenu-brain/issues/new?template=case.yml) or [send a pull request](CONTRIBUTING.md#your-first-case) with a small fixture, test or fix. You can also [measure recall locally](BENCHMARK.md). Keep real prompts, paths, logs and notes on your machine.
-
-[Discussions](https://github.com/Sezenu/sezenu-brain/discussions) · [Report a bug](https://github.com/Sezenu/sezenu-brain/issues/new?template=bug.yml) · [Daily workflows](DAILY.md) · [Changes](CHANGELOG.md)
+[Guides](docs/README.md) · [Discussions](https://github.com/Sezenu/sezenu-brain/discussions) · [Report a bug](https://github.com/Sezenu/sezenu-brain/issues/new?template=bug.yml) · [Changes](CHANGELOG.md)
