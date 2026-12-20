@@ -4,70 +4,122 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
 <title>Sezenu Brain · Explorer</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#f0f4f8;background:#0c1019;font:16px/1.5 "Segoe UI",system-ui,sans-serif;--muted:#9caabb;--edge:#293340;--accent:#6fe2c5}
-button,input{font:inherit;color:inherit}button,label{cursor:pointer}button{border:0;background:none;text-align:left}button:hover,label:hover{color:white;background:#263140}button:focus-visible,input:focus-visible,label:focus-within,g[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button, label{border-radius:8px}
-header,.flex,nav,.tools,.bottom,.space{display:flex;align-items:center;gap:12px}.space{justify-content:space-between}header{height:82px;padding:0 32px;border-bottom:1px solid var(--edge);justify-content:space-between}
-.logo{font-size:23px;letter-spacing:-.8px;font-weight:650}.logo svg{width:36px;height:36px}header label{background:#1b2732;border:1px solid #344757;padding:9px 16px;font-weight:550;font-size:15px;display:flex;align-items:center;gap:10px}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#101010;--ink:#f1f1f1;--muted:#a5a5a5;--edge:#383838;--panel:#1c1c1c;--accent:var(--ink);--font:Arial,Helvetica,sans-serif;--mono:Consolas,monospace}
+:root[data-theme=light]{color-scheme:light;--bg:#f9f9f6;--ink:#181816;--muted:#63635e;--edge:#d1d1cc;--panel:#eaeae6}
+:root[data-theme=sezenu]{--bg:#151613;--ink:#f1f1e9;--muted:#a6a99f;--edge:#3b4035;--panel:#24271f;--accent:#d2fa37}
+:root[data-theme=paper]{color-scheme:light;--bg:#f6f0e3;--ink:#342a21;--muted:#725f4e;--edge:#d2c5af;--panel:#e9dcc3;--accent:#994529;--font:Georgia,serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font)}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit;background:none;border:0;border-radius:2px}
+button,select,label{cursor:pointer}button{text-align:left;padding:7px 9px}
+button:hover,label:hover,select:hover{background:var(--panel);color:var(--ink)}
+:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+header,.flex,nav,.tools,.bottom,.space,#views,header label{display:flex;align-items:center;gap:12px}
+header{padding:0 2.4vw;height:68px;gap:2vw;border-bottom:1px solid var(--edge);font-size:14px;white-space:nowrap}
+.logo{font-size:21px;letter-spacing:-.7px;font-weight:bold;gap:10px}
+.logo svg{width:20px;height:20px;color:var(--accent)}
+#views{height:100%;gap:8px}
+#views button{height:100%;border-bottom:2px solid transparent;border-radius:0;color:var(--muted)}
+#views button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.actions{gap:9px}header label{padding:8px;gap:7px;font-weight:bold}
 #folder{position:absolute;width:1px;height:1px;opacity:0}
-header button{padding:9px 13px;color:var(--muted);font-size:15px}.search{position:relative;padding:0 14px;width:min(40%,515px);background:#151d29;border:1px solid #35404d;border-radius:10px;height:46px;color:var(--muted)}
-.search input{background:transparent;border:0;flex:1;min-width:0;outline:none;color:white}.search input::placeholder{color:#95a4b6}
-kbd{font:14px monospace;border:1px solid #3c4959;border-radius:5px;padding:1px 7px}#results{position:absolute;left:0;width:100%;top:49px;background:#192331;padding:8px;border:1px solid #344354;border-radius:10px;max-height:55vh;overflow:auto;box-shadow:0 12px 25px #02050a90;z-index:12}
-#results button{display:block;padding:10px;width:100%;color:#f2f6ff}small{display:block;color:var(--muted);font-size:14px}
-main{display:grid;grid-template-columns:minmax(0,1fr) clamp(350px,29%,475px);height:calc(100dvh - 82px);min-height:580px}
-.map{position:relative;background:radial-gradient(ellipse at 49% 49%,#142332 0%,#0c131f 54%,#0c1019 85%);overflow:hidden}
-.map:before{content:"";position:absolute;inset:0;background-image:radial-gradient(#6886a134 1px,transparent 1px);background-size:23px 23px;mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent);pointer-events:none}
-#graph{position:absolute;width:100%;height:calc(100% - 116px);top:67px;touch-action:none;cursor:grab;}
-g[tabindex]{cursor:pointer}g[tabindex]:hover circle{stroke:white;stroke-width:2}#graph text{paint-order:stroke;stroke:#0e1621;stroke-width:6;stroke-linejoin:round;pointer-events:none}
-nav{position:absolute;top:24px;left:30px;right:30px;justify-content:space-between;pointer-events:none}nav button,.tools button{pointer-events:auto}h1{font-size:22px;line-height:1.25;font-weight:620;letter-spacing:-.5px;margin:0 0 4px}.tools{padding:4px;gap:0;border:1px solid var(--edge);border-radius:11px;background:#111824}
-.tools button{padding:6px 12px;color:#aeb9c8;font-size:14px}.tools [aria-pressed=true]{background:#263541;color:#effff9}
-.bottom{position:absolute;justify-content:space-between;bottom:20px;left:28px;right:28px;gap:12px}.bottom .tools button{font-size:18px;padding:2px 10px}
-#legend{display:flex;flex-wrap:wrap;gap:3px}#legend button{display:flex;align-items:center;gap:8px;padding:6px 8px;font-size:14px;color:#c3cdd9}i{display:inline-block;width:9px;height:9px;flex-shrink:0;background:var(--dot);border-radius:50%}
-aside{border-left:1px solid var(--edge);background:#101722;padding:28px 29px;overflow-y:auto}#trail{color:#b7c3d3;gap:10px;font-size:15px}.eyebrow, h3{font-size:12px;letter-spacing:1.55px;font-weight:650;text-transform:uppercase}.eyebrow{display:inline-block;border-radius:6px;border:1px solid #70e9c633;color:var(--accent);background:#6edbb30f;padding:4px 9px;margin-top:36px}h2{font-size:36px;letter-spacing:-1.4px;line-height:1.15;margin:15px 0 17px;overflow-wrap:anywhere}#body{color:#d1dbe6;font-size:18px;line-height:1.62;white-space:pre-wrap;overflow-wrap:anywhere}#path{font:13px/1.45 Consolas,monospace;color:#9daec3;overflow-wrap:anywhere;margin:20px 0 26px}h3{color:#99aabe;border-top:1px solid var(--edge);padding-top:22px;margin:0 0 12px}
-#links button{width:100%;display:flex;align-items:center;gap:11px;padding:11px 2px;color:#e3eaf3;font-size:16px;border-bottom:1px solid #242e3a;border-radius:0;overflow-wrap:anywhere}#links span{margin-left:auto;color:#8fa2b9;font-size:17px}#back{font-size:14px;color:#afbece;padding:5px 8px}#back:disabled{visibility:hidden}
-#message{color:#ffcc83;font-size:14px;margin:0 0 8px}#status{margin-top:28px;color:#8193a9;font-size:13px}
-@media(max-width:850px){header{height:auto;flex-wrap:wrap;padding:14px;gap:10px}.search{order:3;width:100%}.logo{font-size:18px}.logo svg{width:26px}header label,header button{font-size:13px;padding:8px}.actions{gap:3px}main{display:block;height:auto}.map{height:60vh;min-height:460px}nav{left:14px;right:14px;top:14px}.bottom{left:12px;right:12px;bottom:9px}#legend button{font-size:12px;padding:3px}.tools button{padding:5px 7px;font-size:12px}aside{border:0;border-top:1px solid var(--edge);padding:18px 22px}.eyebrow{margin-top:16px}#graph{height:calc(100% - 130px)}h1{font-size:18px}}
-#views{display:flex;gap:6px;padding:8px 24px;border-bottom:1px solid var(--edge);overflow:auto}
-#views button{padding:7px 14px;color:var(--muted);white-space:nowrap;font-size:14px}
-#views button[aria-pressed=true]{background:#193831;color:#90f3d8}
-#views small{margin:auto 0 auto auto;font-size:12px;white-space:nowrap}
-#board{padding:clamp(16px,4vw,70px);background:radial-gradient(ellipse at 15% 0,#162b32,transparent 56%);min-height:80vh}
-#board h1{margin:0 0 6px;font-size:32px}#board p{margin:0 0 26px;color:#a6b9cc}
-#columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:18px;align-items:start}
-.lane{background:#101824;border:1px solid var(--edge);border-radius:14px;padding:16px;min-width:0}
-.lane h3{margin:0 0 14px;color:var(--accent)}.lane:nth-child(2) h3{color:#ffc881}.lane:nth-child(3) h3{color:#b4a0ff}
-.lane button{display:block;width:100%;background:#1a2635;border:1px solid #314156;margin:10px 0 0;padding:16px;overflow-wrap:anywhere;font-weight:600;border-radius:10px}
-.lane button:hover{border-color:#73dec9}.lane small{font-size:13px;margin:0 0 8px;font-weight:400}
-[hidden]{display:none!important}@media(min-width:851px){main{height:calc(100dvh - 136px)}}@media(max-width:650px){#views small{display:none}#views{padding:7px}}
+#theme{padding:8px 4px;max-width:175px;color:var(--ink);background-color:var(--bg)}
+option{background:var(--bg);color:var(--ink)}
+.search{position:relative;margin-left:auto;padding:5px 0;width:clamp(130px,15vw,265px);gap:8px;color:var(--muted)}
+.search input{min-width:0;width:100%;padding:6px 2px;color:var(--ink)}
+.search input::placeholder{color:var(--muted)}
+kbd{font:13px var(--mono);border:1px solid var(--edge);padding:1px 6px}
+#results{position:absolute;right:0;top:45px;width:min(380px,90vw);background:var(--bg);border:1px solid var(--edge);padding:6px;max-height:55vh;overflow:auto;z-index:20}
+#results button{width:100%;padding:12px;white-space:normal;overflow-wrap:anywhere;color:var(--ink)}
+small{color:var(--muted);display:block;font:13px/1.5 var(--mono)}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(342px,34%,560px);height:calc(100dvh - 68px);min-height:540px}
+.map{position:relative;overflow:hidden}
+#graph{position:absolute;width:100%;height:calc(100% - 146px);top:79px;touch-action:none;cursor:grab}
+g[tabindex]{cursor:pointer}g[tabindex]:hover circle:first-of-type{stroke:var(--accent);stroke-width:3}
+#graph text{paint-order:stroke;stroke:var(--bg);stroke-width:6;stroke-linejoin:round;pointer-events:none}
+#graph .selected{stroke:var(--accent);stroke-width:4}
+nav,.bottom,.space{justify-content:space-between}
+nav,.bottom{position:absolute;left:4%;right:4%;pointer-events:none}
+nav{top:24px;align-items:flex-start}nav button,.bottom button{pointer-events:auto}
+h1{font-size:26px;line-height:1.2;letter-spacing:-.7px;margin:0 0 6px;overflow-wrap:anywhere}
+.tools{gap:2px;flex-shrink:0}.tools button{color:var(--muted);font-size:14px}
+.tools [aria-pressed=true]{color:var(--accent);font-weight:bold}
+.bottom{bottom:10px;border-top:1px solid var(--edge);padding-top:9px}
+.bottom .tools button{font:16px var(--mono)}
+#legend{display:flex;flex-wrap:wrap;gap:2px}
+#legend button{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;max-width:160px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#legend button[aria-current=true]{color:var(--accent);font-weight:bold}
+i{display:inline-block;flex-shrink:0;width:6px;height:6px;background:currentColor;border-radius:50%}
+aside{border-left:1px solid var(--edge);padding:32px 8%;overflow:auto}
+.space{gap:4px}#trail,#kind,h3{font:13px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.7px;color:var(--muted);overflow-wrap:anywhere}
+#trail{display:block}#kind{color:var(--accent)}#trail:after{content:"  /";white-space:pre}
+#back{margin-left:auto;color:var(--muted);font-size:13px}#back:disabled{visibility:hidden}
+h2{font-size:clamp(40px,4.5vw,68px);letter-spacing:-.045em;line-height:1.1;margin:28px 0 24px;overflow-wrap:anywhere}
+#body{font-size:18px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+#path,#status{color:var(--muted);font:13px/1.55 var(--mono);overflow-wrap:anywhere;margin-top:27px}
+h3{margin:44px 0 16px}#links button{width:100%;display:flex;gap:8px;padding:12px 0;border-top:1px solid var(--edge);border-radius:0;overflow-wrap:anywhere}
+#links span{margin-left:auto;color:var(--muted);font:18px var(--mono)}
+#message:not(:empty){border-left:3px solid var(--accent);padding:8px 12px;margin-bottom:18px}
+#board{padding:4vw}#board h1{font-size:42px;letter-spacing:-1.5px}#hint{margin:8px 0 36px;color:var(--muted)}
+#columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:2.5vw;align-items:start}
+.lane{min-width:0}.lane h3{margin:0;padding:12px 0;color:var(--accent);border-bottom:2px solid currentColor}
+.lane button,.lane>small{display:block;width:100%;border-bottom:1px solid var(--edge);border-radius:0;padding:18px 4px;overflow-wrap:anywhere;font-weight:bold;font-size:17px}
+.lane small{font-weight:400;font-size:13px}.lane button small{margin-bottom:7px}
+[data-theme=paper] h2,[data-theme=paper] .logo{font-style:italic;font-weight:400}
+[data-theme=paper] header{border-bottom:3px double var(--edge)}
+[data-theme=sezenu] #graph text,[data-theme=sezenu] .tools button{font-family:var(--mono)}
+@media(max-width:1110px){header{height:auto;display:grid;grid-template-columns:1fr auto;padding:8px 18px 0;gap:3px 12px}.actions{grid-column:2;grid-row:1}#views{height:44px}main{height:calc(100dvh - 96px)}.search{width:100%}}
+@media(max-width:850px){main{display:block;height:auto}.map{height:60vh;min-height:480px}aside{padding:22px 5%;border:0;border-top:1px solid var(--edge)}nav{top:15px}h1{font-size:21px}#graph{height:calc(100% - 155px);top:70px}#legend button{font-size:12px;padding:4px;max-width:105px}.bottom .tools button,.tools button{padding:6px;font-size:13px}#views{gap:0}}
+@media(max-width:630px){header{padding:8px 12px 0;grid-template-columns:minmax(0,1fr) auto;font-size:13px}.logo{font-size:17px;gap:6px}.logo svg{width:17px}.actions{display:contents}#theme{grid-column:2;grid-row:1;justify-self:end}#demo{grid-column:1;grid-row:2;justify-self:start}.actions label{grid-column:2;grid-row:2;justify-self:end}.search{grid-column:1/-1;grid-row:3;border-block:1px solid var(--edge)}#views{grid-column:1/-1;justify-content:space-between}#views button{font-size:14px}.map{min-height:410px;height:56vh}#graph{height:calc(100% - 124px);top:61px}#legend{min-width:0;flex-wrap:nowrap;overflow-x:auto;pointer-events:auto;scrollbar-width:thin}#legend button{flex:none;max-width:170px;padding:8px 4px}.bottom{bottom:4px;padding-top:5px}#board{padding:28px 20px}#board h1{font-size:32px}#columns{gap:24px}#trail,#kind{font-size:11px}}
 </style></head>
 <body>
 <header>
-<div class="logo flex"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 12 21 4 34 17 27 35 9 29 6 12 27 35M9 29 34 17 6 12M21 4 18 21" stroke="#68dfc0" stroke-width="1.8" fill="none"/><g fill="#8ef8dc"><circle cx="6" cy="12" r="4"/><circle cx="21" cy="4" r="3.5"/><circle cx="34" cy="17" r="4"/><circle cx="27" cy="35" r="3.8"/><circle cx="9" cy="29" r="3.4"/><circle cx="18" cy="21" r="4.8"/></g></svg>Sezenu Brain</div>
-<div class="flex search"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Search notes and decisions" aria-label="Search notes" id="q" autocomplete="off"><kbd>/</kbd><div id="results" hidden></div></div>
-<div class="flex actions"><button id="demo">Harbor demo</button><label><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7"><path d="M2 19V5h8l2 3h10v11Z"/></svg>Open vault<input type="file" webkitdirectory multiple id="folder"></label></div>
-</header>
+<div class="logo flex"><svg viewBox="0 0 19 19" aria-hidden="true" fill="currentColor"><path d="M0 7h5v5H0zM0 14h5v5H0zM7 0h5v5H7zM7 7h5v5H7zM7 14h5v5H7zM14 0h5v5h-5zM14 7h5v5h-5z"/></svg>Sezenu Brain</div>
 <div id="views" role="group" aria-label="Workspace views">
 <button id="viewGraph" aria-pressed="true">Graph</button>
 <button id="viewWork" aria-pressed="false">Task board</button>
 <button id="viewNotes" aria-pressed="false">Notebook</button>
-<small id="where"></small></div>
+</div>
+<div class="flex search"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Search notes" aria-label="Search notes" id="q" autocomplete="off"><kbd>/</kbd><div id="results" hidden></div></div>
+<div class="flex actions"><select id="theme" aria-label="Theme" title="Theme">
+<option value="dark">Dark Monochrome</option><option value="light">Light</option>
+<option value="sezenu">Sezenu</option><option value="paper">Paper</option></select><button id="demo">Harbor demo</button><label><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7"><path d="M2 19V5h8l2 3h10v11Z"/></svg>Open vault<input type="file" webkitdirectory multiple id="folder"></label></div>
+</header>
 <section id="board" hidden><h1 id="boardTitle"></h1><p id="hint"></p><div id="columns"></div></section>
 <main><div class="map">
 <svg id="graph" viewBox="0 0 1000 650" role="group" aria-label="Linked notes"></svg>
 <nav><div><h1 id="title"></h1><small id="stats"></small></div><div class="tools"><button id="global" aria-pressed="true">All notes</button><button id="local" aria-pressed="false">Neighbors</button></div></nav>
 <div class="bottom"><div id="legend"></div><div class="tools"><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div></div>
 </div>
-<aside><div id="message" role="status"></div><div class="space"><div id="trail" class="flex"></div><button id="back" disabled>← Back</button></div>
-<div class="eyebrow" id="kind"></div><h2 id="name"></h2><div id="body"></div><div id="path"></div><h3 id="count"></h3><div id="links"></div><div id="status">Read-only · Files stay in this tab</div></aside></main>
+<aside><div id="message" role="status"></div><div class="space"><div id="trail" class="flex"></div><span id="kind"></span><button id="back" disabled>← Back</button></div>
+<h2 id="name"></h2><div id="body"></div><h3 id="count"></h3><div id="links"></div><div id="path"></div><small id="where"></small><div id="status">Read-only · Files stay in this tab</div></aside></main>
 <script>
 const example = [["Brain.md", "\u003c!-- sezenu-brain-v1 -->\n# Brain\n\nKeep shared notes in Notes and project work in Projects.\nOpen a project's backlinks to see its notes, decisions and handoffs.\nYou can edit the Markdown directly. Keep the first line of this file.\n"], ["Notes/House style.md", "# House style\n\nKind: preference  \nCreated: 2026-12-20T13:37:18.512407+00:00  \nHome: [[Brain]]\n\nUse plain English and local times. Spell out place names on first mention.\n\n## Related\n\n- [[Free After Five]]\n- [[Pocket index]]\n"], ["Projects/Field Guide/Accessible route.md", "# Accessible route\n\nKind: note  \nCreated: 2026-12-20T13:37:18.467331+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nThe eastern ramp reaches the archive entrance without stairs.\n\n## Related\n\n- [[Quiet rooms]]\n- [[Tide chart]]\n"], ["Projects/Field Guide/Ferry stops.md", "# Ferry stops\n\nKind: note  \nCreated: 2026-12-20T13:37:18.464839+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nMark North Quay, Lantern Pier and the Old Market. North Quay has a step-free entrance.\n\n## Related\n\n- [[Accessible route]]\n- [[Last ferry]]\n"], ["Projects/Field Guide/Field Guide.md", "# Field Guide\n\n[[Brain]]\n\nOpen backlinks for this project's notes and handoffs.\n"], ["Projects/Field Guide/Last ferry.md", "# Last ferry\n\nKind: note  \nCreated: 2026-12-20T13:37:18.471364+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nThe night ferry leaves Lantern Pier at 22:15 on Saturdays. Confirm before printing.\n\n## Related\n\n- [[Saturday edition]]\n"], ["Projects/Field Guide/Map first.md", "# Map first\n\nKind: decision  \nCreated: 2026-12-20T13:37:18.462324+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nWe chose a map for the opening spread because readers arrive at three different ferry stops.\n\n## Related\n\n- [[Ferry stops]]\n- [[First print]]\n"], ["Projects/Field Guide/Pocket index.md", "# Pocket index\n\nKind: note  \nCreated: 2026-12-20T13:37:18.473701+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nGroup places by walking time from the water.\n\n## Related\n\n- [[Map first]]\n- [[Paper size]]\n"], ["Projects/Field Guide/Quiet rooms.md", "# Quiet rooms\n\nKind: note  \nCreated: 2026-12-20T13:37:18.467331+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nRecord the reading room before visitors arrive. The clock chimes every hour.\n\n## Related\n\n- [[Room tone]]\n"], ["Projects/Field Guide/Tide chart.md", "# Tide chart\n\nKind: note  \nCreated: 2026-12-20T13:37:18.470227+00:00  \nProject: [[Projects/Field Guide/Field Guide|Field Guide]]\n\nA high tide closes the lower path. Use the upper promenade on those days.\n\n## Related\n\n- [[Rain plan]]\n- [[Last ferry]]\n"], ["Projects/Print Studio/Blue ink.md", "# Blue ink\n\nKind: decision  \nCreated: 2026-12-20T13:37:18.477470+00:00  \nProject: [[Projects/Print Studio/Print Studio|Print Studio]]\n\nWe chose blue ink for the harbor map because the old gray route disappeared in low light.\n\n## Related\n\n- [[Map first]]\n- [[Contrast check]]\n"], ["Projects/Print Studio/Contrast check.md", "# Contrast check\n\nKind: note  \nCreated: 2026-12-20T13:37:18.480047+00:00  \nProject: [[Projects/Print Studio/Print Studio|Print Studio]]\n\nThe night route needs a dashed outline as well as a color. Review the grayscale proof.\n\n## Related\n\n- [[Night route]]\n- [[First print]]\n"], ["Projects/Print Studio/First print.md", "# First print\n\nKind: note  \nCreated: 2026-12-20T13:37:18.482434+00:00  \nProject: [[Projects/Print Studio/Print Studio|Print Studio]]\n\nRun a short proof before ordering the full batch. Check the fold against the pier names.\n\n## Related\n\n- [[Paper size]]\n- [[Print deadline]]\n"], ["Projects/Print Studio/Paper size.md", "# Paper size\n\nKind: note  \nCreated: 2026-12-20T13:37:18.483434+00:00  \nProject: [[Projects/Print Studio/Print Studio|Print Studio]]\n\nThe folded guide fits a coat pocket. Leave space on the inner panel for walking times.\n\n## Related\n\n- [[Pocket index]]\n"], ["Projects/Print Studio/Paper stock.md", "# Paper stock\n\nKind: note  \nCreated: 2026-12-20T13:37:18.475327+00:00  \nProject: [[Projects/Print Studio/Print Studio|Print Studio]]\n\nChoose recycled uncoated paper so pencil marks stay legible in bright sunlight.\n\n## Related\n\n- [[First print]]\n- [[Blue ink]]\n"], ["Projects/Print Studio/Print deadline.md", "# Print deadline\n\nKind: note  \nCreated: 2026-12-20T13:37:18.485646+00:00  \nProject: [[Projects/Print Studio/Print Studio|Print Studio]]\n\nDeliver approved pages on Thursday morning for the Saturday launch.\n\n## Related\n\n- [[Saturday edition]]\n- [[Launch checklist]]\n"], ["Projects/Print Studio/Print Studio.md", "# Print Studio\n\n[[Brain]]\n\nOpen backlinks for this project's notes and handoffs.\n"], ["Projects/Sound Walk/Clock tower.md", "# Clock tower\n\nKind: note  \nCreated: 2026-12-20T13:37:18.491885+00:00  \nProject: [[Projects/Sound Walk/Sound Walk|Sound Walk]]\n\nUse the bell as the transition between the archive and the outdoor walk.\n\n## Related\n\n- [[Quiet rooms]]\n- [[Opening sound]]\n"], ["Projects/Sound Walk/Listening pass.md", "# Listening pass\n\nKind: note  \nCreated: 2026-12-20T13:37:18.497561+00:00  \nProject: [[Projects/Sound Walk/Sound Walk|Sound Walk]]\n\nTry the walk with the screen off. Mark any point where the directions become confusing.\n\n## Related\n\n- [[Accessible route]]\n"], ["Projects/Sound Walk/Market voices.md", "# Market voices\n\nKind: note  \nCreated: 2026-12-20T13:37:18.495037+00:00  \nProject: [[Projects/Sound Walk/Sound Walk|Sound Walk]]\n\nUse only contributions cleared for the public walk. Collect permission before recording.\n\n## Related\n\n- [[Listening pass]]\n- [[Credits]]\n"], ["Projects/Sound Walk/Night route.md", "# Night route\n\nKind: note  \nCreated: 2026-12-20T13:37:18.487464+00:00  \nProject: [[Projects/Sound Walk/Sound Walk|Sound Walk]]\n\nBegin at the clock tower, pass the market and end at Lantern Pier.\n\n## Related\n\n- [[Clock tower]]\n- [[Market voices]]\n- [[Last ferry]]\n"], ["Projects/Sound Walk/Opening sound.md", "# Opening sound\n\nKind: note  \nCreated: 2026-12-20T13:37:18.496560+00:00  \nProject: [[Projects/Sound Walk/Sound Walk|Sound Walk]]\n\nStart with the sound of the boat approaching, followed by a single bell.\n\n## Related\n\n- [[Listening pass]]\n- [[Ferry stops]]\n"], ["Projects/Sound Walk/Room tone.md", "# Room tone\n\nKind: note  \nCreated: 2026-12-20T13:37:18.490401+00:00  \nProject: [[Projects/Sound Walk/Sound Walk|Sound Walk]]\n\nKeep a few quiet seconds in every recording so cuts feel natural.\n\n## Related\n\n- [[Clock tower]]\n- [[Listening pass]]\n"], ["Projects/Sound Walk/Sound Walk.md", "# Sound Walk\n\n[[Brain]]\n\nOpen backlinks for this project's notes and handoffs.\n"], ["Projects/Weekend Letter/Credits.md", "# Credits\n\nKind: note  \nCreated: 2026-12-20T13:37:18.508005+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nSpell out contributor names only after permission. Match images to the rights ledger.\n\n## Related\n\n- [[Launch checklist]]\n"], ["Projects/Weekend Letter/Free After Five.md", "# Free After Five\n\nKind: decision  \nCreated: 2026-12-20T13:37:18.499550+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nWe chose the headline Free After Five because it tells readers when free entry begins.\n\n## Related\n\n- [[Saturday edition]]\n- [[Museum hours]]\n"], ["Projects/Weekend Letter/Handoff 2026-12-20 133718 UTC.md", "# Handoff 2026-12-20 133718 UTC\n\nKind: handoff  \nCreated: 2026-12-20T13:37:18.514532+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\n## Done\n\nSelected the headline [[Free After Five]].\n\n## Decision\n\nKeep free entry and the ferry reminder together.\n\n## Next\n\nConfirm the [[Last ferry]] departure time before sending the letter.\n"], ["Projects/Weekend Letter/Launch checklist.md", "# Launch checklist\n\nKind: note  \nCreated: 2026-12-20T13:37:18.511700+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nVerify prices, travel times, accessibility and source credits before publication.\n\n## Related\n\n- [[Last ferry]]\n- [[Print deadline]]\n- [[Rain plan]]\n"], ["Projects/Weekend Letter/Museum hours.md", "# Museum hours\n\nKind: note  \nCreated: 2026-12-20T13:37:18.500177+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nFriday admission becomes free at 5 PM. The west gallery remains closed.\n\n## Related\n\n- [[Quiet rooms]]\n- [[Accessible route]]\n"], ["Projects/Weekend Letter/Photo picks.md", "# Photo picks\n\nKind: note  \nCreated: 2026-12-20T13:37:18.506391+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nKeep the pier at dusk and the blue guide on a cafe table. Drop the blurry boat shot.\n\n## Related\n\n- [[Blue ink]]\n- [[Credits]]\n"], ["Projects/Weekend Letter/Rain plan.md", "# Rain plan\n\nKind: note  \nCreated: 2026-12-20T13:37:18.509520+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nIf it rains, move the listening session into the archive and show the upper route.\n\n## Related\n\n- [[Museum hours]]\n- [[Night route]]\n"], ["Projects/Weekend Letter/Saturday edition.md", "# Saturday edition\n\nKind: note  \nCreated: 2026-12-20T13:37:18.504251+00:00  \nProject: [[Projects/Weekend Letter/Weekend Letter|Weekend Letter]]\n\nLead with the headline, then show the ferry reminder and walking map.\n\n## Related\n\n- [[Free After Five]]\n- [[Map first]]\n- [[Photo picks]]\n"], ["Projects/Weekend Letter/Weekend Letter.md", "# Weekend Letter\n\n[[Brain]]\n\nOpen backlinks for this project's notes and handoffs.\n"]];
 const $=id=>document.getElementById(id), svg=$('graph');
-const palette=['#63e3c1','#ffbe73','#b59bff','#ff899d','#82c8ff','#d4e276'];
 let nodes,groups,current,stack,near=false,zoom=1,pan=[0,0],drag,openId=0,exampleMode=true;
+const themePicker=$('theme'),themeKey='sezenu.explorer.theme';
+function applyTheme(value){
+ const theme=Array.from(themePicker.options).some(option=>option.value===value)?value:'dark';
+ document.documentElement.dataset.theme=theme;
+ themePicker.value=theme;
+ if(current&&$('board').hidden){
+  const pane=$('name').closest('aside'),position=pane.scrollTop;
+  render();
+  pane.scrollTop=position;
+ }
+}
+try{applyTheme(localStorage.getItem(themeKey))}catch{applyTheme('dark')}
+themePicker.onchange=()=>{
+ applyTheme(themePicker.value);
+ try{localStorage.setItem(themeKey,themePicker.value)}catch{/* Storage can be disabled for local files. */}
+};
+
 function make(tag,attrs={},parent=svg){
   let el=document.createElementNS('http://www.w3.org/2000/svg',tag);
   Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));parent.append(el);return el;
 }
-function dot(color){const i=document.createElement('i');i.style.setProperty('--dot',color);return i}
+function dot(){return document.createElement('i')}
 function button(text,fn){const el=document.createElement('button');el.textContent=text;el.onclick=fn;return el}
 function changeView(view){
  const graph=view==='Graph',work=view==='Work';
@@ -103,7 +155,7 @@ function changeView(view){
   }
  }
 }
-for(const v of ['Graph','Work','Notes'])$('view'+v).onclick=()=>changeView(v);
+for(const v of ['Graph','Work','Notes'])$('view'+v).onclick=()=>{changeView(v);if(v==='Graph')render()};
 function read(files,title,isDemo){
   changeView('Graph');$('where').textContent=title+'  ·  '+(isDemo?'Sample data':'Local files');
   const byPath=new Map(),byName=new Map();
@@ -122,7 +174,6 @@ function read(files,title,isDemo){
     if(j!=null&&j!==n.id){n.links.add(j);nodes[j].links.add(n.id)}
   }
   groups=Array.from(new Set(nodes.map(n=>n.project))).filter(p=>!['Shared','Notes'].includes(p)).sort();
-  for(let n of nodes){let i=groups.indexOf(n.project);n.color=i<0?'#cce0ef':palette[i%palette.length]}
   let shared=nodes.filter(n=>!groups.includes(n.project));
   const clusters=groups.map(g=>nodes.filter(n=>n.project===g));
   if(!groups.length||shared.length>3)clusters.push(shared);
@@ -142,7 +193,7 @@ function read(files,title,isDemo){
   $('title').textContent=title;
   $('stats').textContent=nodes.length+' notes  ·  '+nodes.reduce((a,n)=>a+n.links.size,0)/2+' links';
   $('legend').replaceChildren();
-  for(let p of groups.slice(0,6)){const n=nodes.find(n=>n.project===p&&n.kind==='Project')||nodes.find(n=>n.project===p);let b=button(p,()=>select(n));b.prepend(dot(n.color));$('legend').append(b)}
+  for(let p of groups.slice(0,6)){const n=nodes.find(n=>n.project===p&&n.kind==='Project')||nodes.find(n=>n.project===p);let b=button(p,()=>select(n));b.dataset.project=p;b.prepend(dot());$('legend').append(b)}
   $('q').value='';$('results').hidden=true;reset();render()
 }
 function reset(){zoom=1;pan=[0,0];transform()}
@@ -152,15 +203,17 @@ function select(n,back=false){
  if(n!==current&&!back)stack.push(current);current=n;
  $('results').hidden=true;$('q').value='';if(near)reset();render()
 }
+window.matchMedia('(max-width:630px)').addEventListener('change',()=>{if(current)render()});
 function render(){
  $('back').disabled=!stack.length;
  $('global').setAttribute('aria-pressed',String(!near));$('local').setAttribute('aria-pressed',String(near));
  $('name').textContent=current.name;$('body').textContent=current.body||'Explore the connected notes below.';
  $('kind').textContent=current.kind;$('path').textContent=current.path;
- $('trail').replaceChildren(dot(current.color),document.createTextNode(current.project));
+ $('trail').textContent=current.project;
+ for(const btn of $('legend').children)btn.setAttribute('aria-current',String(btn.dataset.project===current.project));
  $('count').textContent='Connections  /  '+current.links.size;$('links').replaceChildren();
  for(let id of current.links){
-  const n=nodes[id],b=button(n.name,()=>select(n));b.prepend(dot(n.color));let arrow=document.createElement('span');arrow.textContent='↗';b.append(arrow);$('links').append(b)
+  const n=nodes[id],b=button(n.name,()=>select(n));let arrow=document.createElement('span');arrow.textContent='+';b.append(arrow);$('links').append(b)
  }
  if(!current.links.size)$('links').textContent='Add [[Note title]] to a Markdown file, then reopen the folder.';
  $('name').closest('aside').scrollTop=0;
@@ -171,32 +224,42 @@ function render(){
  for(const n of active)for(let j of n.links){
    if(j<=n.id||!xy.has(j))continue;
    let hot=n===current||j===current.id;
-   edges.push({i:n.id,j,hot,color:hot?current.color:n.color===nodes[j].color?n.color:'#8ea6c7'})
+   edges.push({i:n.id,j,hot})
  }
  for(let e of edges.sort((a,b)=>Number(a.hot)-Number(b.hot))){
    let [x,y]=xy.get(e.i),[u,v]=xy.get(e.j);
-   make('path',{d:'M'+x+' '+y+' Q '+((x+u)/2+(v-y)*.073)+' '+((y+v)/2+(x-u)*.073)+' '+u+' '+v,stroke:e.color,opacity:e.hot?.9:nodes.length>120?.14:.34,'stroke-width':e.hot?2.8:1.5,fill:'none'},layer)
+   make('line',{x1:x,y1:y,x2:u,y2:v,stroke:e.hot?'var(--accent)':'var(--muted)',
+                opacity:e.hot?.92:nodes.length>120?.15:.38,'stroke-width':e.hot?1.9:1.15},layer)
  }
  for(let n of active){
   let [x,y]=xy.get(n.id),chosen=n===current,hot=chosen||current.links.has(n.id);
   let hub=n.kind==='Project'||n.name==='Brain',r=chosen?14:hub?10:Math.min(9,4+n.links.size*.58);
   let g=make('g',{role:'button',tabindex:0,'aria-label':n.name,transform:'translate('+x+' '+y+')'},layer);
   make('title',{},g).textContent=n.name;
-  if(hot||hub)make('circle',{r:r+8,fill:n.color,opacity:chosen?.18:.085},g);
-  if(chosen)make('circle',{r:22,stroke:n.color,'stroke-width':1.8,fill:'none'},g);
-  make('circle',{r,fill:n.color,stroke:'#101720','stroke-width':2},g);
+  make('circle',{r,fill:hot?'var(--accent)':hub?'var(--ink)':'var(--muted)',stroke:'var(--bg)','stroke-width':2},g);
+  if(chosen)make('circle',{r:5,fill:'var(--bg)'},g);
   make('circle',{r:Math.max(r,15),fill:'transparent'},g);
   g.onclick=()=>select(n);g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();select(n)}};
   if(hot||hub||near||active.length<12||zoom>1.67)labels.push({x,y,n,chosen,hub,hot});
  }
+ const compact=window.matchMedia('(max-width:630px)').matches;
  let placed=[];
- for(let {x,y,n,chosen,hub,hot} of labels.sort((a,b)=>Number(b.chosen)-Number(a.chosen)||Number(b.hub)-Number(a.hub))){
-  const label=n.name.length>23?n.name.slice(0,21)+'…':n.name;
-  const sz=chosen?22:hub?20:16,w=label.length*sz*.55+12;
+ for(let {x,y,n,chosen,hub,hot} of labels.sort((a,b)=>Number(b.chosen)-Number(a.chosen)||Number(b.hot)-Number(a.hot)||Number(b.hub)-Number(a.hub))){
+  const limit=compact?14:23;
+  const label=n.name.length>limit?n.name.slice(0,limit-1)+'…':n.name;
+  const sz=compact?(chosen?35:hot?31:28):(chosen?21:hot?19:17),w=label.length*sz*.62+16;
   const lx=Math.max(w/2,Math.min(1000-w/2,x));
-  let ly=[y+(chosen?46:34),y-(chosen?32:21)].find(t=>t>22&&t<643&&!placed.some(([a,b,c])=>Math.abs(a-lx)<(c+w)/2&&Math.abs(b-t)<27));
+  let ly=[y+sz+(chosen?25:15),y-(chosen?32:21)].find(t=>t>sz+4&&t<640&&!placed.some(([a,b,c])=>Math.abs(a-lx)<(c+w)/2&&Math.abs(b-t)<sz+12));
   if(!ly)continue;placed.push([lx,ly,w]);
-  make('text',{x:lx,y:ly,'text-anchor':'middle',fill:chosen?n.color:hot||hub?'#ecf2ff':'#a6b5ca','font-size':sz,'font-weight':hub||chosen?650:500},layer).textContent=label
+  const text=make('text',{x:lx,y:ly,'text-anchor':'middle',fill:chosen?'var(--bg)':hot||hub?'var(--ink)':'var(--muted)',
+                         'font-size':sz,'font-weight':chosen?700:500},layer);
+  text.textContent=label;
+  if(chosen){
+   text.setAttribute('class','selected');
+   const width=text.getComputedTextLength()||w;
+   const plate=make('rect',{x:lx-width/2-10,y:ly-sz-3,width:width+20,height:sz+12,rx:2,fill:'var(--accent)','pointer-events':'none'},layer);
+   layer.insertBefore(plate,text);
+  }
  }
 }
 $('local').onclick=()=>{near=true;reset();render()};$('global').onclick=()=>{near=false;reset();render()};
@@ -215,7 +278,7 @@ function lookup(){
  for(let [n] of hits){let b=button(n.name,()=>{reset();select(n)});let p=document.createElement('small');p.textContent=n.path;b.append(p);box.append(b)}
 }
 $('q').oninput=lookup;
-document.onkeydown=e=>{if(e.key==='Escape')$('results').hidden=true;if(e.key==='/'&&document.activeElement!==$('q')){e.preventDefault();$('q').focus()}if(e.key==='Enter'&&document.activeElement===$('q')&&!$('results').hidden)$('results').querySelector('button')?.click()};
+document.onkeydown=e=>{if(e.target===themePicker)return;if(e.key==='Escape')$('results').hidden=true;if(e.key==='/'&&document.activeElement!==$('q')){e.preventDefault();$('q').focus()}if(e.key==='Enter'&&document.activeElement===$('q')&&!$('results').hidden)$('results').querySelector('button')?.click()};
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))$('results').hidden=true});
 $('folder').onchange=async e=>{
  const token=++openId;
@@ -236,4 +299,5 @@ const sampleWork=['Confirm the last ferry','Check the Sunday timetable','Print a
 sampleWork.push(['Projects/Print Studio/Done 000000000004.md','# Palette approved\n\nKind: completion  \nCreated: 2026-06-06T10:00:00Z  \nTask ID: 000000000004']);
 $('demo').onclick=()=>{openId++;$('message').textContent='';read([...example,...sampleWork],'Harbor',true)};
 $('demo').click();
+
 </script></body></html>
