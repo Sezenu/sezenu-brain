@@ -4,7 +4,9 @@
 
 On Windows, fresh Claude Code sessions used a fictional non-English question with an English decision. Both the initial and edited trials returned the current random code and exact path, and recorded a completed lookup with hits. Synthetic startup checks kept the target out of the initial context. The trial used scoped client settings and a restricted command tool. The live prompt was a separate translation of the fixture. An earlier trial included the answer at startup and is excluded from this result. No real notebook content was sent.
 
-Codex CLI did not complete the automatic flow in the isolated sandbox. In a separate check the client produced an English phrase and a local runner applied it to a ticket, returning the expected source. That assisted check cannot establish unattended delivery. Other clients, Linux and macOS need independent checks for this version. [Reproduce the trial](LIVE.md).
+Codex CLI 0.179.0 on Windows completed a separate live pair. A non-English question triggered a ticketed English search, returning the expected code and source. After editing the note and updating the runtime, a fresh process returned the new code and source without the stale or unrelated markers. Project trust and approval of the eight exact generated definitions were scoped to the test processes. The test used a standalone CLI, a sandbox-accessible Python 3.14 interpreter, inherited access in a disposable folder and workspace-write access to the test workspace. No permanent approval was added. The ledger and answer establish execution and correctness, not exclusive reliance on the lookup.
+
+Earlier trials failed with an untrusted project, unavailable nested Windows sandbox provisioning, an inaccessible interpreter and restrictive replacement file permissions. The updater now stages blank Windows files with destination inheritance and stops on different custom permissions. A configured connection alone does not guarantee that commands can run. Codex Desktop, other clients, Linux and macOS still need separate checks. [Reproduce the trial](LIVE.md).
 
 ## 2.1.0
 

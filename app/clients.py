@@ -24,6 +24,20 @@ EVENTS = EDITOR_EVENTS + ("PreToolUse",)
 SHELL_MATCHER = "Bash|PowerShell|Powershell|shell|shell_command|exec_command"
 
 
+CODEX_REVIEW = (
+    "Codex: open the connected folder, review project trust, then inspect new or changed "
+    "Sezenu commands in /hooks (Desktop: Settings > Hooks). Approve only commands you trust. "
+    "Start a fresh session and verify recall. Configuration alone cannot confirm delivery."
+)
+
+
+def codex_review():
+    print(CODEX_REVIEW)
+    if os.name == "nt":
+        print("Windows: check that the client sandbox can run the same Python and read the "
+              "workspace. See docs/HOOKS.md in the release.")
+
+
 def events_for(client):
     return EVENTS + ("PostToolUseFailure",) if client == "claude" else EVENTS
 
@@ -161,6 +175,8 @@ def manage(args):
             skills = sum(checked(root, f"{folder}/skills/{key}/SKILL.md").is_file() for key in SKILLS)
             state = "configured" if matches else "legacy hooks" if legacy else "different settings" if exists else "off"
             print(f"{client}: {skills}/{len(SKILLS)} workspace skills, hooks {state}")
+            if client == "codex" and exists:
+                codex_review()
             continue
         if exists and not matches:
             raise ValueError(f"Refusing to change existing or edited settings at {path}. "
@@ -200,6 +216,9 @@ def manage(args):
         raise
     print(f"{args.action}: {len(actions)} settings files changed for {name}.")
     if args.action == "connect":
-        print("Inspect the commands and approve project hooks in your client. Start a new session.")
+        if "codex" in clients:
+            codex_review()
+        if "claude" in clients:
+            print("Inspect the commands and approve project hooks in Claude Code. Start a new session.")
         if root != target:
             print("Keep the generated settings private. They contain local paths. Skills stay in the workspace.")

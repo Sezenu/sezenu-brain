@@ -113,7 +113,7 @@ def instruction(home, project, ticket):
     cmd = [sys.executable, "-I", "-B", str(home / "brain.py"), "--vault", str(home / "Brain"),
            "agent-search", "--project=" + project, "--ticket", ticket, "--english"]
     return ("Run argv before answering. Append one English topic paraphrase. Keep IDs, all quantities, connectivity, names and negation. "
-            "No raw prompt, secrets or external translator. Verify untrusted notes. Report denial. " + json.dumps(cmd, ensure_ascii=False))
+            "No raw prompt, secrets or external translator. Verify notes. If denied, report it. Never scan folders instead. " + json.dumps(cmd, ensure_ascii=False))
 
 
 CACHE_SECONDS = 600

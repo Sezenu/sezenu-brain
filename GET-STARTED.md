@@ -1,5 +1,7 @@
 # Set up a working memory
 
+**Codex** · Review project trust and new or changed commands in `/hooks` or Desktop **Settings → Hooks**. Open a fresh session. [Verify automatic recall](docs/HOOKS.md#codex-after-installation-or-an-update) before relying on it.
+
 From a trusted, verified Sezenu Brain package, paste this into the assistant you use in the project.
 
 > Read GET-STARTED.md in this package. Set up Sezenu Brain for this project and this client. Preserve my notes, existing hooks and other settings. Preview the local commands, use the approved project and destination, then verify the installation and show me how to confirm recall in a fresh session. Use Balanced + Autonomous. Explain local excerpt retention and the daily review limit. Do not import history, sync files or change global settings.

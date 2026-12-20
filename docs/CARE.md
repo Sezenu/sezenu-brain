@@ -1,10 +1,14 @@
 # Check, update or recover a workspace
 
+**Codex** · Review project trust and new or changed commands in `/hooks` or Desktop **Settings → Hooks**. Open a fresh session. [Verify automatic recall](HOOKS.md#codex-after-installation-or-an-update) before relying on it.
+
 Give your assistant the verified package folder and the exact private workspace. Try this prompt.
 
 > Check my entire Sezenu Brain workspace at "WORKSPACE" using the verified release at "PACKAGE". Report note and link counts, list managed changes and explain anything blocking an update. Preview only. Keep my paths and notes private.
 
 Use a trusted official release. [Verify the ZIP before extraction](SETUP.md#verify-the-download). Run these commands from that extracted folder with Python 3.11 or newer. Never run a script from a backup. The tool works offline and compares against this package only. It cannot authenticate its own download or tell you which release is newest.
+
+On Windows, the updater checks replacement permissions before publishing managed files. If a file has custom permissions that differ from normal folder inheritance, the update stops. Keep the original and the backup. Review the file and folder permissions with the owner. Do not reset permissions recursively. A new workspace with verified access is a safer recovery option than widening permissions on the original.
 
 ## Check and preview
 

@@ -1,5 +1,7 @@
 # Install Sezenu Brain
 
+**Codex** · Review project trust and new or changed commands in `/hooks` or Desktop **Settings → Hooks**. Open a fresh session. [Verify automatic recall](HOOKS.md#codex-after-installation-or-an-update) before relying on it.
+
 **Choose one route.** Open the bundled [Explorer.html](../Explorer.html) for a read-only demo, or install the Python tools to save and resume work. Obsidian and Git are optional.
 
 See [Windows, macOS, Linux and WSL](PLATFORMS.md) for launchers, the correct Python command and common platform surprises.
