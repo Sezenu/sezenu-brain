@@ -2,13 +2,23 @@
 
 Everything works in a normal text editor. Obsidian adds a way to explore the relationships already present in your files. No community plugins are needed.
 
+## Use an existing Obsidian vault in place
+
+Back up the vault outside its folder. Close Obsidian and other writers. Use a dedicated vault with a standard .obsidian directory. From the extracted package:
+
+    python start.py adopt "PATH_TO_VAULT"
+    python start.py adopt "PATH_TO_VAULT" --apply
+    python brain.py --vault "PATH_TO_VAULT" search "map"
+
+The first command previews changes. Only the second writes. It adds Brain.md and creates Notes and Projects if missing. Existing folders are reused. An existing Brain.md stops adoption. No plugin, executable or hook is installed in your vault. Unscoped search includes all visible Markdown, including older notes. Use the vault's usual backup process. To undo, remove only the generated marker and newly created empty folders after checking your changes. For project hooks and workspace skills use a [reviewed copy](WORKFLOWS.md#bring-your-history) in a dedicated workspace.
+
 ## Preview without installing anything
 
-Open [Explorer.html](https://github.com/Sezenu/sezenu-brain/releases/latest/download/Explorer.html) locally in a current desktop browser. The fictional Harbor example opens on **Blue ink**. Select **Map first**, then follow the link to **Ferry stops**. Press `/` to search, use **Neighbors** to isolate a note's links, drag the map to pan, and choose **Fit** to reset it.
+Open [Explorer.html](Explorer.html) locally in a current desktop browser. The fictional Harbor example opens on **Blue ink**. Select **Map first**, then follow the link to **Ferry stops**. Press `/` to search, use **Neighbors** to isolate a note's links, drag the map to pan, and choose **Fit** to reset it.
 
 Choose **Open vault** and select your own trusted local Markdown folder to replace the demo in the tab. Your browser may call this an upload. The standalone file reads the selected files locally and has no server component. The picker needs browser support for folder selection. It reads up to 650 visible Markdown files, 4 MiB per file and 20 MiB in total. It shows Markdown as text and connects unambiguous wiki links. Use full paths for duplicate names. Reopen the folder to see changes. The Python CLI has its own ranked search and does not depend on the viewer.
 
-The demo shows **33 files and 83 distinct connections**. The CLI diagnostic counts 28 content notes, excludes the four project hubs and welcome note from that number, and counts repeated link mentions individually. Obsidian can lay these same notes out differently.
+The Python demo has **33 files and 83 distinct connections**. The built-in Explorer preview adds five tasks and one completion for **39 files and 88 connections**. The CLI diagnostic counts 28 content notes, excludes the four project hubs and welcome note from that number, and counts repeated link mentions individually. Obsidian can lay these same notes out differently.
 
 ## A first graph in a few minutes
 

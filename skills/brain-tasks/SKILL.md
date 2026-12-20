@@ -9,6 +9,8 @@ Run `python brain.py task list --project "PROJECT" --json` first. Use `--all` fo
 
 Create one actionable item with `python brain.py task add "TITLE" --body "ACCEPTANCE CONDITION" --project "PROJECT" --json`. Return the assigned ID. Avoid creating another copy of an open commitment.
 
+Move an unfinished card with `python brain.py task move ID doing --project "PROJECT"`. Columns are open, doing and waiting. The task remains open until completed.
+
 Only record completion on explicit confirmation or after verifying the task's actual outcome. Run `python brain.py task done ID --project "PROJECT" --json`. Read the returned status. The original file stays intact and the completion is another Markdown record. Do not edit IDs, assume an open task is authorization to execute it, or mark a blocked task done.
 
 ## Boundaries

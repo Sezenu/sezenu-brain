@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 · Local preview
+
+- Start with your own project, import reviewed Markdown, and collect links or local video captions in an inbox.
+- Explore tasks by status, browse decisions and open source notes in the offline dashboard.
+- Save receipts from a connected folder, choose recall modes and build an optional SQLite index.
+- Four new workspace skills cover onboarding, migration, inbox processing and source-linked results.
+- Upgrade known 0.3.0 files with preflight checks. Version checks remain opt-in.
+
 ## 0.3.0 · 20 December 2026
 
 [Download](https://github.com/Sezenu/sezenu-brain/releases/tag/v0.3.0) · [Upgrade](SETUP.md#update-an-existing-workspace)

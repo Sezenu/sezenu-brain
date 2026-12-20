@@ -2,6 +2,8 @@
 
 A skill tells an assistant how to carry out a task. A hook runs a local command on a client event. Both can use the same Markdown notebook. You choose which project a hook can recall.
 
+The table below describes normal mode. [Choose how much runs](WORKFLOWS.md#choose-what-runs) or opt into [release notices](WORKFLOWS.md#release-notices). No automatic network request is enabled by default.
+
 ## Connect a private workspace
 
 Run these commands from the verified release directory. Replace `"My workspace"` with the actual installed path. The quotes protect spaces in paths.
@@ -45,7 +47,7 @@ From the release directory:
 python start.py connect "My workspace" --project "Print Studio" --target "My design project" --client codex
 ```
 
-Use a trusted, existing directory. This writes only the selected project settings there. The skills and memory files stay in the installed workspace. The target receives automatic recall, not a copy of the skills. Use the workspace to run the skills or write notes. The settings contain local absolute paths. Keep them private and out of shared Git history. Never give a client access to a folder you do not trust. Project filtering is not a filesystem sandbox.
+Use a trusted, existing directory. This writes only the selected project settings there. The skills and memory files stay in the installed workspace. The target receives automatic recall, not a copy of the skills. The startup message includes the private interpreter, engine and vault paths for explicit project writes from the target. The assistant can use the argument array to save a decision or a source-linked receipt if its permissions allow access. For skills, open the installed workspace. The settings contain local absolute paths. Keep them private and out of shared Git history. Never give a client access to a folder you do not trust. Project filtering is not a filesystem sandbox.
 
 ## Disconnect or switch
 

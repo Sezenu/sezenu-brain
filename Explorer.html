@@ -26,6 +26,18 @@ aside{border-left:1px solid var(--edge);background:#101722;padding:28px 29px;ove
 #links button{width:100%;display:flex;align-items:center;gap:11px;padding:11px 2px;color:#e3eaf3;font-size:16px;border-bottom:1px solid #242e3a;border-radius:0;overflow-wrap:anywhere}#links span{margin-left:auto;color:#8fa2b9;font-size:17px}#back{font-size:14px;color:#afbece;padding:5px 8px}#back:disabled{visibility:hidden}
 #message{color:#ffcc83;font-size:14px;margin:0 0 8px}#status{margin-top:28px;color:#8193a9;font-size:13px}
 @media(max-width:850px){header{height:auto;flex-wrap:wrap;padding:14px;gap:10px}.search{order:3;width:100%}.logo{font-size:18px}.logo svg{width:26px}header label,header button{font-size:13px;padding:8px}.actions{gap:3px}main{display:block;height:auto}.map{height:60vh;min-height:460px}nav{left:14px;right:14px;top:14px}.bottom{left:12px;right:12px;bottom:9px}#legend button{font-size:12px;padding:3px}.tools button{padding:5px 7px;font-size:12px}aside{border:0;border-top:1px solid var(--edge);padding:18px 22px}.eyebrow{margin-top:16px}#graph{height:calc(100% - 130px)}h1{font-size:18px}}
+#views{display:flex;gap:6px;padding:8px 24px;border-bottom:1px solid var(--edge);overflow:auto}
+#views button{padding:7px 14px;color:var(--muted);white-space:nowrap;font-size:14px}
+#views button[aria-pressed=true]{background:#193831;color:#90f3d8}
+#views small{margin:auto 0 auto auto;font-size:12px;white-space:nowrap}
+#board{padding:clamp(16px,4vw,70px);background:radial-gradient(ellipse at 15% 0,#162b32,transparent 56%);min-height:80vh}
+#board h1{margin:0 0 6px;font-size:32px}#board p{margin:0 0 26px;color:#a6b9cc}
+#columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:18px;align-items:start}
+.lane{background:#101824;border:1px solid var(--edge);border-radius:14px;padding:16px;min-width:0}
+.lane h3{margin:0 0 14px;color:var(--accent)}.lane:nth-child(2) h3{color:#ffc881}.lane:nth-child(3) h3{color:#b4a0ff}
+.lane button{display:block;width:100%;background:#1a2635;border:1px solid #314156;margin:10px 0 0;padding:16px;overflow-wrap:anywhere;font-weight:600;border-radius:10px}
+.lane button:hover{border-color:#73dec9}.lane small{font-size:13px;margin:0 0 8px;font-weight:400}
+[hidden]{display:none!important}@media(min-width:851px){main{height:calc(100dvh - 136px)}}@media(max-width:650px){#views small{display:none}#views{padding:7px}}
 </style></head>
 <body>
 <header>
@@ -33,6 +45,12 @@ aside{border-left:1px solid var(--edge);background:#101722;padding:28px 29px;ove
 <div class="flex search"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Search notes and decisions" aria-label="Search notes" id="q" autocomplete="off"><kbd>/</kbd><div id="results" hidden></div></div>
 <div class="flex actions"><button id="demo">Harbor demo</button><label><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7"><path d="M2 19V5h8l2 3h10v11Z"/></svg>Open vault<input type="file" webkitdirectory multiple id="folder"></label></div>
 </header>
+<div id="views" role="group" aria-label="Workspace views">
+<button id="viewGraph" aria-pressed="true">Graph</button>
+<button id="viewWork" aria-pressed="false">Task board</button>
+<button id="viewNotes" aria-pressed="false">Notebook</button>
+<small id="where"></small></div>
+<section id="board" hidden><h1 id="boardTitle"></h1><p id="hint"></p><div id="columns"></div></section>
 <main><div class="map">
 <svg id="graph" viewBox="0 0 1000 650" role="group" aria-label="Linked notes"></svg>
 <nav><div><h1 id="title"></h1><small id="stats"></small></div><div class="tools"><button id="global" aria-pressed="true">All notes</button><button id="local" aria-pressed="false">Neighbors</button></div></nav>
@@ -51,7 +69,43 @@ function make(tag,attrs={},parent=svg){
 }
 function dot(color){const i=document.createElement('i');i.style.setProperty('--dot',color);return i}
 function button(text,fn){const el=document.createElement('button');el.textContent=text;el.onclick=fn;return el}
+function changeView(view){
+ const graph=view==='Graph',work=view==='Work';
+ for(const v of ['Graph','Work','Notes']) $('view'+v).setAttribute('aria-pressed',String(v===view));
+ document.querySelector('main').hidden=!graph;$('board').hidden=graph;
+ $('columns').replaceChildren();
+ if(graph)return;
+ $('boardTitle').textContent=work?'Task board':'Notebook';
+ $('hint').textContent=work?'Select a card to see its source. Reopen your folder after editing a task.':'Decisions, handoffs and saved sources. Select any card to see its connections.';
+ const columns=work?['Open','In progress','Waiting','Done']:['Decisions','Handoffs','Inbox','Other notes'];
+ const lanes=columns.map(()=>[]);
+ const field=(n,key)=>n.raw.match(new RegExp('^'+key+': ([^\\r\\n]+)','m'))?.[1].trim();
+ const key=n=>JSON.stringify([n.path.slice(0,n.path.lastIndexOf('/')),field(n,'Task ID')]);
+ const done=new Set(nodes.filter(n=>n.kind==='completion'&&field(n,'Task ID')).map(key));
+ for(const n of nodes){
+  if(work){
+   if(n.kind!=='task'||!field(n,'Task ID'))continue;
+   lanes[done.has(key(n))?3:n.body.match(/^Task ID: [a-f0-9]{12}\n\nStatus: doing(?:\n|$)/)?1:n.body.match(/^Task ID: [a-f0-9]{12}\n\nStatus: waiting(?:\n|$)/)?2:0].push(n);
+  }else if(!['task','completion','Project'].includes(n.kind)){
+   lanes[n.kind==='decision'?0:n.kind==='handoff'?1:n.name.startsWith('Inbox - ')?2:3].push(n);
+  }
+ }
+ for(let i=0;i<columns.length;i++){
+  const lane=document.createElement('div'),heading=document.createElement('h3');
+  lane.className='lane';heading.textContent=columns[i]+'  ·  '+lanes[i].length;lane.append(heading);
+  $('columns').append(lane);
+  if(!lanes[i].length){let empty=document.createElement('small');empty.textContent='No entries';lane.append(empty)}
+  lanes[i].sort((a,b)=>(field(b,'Created')||'').localeCompare(field(a,'Created')||''));
+  for(const n of lanes[i]){
+   let card=button(n.name,()=>{reset();select(n);$('name').scrollIntoView({block:'nearest'})});
+   const label=document.createElement('small');label.textContent=n.project+'  /  '+(field(n,'Created')?.slice(0,10)||n.kind);
+   card.prepend(label);lane.append(card)
+  }
+ }
+}
+for(const v of ['Graph','Work','Notes'])$('view'+v).onclick=()=>changeView(v);
 function read(files,title,isDemo){
+  changeView('Graph');$('where').textContent=title+'  ·  '+(isDemo?'Sample data':'Local files');
   const byPath=new Map(),byName=new Map();
   nodes=files.map(([path,raw],id)=>{
     let parts=path.split('/'),base=parts.pop().replace(/\.md$/i,''),name=raw.match(/^# +(.+)$/m)?.[1]||base;
@@ -94,6 +148,7 @@ function read(files,title,isDemo){
 function reset(){zoom=1;pan=[0,0];transform()}
 function transform(){svg.querySelector('g')?.setAttribute('transform','translate('+(500+pan[0])+' '+(325+pan[1])+') scale('+zoom+') translate(-500 -325)')}
 function select(n,back=false){
+ if(!$("board").hidden)changeView("Graph");
  if(n!==current&&!back)stack.push(current);current=n;
  $('results').hidden=true;$('q').value='';if(near)reset();render()
 }
@@ -173,6 +228,12 @@ $('folder').onchange=async e=>{
   $('message').textContent='';read(content,files[0].webkitRelativePath.split('/')[0],false)
  }catch{if(openId===token)$('message').textContent='Could not read this folder. Try a local copy.'}
 };
-$('demo').onclick=()=>{openId++;$('message').textContent='';read(example,'Harbor',true)};
+const sampleWork=['Confirm the last ferry','Check the Sunday timetable','Print a map proof','Get museum opening hours','Approve the blue palette'].map((title,i)=>{
+ const project=['Weekend Letter','Field Guide','Print Studio','Field Guide','Print Studio'][i];
+ const id='00000000000'+i;
+ return ['Projects/'+project+'/Task '+id+'.md','# '+title+'\n\nKind: task  \nCreated: 2026-06-0'+(i+1)+'T12:00:00Z  \nProject: [[Projects/'+project+'/'+project+']]\nTask ID: '+id+'\n\nStatus: '+['open','open','doing','waiting','open'][i]]
+});
+sampleWork.push(['Projects/Print Studio/Done 000000000004.md','# Palette approved\n\nKind: completion  \nCreated: 2026-06-06T10:00:00Z  \nTask ID: 000000000004']);
+$('demo').onclick=()=>{openId++;$('message').textContent='';read([...example,...sampleWork],'Harbor',true)};
 $('demo').click();
 </script></body></html>

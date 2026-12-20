@@ -14,7 +14,7 @@ import unicodedata
 from uuid import uuid4
 
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 KINDS = ("note", "decision", "preference", "handoff")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_CONTEXT_RESULTS = 20
@@ -268,7 +268,7 @@ class Audit:
                 self.links[target.casefold().removesuffix(".md")] += 1
 
 
-def notes(root, folder, audit=None):
+def notes(root, folder, audit=None, include=None):
     def skip():
         if audit is not None:
             audit.skipped += 1
@@ -295,9 +295,11 @@ def notes(root, folder, audit=None):
             if path.is_dir():
                 if audit is not None and folder == root / "Projects":
                     audit.projects.add(path.name)
-                yield from notes(root, path, audit)
+                yield from notes(root, path, audit, include)
             elif path.suffix.casefold() == ".md":
                 if path == root / "Brain.md" and audit is None:
+                    continue
+                if include and not include(path):
                     continue
                 note = read_note(root, path, audit)
                 if note is None:
@@ -450,7 +452,9 @@ def tasks(pool):
 
 
 def task_row(note):
-    return dict(id=note.task_id, status=note.status, source=note.source,
+    match = re.match(r"Status: (doing|waiting)\b", note.body)
+    column = match[1] if note.status == "open" and match else note.status
+    return dict(id=note.task_id, status=note.status, column=column, source=note.source,
                 title=note.title, created=timestamp(note), text=note.body)
 
 
@@ -460,6 +464,8 @@ def task_command(root, args):
         folder, link = ensure_project(root, args.project)
         task_id = uuid4().hex[:12]
         path = folder / f"Task {task_id}.md"
+        if getattr(args, "status", "open") != "open":
+            args.body = f"Status: {args.status}\n\n{args.body or ''}".strip()
         create(path, f"# {args.title}\n\nKind: task  \nCreated: {now.isoformat()}  \n"
                      f"{link}Task ID: {task_id}\n\n{args.body or ''}\n")
         note = Note(path.relative_to(root).as_posix(), args.title, "task",
@@ -469,12 +475,32 @@ def task_command(root, args):
         folder = project_folder(root, args.project)
         pool = sorted(notes(root, folder), key=lambda n: n.created, reverse=True)
         entries = list(tasks(pool))
-        if args.action == "done":
+        if args.action in ("done", "move"):
             matches = [n for n in entries if n.task_id == args.id]
             if len(matches) != 1:
                 raise ValueError("Expected one matching task in this project.")
             note = matches[0]
-            if note.status == "open":
+            if args.action == "move":
+                import tempfile
+                if note.status != "open":
+                    raise ValueError("Completed tasks cannot move.")
+                path = check(root / note.source)
+                if path.name != f"Task {args.id}.md" or path.stat().st_nlink != 1:
+                    raise ValueError("Only move standard task files.")
+                original = path.read_bytes()
+                text = original.decode("utf-8").replace("\r\n", "\n")
+                header, separator, body = text.partition(f"Task ID: {args.id}\n\n")
+                if not separator:
+                    raise ValueError("Edited task header. Review the note manually.")
+                body = re.sub(r"\AStatus: (open|doing|waiting)\n+", "", body)
+                with tempfile.TemporaryDirectory(dir=folder) as temp:
+                    staged = Path(temp) / "task"
+                    create(staged, header + separator + f"Status: {args.status}\n\n" + body)
+                    if check(path).read_bytes() != original:
+                        raise ValueError("Task changed during update.")
+                    staged.replace(path)
+                note.body = f"Status: {args.status}\n\n" + body.strip()
+            elif note.status == "open":
                 # Exclusive creation preserves edits to both files, even on retries.
                 create(folder / f"Done {args.id}.md",
                        f"# Completed {args.id}\n\nKind: completion  \nCreated: {now.isoformat()}  \n"
@@ -489,7 +515,7 @@ def task_command(root, args):
         print("No matching tasks.")
     else:
         for row in rows:
-            print(f"{row['id']} [{row['status']}] {row['title']} | {row['source']}")
+            print(f"{row['id']} [{row['column']}] {row['title']} | {row['source']}")
 
 
 def retrieve(root, args):
@@ -499,7 +525,14 @@ def retrieve(root, args):
     query = normalize(args.query) if exact else terms(args.query)
     if (args.query or exact) and not query:
         raise ValueError("Try a more specific query.")
-    pool = sorted(notes(root, project), key=lambda n: n.created, reverse=True)
+    include = None
+    if args.command == "search" and not exact and not blocked(root / ".sezenu-index.sqlite3") and (
+            root / ".sezenu-index.sqlite3").is_file():
+        if str(Path(__file__).resolve().parent) not in sys.path:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import index_store
+        include = index_store.candidates(root, query)
+    pool = sorted(notes(root, project, include=include), key=lambda n: n.created, reverse=True)
     open_tasks = [n for n in tasks(pool) if n.status == "open"]
     if kind:
         pool = [n for n in pool if n.kind == kind]
@@ -579,11 +612,15 @@ def main():
     new = actions.add_parser("add", help="Open a task.")
     new.add_argument("title", type=line)
     new.add_argument("--body", type=required)
+    new.add_argument("--status", choices=("open", "doing", "waiting"), default="open")
+    move = actions.add_parser("move", help="Change the board column of an unfinished task.")
+    move.add_argument("id", type=line)
+    move.add_argument("status", choices=("open", "doing", "waiting"))
     done = actions.add_parser("done", help="Record completion by ID.")
     done.add_argument("id", type=line)
     listing = actions.add_parser("list", help="Show open tasks.")
     listing.add_argument("--all", action="store_true", help="Include completed tasks.")
-    for action in (new, done, listing):
+    for action in (new, move, done, listing):
         action.add_argument("--project", type=line, required=True)
         action.add_argument("--json", action="store_true")
     commands.add_parser("doctor", help="Count notes, skipped entries and wiki link issues.")
@@ -599,6 +636,11 @@ def main():
         read.add_argument("--json", action="store_true", help="Print a JSON array.")
         read.add_argument("--limit", type=int, default=5,
                           help="Maximum ranked results, excluding pins (context caps this at 20).")
+    if (Path(__file__).parent / "workspace_tools.py").is_file():
+        if str(Path(__file__).resolve().parent) not in sys.path:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import workspace_tools
+        workspace_tools.register(commands)
     args = parser.parse_args()
     if getattr(args, "limit", 1) < 1:
         parser.error("--limit must be positive")
@@ -606,6 +648,15 @@ def main():
         root = open_vault(args.vault, args.command == "init")
         if args.command in ("add", "handoff"):
             save(root, args)
+        elif args.command == "index":
+            import index_store
+            import sqlite3
+            try:
+                index_store.build(root, sys.modules[__name__])
+            except sqlite3.Error as exc:
+                raise ValueError("Cannot build the local index.") from exc
+        elif args.command in ("mode", "import", "capture", "receipt", "bridge"):
+            workspace_tools.run(root, args)
         elif args.command == "task":
             task_command(root, args)
         elif args.command == "read":
