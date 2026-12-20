@@ -78,7 +78,7 @@ function read(files,title,isDemo){
   nodes=files.map(([path,raw],id)=>{
     const parsed=parseNote(path,raw),base=path.split('/').pop().replace(/\.md$/i,'');
     if(path==='Projects/'+parsed.project+'/'+parsed.project+'.md'&&parsed.body.startsWith('[[Brain]]'))parsed.kind='Project';
-    byPath.set(path.replace(/\.md$/i,'').toLowerCase(),id);
+    const exact=path.replace(/\.md$/i,'').toLowerCase();byPath.set(exact,byPath.has(exact)?null:id);
     let k=base.toLowerCase();byName.set(k,byName.has(k)?null:id);
     return {...parsed,id,links:new Set(),missing:[]};
   });

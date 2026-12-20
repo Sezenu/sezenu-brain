@@ -140,3 +140,21 @@ body.focused main{display:block;height:auto}body.focused aside{max-width:810px;m
  dialog[open],#peek:not([hidden]),#board:not([hidden]){animation:reveal .15s ease-out}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.recallModes button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.memoryInspector details{border-top:1px solid var(--line);padding:.75rem 0}
+.memoryInspector summary{cursor:pointer;font-weight:600}
+.memoryInspector dl{display:grid;grid-template-columns:1fr auto;gap:.45rem 1rem;margin:.9rem 0 .25rem}
+.memoryInspector dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.sessionReview{border:1px solid var(--line);padding:14px;border-radius:10px;margin-bottom:18px}
+.sessionReview label{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer;overflow-wrap:anywhere}
+.sessionReview small{display:block;margin-bottom:5px;color:var(--muted)}
+.sessionReview input{width:16px;height:16px;flex:none;accent-color:var(--ink)}
+.sessionReview label:has(:checked){background:var(--panel)}
+.continuityPanel{margin:18px 0;border-block:1px solid var(--line)}
+.continuityPanel details+details,.workRow{border-top:1px solid var(--line)}
+.continuityPanel details{padding:12px 0;overflow-wrap:anywhere}
+.continuityPanel summary{cursor:pointer;font-weight:600}
+.continuityPanel small,.continuityPanel strong{display:block;margin:.7em 0 .3em}
+.continuityPanel small{color:var(--muted)}
+.continuityPanel button{margin:.3em .45em .3em 0}
+.workRow{margin-top:.6em;padding:.4em 0}

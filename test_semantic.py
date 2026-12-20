@@ -28,9 +28,9 @@ class DiscoveryTests(unittest.TestCase):
         self.root = brain.open_vault(Path(temp.name) / "Brain", True)
         for project in ("Alpha", "Beta"):
             (self.root / "Projects" / project).mkdir()
-        self.seed = self.add("Garden", "bahçe çiçek sulama")
-        self.add("Water", "bahçe sulama hortum")
-        self.add("Spare", "bahçe sulama hortum", "Beta")
+        self.seed = self.add("Garden", "jardin fleur arrosage")
+        self.add("Water", "jardin arrosage tuyau")
+        self.add("Spare", "jardin arrosage tuyau", "Beta")
 
     def add(self, name, body, project="Alpha"):
         source = f"Projects/{project}/{name}.md"
@@ -40,7 +40,7 @@ class DiscoveryTests(unittest.TestCase):
     def test_cli_and_scope(self):
         parser = argparse.ArgumentParser()
         semantic.register(parser.add_subparsers(dest="command"))
-        args = parser.parse_args(["semantic", "çiçek", "--project", "Alpha", "--json"])
+        args = parser.parse_args(["semantic", "fleur", "--project", "Alpha", "--json"])
         out = io.StringIO()
         with redirect_stdout(out):
             semantic.run(self.root, args)
@@ -53,9 +53,9 @@ class DiscoveryTests(unittest.TestCase):
             semantic.discover(self.root, "serendipity", "../outside.md")
 
     def test_existing_links_and_diversity(self):
-        self.add("Back", "bahçe çiçek [[Projects/Alpha/Garden.md#Info|alias]]")
-        self.add("Next", "bahçe çiçek")
-        self.add("Garden", "bahçe çiçek sulama\n\n## Related\n\n- [[Next]]")
+        self.add("Back", "jardin fleur [[Projects/Alpha/Garden.md#Info|alias]]")
+        self.add("Next", "jardin fleur")
+        self.add("Garden", "jardin fleur arrosage\n\n## Related\n\n- [[Next]]")
         links = semantic.discover(self.root, "smart-links", self.seed, project="Alpha")
         self.assertEqual([r["title"] for r in links["results"]], ["Water"])
         surprise = semantic.discover(self.root, "serendipity", self.seed, limit=1)
@@ -76,7 +76,7 @@ class DiscoveryTests(unittest.TestCase):
         def encode(texts, **kwargs):
             self.assertTrue(kwargs["normalize_embeddings"])
             self.assertFalse(any("Spare" in t for t in texts))
-            return [Vector("çiçek" in t or "flower" in t) for t in texts]
+            return [Vector("fleur" in t or "flower" in t) for t in texts]
         fake.SentenceTransformer.return_value.encode.side_effect = encode
         with patch.dict(sys.modules, {"sentence_transformers": fake}):
             report = semantic.discover(self.root, "semantic", "flower", project="Alpha", model=self.root)

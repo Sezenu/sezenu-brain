@@ -67,7 +67,16 @@ def lookup(project, name, args):
     root, folder = project_path(project)
     if folder.name != project:
         raise ValueError("Project changed")
-    notes = brain.notes(root, folder)
+    sys.path.insert(0, str(SCRIPT.parent))
+    try:
+        import recall
+        if name == "memory_search" and recall.suppressed(args["query"]):
+            return []
+        extra = (brain.library_notes(root, project, args.get("query",""), args.get("source"))
+                 if name=="memory_search" or (name=="memory_read" and args["source"].startswith("Library/")) else [])
+    finally:
+        sys.path.pop(0)
+    notes = [n for n in brain.notes(root, folder) if recall._safe(n)] + extra
     if name == "memory_read":
         # Never open a path supplied by the client, even if it looks safe.
         note = next((n for n in notes if n.source == args["source"]), None)
@@ -80,15 +89,27 @@ def lookup(project, name, args):
 
     pool = brain.current_notes(sorted(notes, key=lambda n: n.created, reverse=True))
     query = []
+    excerpts = {}
     if name == "memory_open_tasks":
         pool = [n for n in brain.tasks(pool) if n.status == "open"]
     elif name == "memory_search":
         query = brain.terms(args["query"])
-        pool = [n for _, n in brain.rank(pool, query)] if query else []
+        if SCRIPT.with_name("retrieval.py").is_file():
+            sys.path.insert(0, str(SCRIPT.parent))
+            try:
+                import retrieval
+                results = retrieval.search(pool, args["query"], root=root, project=project,
+                                           limit=args.get("limit", 5))
+                pool = [n for _, n, _, _ in results]
+                excerpts = {n.source: part for _, n, part, _ in results}
+            finally:
+                sys.path.pop(0)
+        else:
+            pool = [n for _, n in brain.rank(pool, query)] if query else []
     rows = []
     for note in pool[:args.get("limit", 5)]:
         row = summary(note)
-        row["excerpt"] = brain.excerpt(note, query)
+        row["excerpt"] = excerpts.get(note.source) or brain.excerpt(note, query)
         if name == "memory_open_tasks":
             row.update(id=note.task_id, status=note.status)
         rows.append(row)

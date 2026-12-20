@@ -5,14 +5,19 @@
 <title>Get started · Sezenu Brain</title>
 <style>
 *{box-sizing:border-box}body{background:#101010;color:#f1f1f1;font:17px/1.55 "Segoe UI",system-ui,sans-serif;margin:0 auto;max-width:1040px;padding:clamp(16px,4vw,50px)}img{width:100%;display:block;border-radius:2px}a{color:#f1f1f1}header,footer{display:flex;gap:1em;align-items:center;justify-content:space-between;flex-wrap:wrap}header{margin-bottom:18px;font-size:14px}h1{letter-spacing:-1.5px;font-size:clamp(30px,4vw,46px);margin:32px 0 12px;line-height:1.15}h2{font-size:21px;margin:0 0 8px}p{color:#bfbfbf;margin:5px 0 14px}button{font:inherit;background:#161616;border:1px solid #484848;border-radius:2px;color:#dcdcdc;padding:9px 16px;cursor:pointer}button[aria-pressed=true],#copy{background:#f1f1f1;color:#101010;font-weight:650}nav{display:flex;flex-wrap:wrap;gap:6px;margin:24px 0}article{display:grid;grid-template-columns:54px 1fr;gap:8px;padding:24px 0;border-top:1px solid #383838}b{color:#efefef;font-family:monospace;font-size:18px}pre{font:15px/1.55 Consolas,monospace;white-space:pre-wrap;background:#1d1d1d;padding:18px;border-radius:2px;color:#ededed;overflow-wrap:anywhere}footer{border-top:1px solid #383838;padding:20px 0;color:#ababab;font-size:14px}#result{margin-left:10px;color:#dddddd}section{min-width:0}
+fieldset{display:flex;flex-wrap:wrap;gap:14px;padding:12px 0;border:0}label{display:flex;align-items:center;gap:7px;color:#ddd}select{font:inherit;color:inherit;background:#161616;border:1px solid #555;padding:6px}input{accent-color:#eee}fieldset[hidden]{display:none}fieldset legend{font-size:14px;color:#aaa}input:focus-visible{outline:2px solid white}
 </style>
-<header><strong>LOCAL PREVIEW &nbsp; / &nbsp; 0.7.0</strong><a href="Explorer.html#demo">Try the sample dashboard ↗</a></header>
+<header><strong>SEZENU BRAIN &nbsp; / &nbsp; v2.1.0</strong><a href="Explorer.html#demo">Try the sample dashboard ↗</a></header>
 <img alt="Sezenu Brain. Switch assistants. Keep your context." src="cover.svg">
 <h1>Save your first decision.</h1>
 <p>Use the extracted package and Python 3.11 or newer. No account needed for the terminal route.</p>
 <nav aria-label="Installation method"><button aria-pressed="true">Ask an assistant</button><button>Windows</button><button>macOS</button><button>Linux</button></nav>
 <article><b>01</b><section><h2 id="first">Open this package in your assistant</h2><p id="note">Use an assistant with terminal access. Review the files first, then paste this message.</p>
-<pre id="cmd">Read SETUP.md here. Use this extracted local preview. Check Python, then install in a fresh private workspace. Ask before connecting any project or adding hooks. Show me where the notes live and help me verify a decision in a new session.</pre>
+<fieldset id="extras" hidden><legend>Optional for this new workspace</legend>
+<label><input id="agentClaude" type="checkbox">Claude Code</label>
+<label><input id="agentCodex" type="checkbox">Codex</label>
+<label><input id="shortcut" type="checkbox">Desktop shortcut</label>
+</fieldset><pre id="cmd">Read GET-STARTED.md in this verified package. Set up Sezenu Brain for this project and client. Preserve notes and existing settings. Preview the commands, apply the approved local connection and verify recall in a fresh session. Use Balanced + Autonomous. Explain local learning and review limits. Keep history import, sync and global changes off.</pre>
 <button id="copy">Copy message</button><span id="result" role="status"></span></section></article>
 <article><b>02</b><section><h2>Give your project a memory</h2><p>Open the installed Sezenu Brain folder in your home directory. Work from that folder for the next two steps.</p><pre id="save"></pre></section></article>
 <article><b>03</b><section><h2>Start a fresh session</h2><pre id="recall"></pre><p>Check for “works offline” and the file Projects/Field Notes/Storage.md. Open the file and read the original reason.</p></section></article>
@@ -28,11 +33,16 @@ buttons.forEach((btn,i)=>btn.onclick=()=>{
  $('live').textContent=i?py+' dashboard.py':'Open my local dashboard with python dashboard.py. Keep the address private.';
  $('first').textContent=i?'Open a terminal in this package':'Open this package in your assistant';
  $('note').textContent=i?'Run this from the folder containing start.py. Existing nonempty workspaces are left alone.':'Use an assistant with terminal access. Review the files first, then paste this message.';
- $('cmd').textContent=i?py+' start.py install':message;
+ $('extras').hidden=!i;
+ const cc=$('agentClaude').checked,cx=$('agentCodex').checked;
+ const integration=cc||cx?' --project "Field Notes" --client '+(cc&&cx?'both':cc?'claude':'codex'):'';
+ $('cmd').textContent=i?py+' start.py install'+integration+($('shortcut').checked?' --shortcut':''):message;
+ if(i&&(cc||cx))$('note').textContent='Installs project hooks only in this new workspace. Review the commands in your client before opening a fresh session.';
  $('copy').textContent=i?'Copy command':'Copy message';$('result').textContent='';
  $('save').textContent=i?py+' brain.py add Storage --kind decision --body "SQLite works offline." --project "Field Notes"':'Save a decision called Storage for Field Notes. We chose SQLite because it works offline.';
  $('recall').textContent=i?py+' brain.py search "SQLite" --project "Field Notes"':'Why did Field Notes choose SQLite? Show the source note.';
 });
+$('extras').onchange=()=>buttons.find(b=>b.getAttribute('aria-pressed')==='true').click();
 buttons[0].click();
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('cmd').textContent);$('result').textContent='Copied'}catch{getSelection().selectAllChildren($('cmd'));$('result').textContent='Selected. Use your copy shortcut.'}};
 </script></html>

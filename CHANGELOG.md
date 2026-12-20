@@ -1,5 +1,81 @@
 # Changelog
 
+## 2.1.0
+
+- Compare original queries, supplied translations and observed rewrites locally. Exercise both directions of a simulated session handoff.
+- Preview a local hook switch between compatible installations and restore the original settings if unchanged.
+- Detect paired shell changes from bounded file metadata. Keep work IDs and project scope under small startup budgets.
+- Track superseded reviews by content revision and distinguish deferred maintenance from the last successful run.
+- Add a fictional contribution example and a local exclusion list. Review your language-specific filters before updating. Use [no-memory] for portable opt-out.
+
+## 2.0.1
+
+This release brings together the changes since 0.3.0. Read the [Autonomous defaults](AUTONOMOUS.md) before connecting agents and the [upgrade instructions](SETUP.md#update-an-existing-workspace) before replacing a previous installation.
+
+- Keep eligible sentences from mixed-content summaries and independent sections from longer documents. Preserve record-level privacy and opt-out exclusions.
+- Index long projections in overlapping pages. Existing archives stay pinned until a fresh collection is explicitly approved.
+
+## 2.0.0
+
+- Route twenty workflows through seven modular skills and migrate recognized stock installations with recovery copies.
+- Track project metadata, lifecycle, linked folders, approved guides and library scope.
+- Register internal or external engines and select skill, workflow, agent and reference documents by topic, working directory or explicit selector.
+- Preserve a separate Markdown snapshot, verify copied files and mount a filtered search projection for selected projects. Increase viewer capacity to 5,000 files and 64 MiB.
+
+## 1.5.0
+
+- 1.1 · New connected projects start in Balanced + Autonomous. Save continuations, narrowly scoped learning and a switch back to Assisted are available without the dashboard.
+- 1.2 · Independent, item-bound review uses short-lived grants and leases. Factual corrections retain the previous decision. Protected changes are escalated.
+- 1.3 · Local nightly maintenance builds project links and a topic index, flags duplicates and potential conflicts, and checks outstanding edits. The watcher is optional.
+- 1.4 · A soft context budget reduces repeated injections, warns before handoff and supports thread-specific resumption.
+- 1.5 · Separate retrieval events from evidence-based ratings. Learn alternate search hints from misses and revalidate corrected sources before reuse.
+
+The intermediate versions are milestones in this package. They were not published separately.
+
+## 1.0 development snapshot
+
+- Track edits by session, resume prior work, surface gaps and expose client health. Search dated historical handoffs without pinning all of them at startup.
+- Review possible preferences and corrections in a disabled-by-default Learning Inbox. Approve individual entries and review earlier decisions.
+- Exchange a flat project through a user-selected directory, preview existing hook merges and generate settings for additional clients.
+- Add guided setup, a disposable readback check, routine-message filtering and written quantity checks.
+
+## 0.11.0 · Local preview
+
+- Review local Claude Code and Codex session excerpts by project. Select individual notes and check retrieval before saving.
+- Distinguish connectivity conditions from policy negation in ticketed and local rewrites. Retire incompatible pre-upgrade tickets.
+- Adjust Windows Codex command quoting, detect older definitions and offer inherited access for new Windows workspaces.
+
+## 0.10.0 · Local preview
+
+- Keep recognized identifiers, numbers and negation in English rewrites. Surface potential decision conflicts and relevant linked evidence.
+- Share a per-turn budget, favor distinct passages, shorten reuse for changing information and request details by exact project source.
+- Inspect retrieval counters in Settings and replay a multilingual fixture without installing a model.
+
+## 0.9.2 · Local preview
+
+- Balanced is the default for connected projects. Choose Economy, Thorough or Manual in the dashboard or CLI. Existing normal settings map to Balanced.
+- Reuse fresh evidence within a session. Reduce duplicate passages, short routine requests and unnecessary continuations. English searches still use the connected assistant.
+
+## 0.9.1 · Local preview
+
+- Connected normal-mode sessions now ask the host assistant to run a second search with an English paraphrase. No translator installation is needed.
+- Check actual retrieval completion, including zero matches, with recall-audit. A missed lookup can request one continuation. Choose warn or off to avoid automatic retries.
+- This is local execution evidence, not proof of translation quality or live client delivery.
+
+## 0.9.0 · Local preview
+
+- Search the original topic and an English paraphrase together. Save optional aliases and bring your own glossary.
+- Retrieve passages by exact identifiers, distinctive words, nearby spelling and rare terms in long input. Review [matching limits](LEXICAL.md).
+- Optional local query rewriting, multilingual passage indexing, incremental rebuilds and a temporary warm encoder.
+- Compare positive, unrelated and ambiguous inputs across ten languages in a self-contained evaluation.
+
+## 0.8.0 · Local preview
+
+- Project-specific startup summaries, subagent recall, optional local semantic retrieval and separate budgets for each event.
+- A folder registry for opt-in global hooks. Unknown projects receive no context. Local hook registration and global installation remain separate.
+- Non-blocking reminders after recognized edits. Pair a saved handoff or receipt with its session ID using --work-id.
+- Optional desktop shortcuts and an interactive installation command builder. [Guide](AUTOMATION.md)
+
 ## 0.7.0 · Local preview
 
 - Shared theme-aware selection menus, keyboard navigation, range sliders and task confirmations across the viewer.

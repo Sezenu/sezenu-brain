@@ -1,4 +1,4 @@
-"""Read-only discovery over current notes. Embeddings are opt-in and ephemeral."""
+"""Read-only discovery with optional local passage retrieval."""
 import heapq
 import json
 import math
@@ -28,6 +28,16 @@ def _encode(model, texts):
     folder = Path(model)
     if not str(model).strip() or str(model).startswith(("//", "\\")) or not folder.is_dir():
         raise ValueError("Use a trusted local model directory, or omit --model for lexical mode.")
+    import os
+    from vector_index import identity, onnx_vectors
+    revision, profile, runtime = identity(folder)
+    if runtime == "onnx":
+        try:
+            return onnx_vectors(folder, texts, revision)
+        except Exception as exc:
+            raise ValueError("Check onnxruntime, tokenizers and the local ONNX files.") from exc
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     try:
         from sentence_transformers import SentenceTransformer
     except ImportError as exc:
@@ -105,25 +115,19 @@ def discover(root, command, query="", *, project=None, limit=5, model=None):
     texts = bodies if command == "duplicates" else [
         n.title + "\n" + body for n, body in zip(pool, bodies)]
     if command == "semantic":
-        texts.append(query)
-    vectors = _encode(model, [t[:4096] for t in texts]) if model is not None and texts else None
+        import retrieval
+        matches = retrieval.search(pool, query, root=root, project=project, model=model, limit=limit)
+        rows = [dict(source=note.source, title=note.title, score=round(score, 4), reason=why,
+                     excerpt=brain.clipped(passage, 540)) for score, note, passage, why in matches]
+        return {"mode": "hybrid" if model is not None else "lexical", "results": rows}
+    prefix = ""
+    if model is not None:
+        from vector_index import identity
+        if identity(model)[1] == "e5":
+            prefix = "query: "
+    vectors = _encode(model, [prefix + t[:4096] for t in texts]) if model is not None and texts else None
     if command == "duplicates":
         rows = _pairs(pool, bodies, vectors)
-    elif command == "semantic":
-        words = brain.terms(query)
-        hits = {n.source: score for score, n in brain.rank(pool, words)} if words else {}
-        peak = max(hits.values(), default=1.)
-        rows = []
-        for i, note in enumerate(pool):
-            lexical = hits.get(note.source, 0.) / peak
-            cosine = _similarity(vectors, i, -1)
-            if not lexical and cosine < .35:
-                continue
-            score = lexical if vectors is None else .45 * lexical + .55 * cosine
-            reason = f"Keyword score {lexical:.2f}"
-            if vectors is not None:
-                reason += f", vector similarity {cosine:.2f}"
-            rows.append(_result(note, score, reason, words))
     else:
         rows = []
         seed = pool[anchor]
@@ -136,7 +140,7 @@ def discover(root, command, query="", *, project=None, limit=5, model=None):
             common = words & other
             lexical = len(common) / math.sqrt(max(1, len(words) * len(other)))
             cosine = _similarity(vectors, anchor, i)
-            if not common and cosine < .45:
+            if not common and cosine < (.84 if prefix else .45):
                 continue
             score = lexical if vectors is None else .45 * lexical + .55 * cosine
             reason = "Shared terms " + ", ".join(sorted(common)[:5]) if common else ""

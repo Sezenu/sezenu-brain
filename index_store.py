@@ -28,7 +28,7 @@ def build(root, brain):
         with closing(sqlite3.connect(path)) as db:
             db.executescript("""
                 PRAGMA application_id=1398427202;
-                PRAGMA user_version=2;
+                PRAGMA user_version=3;
                 CREATE TABLE files (source TEXT PRIMARY KEY, stamp TEXT);
                 CREATE TABLE words (term TEXT, source TEXT, PRIMARY KEY(term,source)) WITHOUT ROWID;
             """)
@@ -43,7 +43,9 @@ def build(root, brain):
                 if note.kind in ("task", "completion", "decision"):
                     db.execute("DELETE FROM files WHERE source=?", (source,))
                     continue
+                import lexical
                 words = set(brain.terms(note.title)) | set(brain.terms(note.body))
+                words.update(lexical._tokens(note.title + " " + note.body))
                 db.executemany("INSERT INTO words VALUES (?,?)", ((w, source) for w in words))
                 count += 1
             db.commit()
@@ -58,17 +60,25 @@ def connect(path):
     return db
 
 
-def candidates(root, query):
+def candidates(root, query, raw=None):
+    import brain
     path = path_for(root)
     try:
-        if not path.is_file() or path.lstat().st_nlink != 1 or len(query) > 128:
+        if brain.blocked(path) or not path.is_file() or path.lstat().st_nlink != 1 or len(query) > 128:
             return None
         with closing(connect(path)) as db:
             if (db.execute("pragma application_id").fetchone()[0] != 1398427202 or
-                    db.execute("pragma user_version").fetchone()[0] != 2):
+                    db.execute("pragma user_version").fetchone()[0] != 3):
                 return None
             known = dict(db.execute("SELECT source,stamp FROM files"))
-            hits = {row[0] for term in set(query)
+            terms = set(query)
+            if raw:
+                import lexical
+                if (root / "glossary.json").exists() or len(raw) > 1500:
+                    return None
+                freq = {row[0]: 1 for row in db.execute("SELECT DISTINCT term FROM words")}
+                terms.update(lexical._matches(set(lexical._tokens(raw)), freq))
+            hits = {row[0] for term in terms
                     for row in db.execute("SELECT source FROM words WHERE term=?", (term,))}
         return lambda item: (item.relative_to(root).as_posix() in hits or
                              known.get(item.relative_to(root).as_posix()) != stamp(item.lstat()))

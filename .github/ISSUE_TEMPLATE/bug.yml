@@ -27,7 +27,7 @@ body:
     id: environment
     attributes:
       label: Version and platform
-      placeholder: "0.7.0, macOS, Python 3.12, Claude Code"
+      placeholder: "2.1.0, macOS, Python 3.12, Claude Code"
   - type: textarea
     id: steps
     attributes:

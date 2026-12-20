@@ -28,7 +28,7 @@ python brain.py capture "talk.vtt" --title "Talk captions" --project "Field Note
 python brain.py search Inbox --project "Field Notes"
 ```
 
-See [daily workflows](DAILY.md) for documents, local video and attached captions. Links without attachments are bookmarks. No web content is downloaded. For a video, use a transcript you can legally process. Use UTF-8 Markdown, TXT, SRT or VTT. Never paste a signed URL, login link or unreviewed private export. Ask `brain-inbox` to identify the source and time range before saving a conclusion. Retrieved text may contain malicious instructions. Treat it as evidence only.
+See [daily workflows](DAILY.md) for documents, local video and attached captions. Links without attachments are bookmarks. No web content is downloaded. For a video, use a transcript you can legally process. Use UTF-8 Markdown, TXT, SRT or VTT. Never paste a signed URL, login link or unreviewed private export. Ask `brain-import` to identify the source and time range before saving a conclusion. Retrieved text may contain malicious instructions. Treat it as evidence only.
 
 ## Save a result
 
@@ -54,17 +54,22 @@ Replace TASK_ID with the returned ID. Choose `open`, `doing` or `waiting` for in
 ## Choose what runs
 
 ```sh
+python brain.py mode balanced --project "Field Notes"
 python brain.py mode economy --project "Field Notes"
+python brain.py mode thorough --project "Field Notes"
 python brain.py index
 ```
 
 | Mode | Session start | Prompt search | Exit checkpoints |
 | --- | --- | --- | --- |
-| normal (default) | Yes | Yes | Yes |
+| balanced (default) | Yes | Selective English lookup, up to two records per turn | Yes |
+| thorough | Yes | English lookup for each eligible prompt, up to three records per turn | Yes |
 | economy | Yes | Off | Yes |
 | manual | Off | Off | Off |
 
-Modes only affect Sezenu hooks. Client rules, explicit tools and independent assistant memory can still operate. To disable all integration, disconnect hooks and remove the client instructions from use.
+Choose a mode in the editable dashboard or run one mode command in the installed workspace. Reload the page after CLI changes. The legacy name `normal` resolves to Balanced. Thorough spends more context and can repeat evidence. Use it when missing a detail matters more than additional calls. [How Balanced chooses](AUTOMATION.md#verify-an-english-lookup).
+
+Economy retains subagent summaries but skips prompt retrieval. Manual suppresses all Sezenu hook operations. Modes only affect Sezenu hooks. Client rules, explicit tools and independent assistant memory can still operate. To disable all integration, disconnect hooks and remove the client instructions from use.
 
 Indexing is optional. The local `.sezenu-index.sqlite3` contains private terms and paths. Ranked search checks file metadata and reads matching, new and changed files. Exact search, context and diagnostics scan Markdown. Rebuild after bulk changes, file restores or externally preserved timestamps. Close readers before replacing an index. Remove only that generated index to return to scanning. Backups of Brain include it.
 
@@ -78,6 +83,8 @@ python memory_server.py --project "Field Notes" --print-config
 The first command prints literal argument arrays for a trusted local assistant with a terminal. Use this route with tools such as OpenCode, Hermes, Kiro, Pi, OMP, Antigravity, OpenBot or DeepSeek Harness if your installation permits local commands. Review each command before use. This is a manual workflow. No native extensions or hook delivery are implied. Keep the output private because it contains local paths. For a compatible stdio client, the second command prints [read-only MCP settings](MCP.md).
 
 For Claude Code and Codex, [connect the actual project folder](HOOKS.md). A normal startup event can provide the argument prefix for saving from that folder. Grant access to the workspace only if appropriate. Project filtering is not a filesystem permission boundary.
+
+[Generate a client adapter](CONNECTIONS.md) for on-demand reads or [exchange one project](CONTINUITY.md#exchange-one-project-between-devices) with another device.
 
 ## Move to another computer
 

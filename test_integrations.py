@@ -19,7 +19,7 @@ class AdapterTests(unittest.TestCase):
         self.root = self.home / "Connected folder"
         self.cwd = self.root / "nested"
         self.cwd.mkdir(parents=True)
-        for name in ("integrations.py", "brain.py"):
+        for name in ("integrations.py", "brain.py", "recall.py", "worklog.py", "continuity.py", "autonomy.py", "automation.py", "lexical.py", "retrieval.py", "agent_lookup.py", "evidence.py"):
             shutil.copyfile(Path(__file__).with_name(name), self.home / name)
         self.cli("init")
 
@@ -50,7 +50,7 @@ class AdapterTests(unittest.TestCase):
         self.cli("task", "add", "Print", "--project", "Map", "--body", "Inspect images")
         self.assertIn("Inspect images", self.hook())
         result = self.hook(cwd=self.root)
-        for phrase in ("Checked colors", "Print proof", "Short answers", "Recent note", "brain-handoff"):
+        for phrase in ("Checked colors", "Print proof", "Short answers", "Recent note", "brain-save"):
             self.assertIn(phrase, result)
         for phrase in ("Other data", "Personal material", "examplevalue", "\u202e", "\x1b"):
             self.assertNotIn(phrase, result)
@@ -66,7 +66,7 @@ class AdapterTests(unittest.TestCase):
             raw = files[0].read_text(encoding="utf-8")
             state = json.loads(raw)
             self.assertEqual(state["event"], event)
-            self.assertTrue(state["handoff"].startswith("Projects/Map/Handoff"))
+            self.assertIsNone(state["handoff"])
             self.assertEqual(len(state["open_tasks"]), 1)
             for text in ("private", "Selected blue", "Inspect print"):
                 self.assertNotIn(text, raw)
@@ -81,9 +81,14 @@ class AdapterTests(unittest.TestCase):
         result = self.hook(event, prompt="What did we choose for the ocean palette?")
         self.assertEqual(result.count("chosen for contrast"), 1)
         self.assertNotIn("hidden", result.lower())
-        for prompt in ("ok", "Show my tasks", "Describe ocean wildlife", "[NO-MEMORY] ocean palette"):
+        for prompt in ("ok", "Show my tasks", "Describe ocean wildlife"):
             self.assertFalse(self.hook(event, prompt=prompt))
         self.assertEqual(before, {p: p.stat().st_mtime_ns for p in self.home.rglob("*")})
+
+        self.assertFalse(self.hook(event, prompt="[NO-MEMORY] ocean palette"))
+        self.assertFalse(self.hook("SubagentStart", agent_type="reviewer"))
+        self.assertFalse(self.hook("PreCompact"))
+        self.assertTrue(all(f.stat().st_size == 0 for f in (self.home / ".sezenu-state").iterdir()))
 
     def test_fail_open(self):
         self.assertFalse(self.hook("Stop"))

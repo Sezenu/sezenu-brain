@@ -16,6 +16,9 @@ def register(commands):
         action.add_argument("--project", type=brain.component, required=True)
         if name in ("suggest", "ask"):
             action.add_argument("query", type=brain.line)
+            if name == "ask":
+                action.add_argument("--english", type=brain.line)
+                action.add_argument("--model", type=Path)
     dump = commands.add_parser("dump", help="Preview a short text file as tasks, decisions and notes.")
     dump.add_argument("file", type=Path)
     dump.add_argument("--apply", action="store_true")
@@ -96,11 +99,14 @@ def run(root, args):
         return brain.save(root, Namespace(command="add", kind="decision", title=args.title,
                                           project=args.project, body=body, link=[]))
     if args.command == "ask":
-        matches = candidates(pool, args.query)
+        import retrieval
+        matches = retrieval.search(active, args.query, root=root, project=args.project, strict=True,
+                                   english=args.english, model=args.model, limit=3)
         if not matches:
             print("No supported match. Knowledge gap: check the project or add a source.")
-        for note in matches[:3]:
-            evidence(note, brain.terms(args.query))
+        for _, note, passage, reason in matches:
+            print(f"{note.title}  [{note.source}]  {reason}")
+            print("  " + passage)
         return
     if args.command == "timeline":
         for n in recent(pool, "decision"):

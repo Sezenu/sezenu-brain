@@ -7,7 +7,7 @@ import re
 import tempfile
 
 import brain
-from integrations import SENSITIVE
+from integrations import MODES, SENSITIVE
 
 
 def request(root, payload, editable=None, encoder=None, ollama=None):
@@ -29,10 +29,38 @@ def request(root, payload, editable=None, encoder=None, ollama=None):
         return semantic.discover(root, op, query, project=project, model=encoder)
     if not editable or editable != project or (folder.exists() and folder.name != editable):
         raise ValueError("Choose the project enabled for editing.")
+    if op in ("continuity", "skip-work", "learning", "approve", "dismiss", "learning-policy"):
+        import automation
+        import continuity
+        import learning
+        import sqlite3
+        home = root.parent
+        if home != Path(__file__).resolve().parent or root.name != "Brain":
+            raise ValueError("Open the installed workspace to manage session settings.")
+        try:
+            if op == "continuity":
+                return continuity.report(home, project)
+            if op == "skip-work":
+                continuity.skip(home, project, payload.get("id", ""))
+                return {"result": "Skipped"}
+            if op == "learning-policy":
+                if payload.get("enabled") not in ("on", "off"):
+                    raise ValueError("Invalid learning setting.")
+                prefs = automation.preferences(home, project)
+                prefs["learning"] = payload["enabled"] == "on"
+                automation.write(automation.state(home) / ("policy-" + automation.key(project) + ".json"), prefs)
+            if op in ("approve", "dismiss"):
+                return learning.decide(root, project, payload.get("id"), op)
+            return learning.review(root, project)
+        except sqlite3.Error as exc:
+            raise ValueError("Cannot open local review data.") from exc
+    if op == "inspector":
+        import agent_lookup
+        return {"records": agent_lookup.audit(root.parent, project, 5, include_local=True)}
     if op == "mode":
         from workspace_tools import run
         level = payload.get("level")
-        if level not in ("normal", "economy", "manual"):
+        if level not in MODES:
             raise ValueError("Invalid recall mode.")
         with redirect_stdout(StringIO()):
             run(root, Namespace(command="mode", project=project, level=level))

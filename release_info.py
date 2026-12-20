@@ -19,7 +19,8 @@ def latest(timeout):
     url = "https://api.github.com/repos/Sezenu/sezenu-brain/releases/latest"
     with urllib.request.urlopen(url, timeout=timeout) as response:
         tag = json.loads(response.read(262144))["tag_name"].removeprefix("v")
-    return tag, version(tag) > version(VERSION)
+    current = version(VERSION.split("-")[0])
+    return tag, version(tag) > current or (version(tag) == current and "-" in VERSION)
 
 
 def setting(home, enabled):

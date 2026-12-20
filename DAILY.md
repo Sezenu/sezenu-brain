@@ -8,7 +8,7 @@ Run `python dashboard.py`. Your browser opens the adjacent Brain folder. The liv
 
 - Use `python dashboard.py --vault "EXISTING_VAULT"` with an initialized or [adopted vault](OBSIDIAN.md). Use `--no-browser` to print the private address without opening a tab.
 - Keep the address private. Anyone with the address and local access can read the snapshot. The server listens on 127.0.0.1 with a new random address each time. Never forward its port.
-- The standalone Explorer has no server. **Open vault** loads a snapshot. Reopen the folder to refresh it. **Try demo** opens only fictional Harbor data. Both viewers support up to 650 Markdown files, 4 MiB each, 20 MiB total.
+- The standalone Explorer has no server. **Open vault** loads a snapshot. Reopen the folder to refresh it. **Try demo** opens only fictional Harbor data. Both viewers support up to 5,000 Markdown files, 4 MiB each, 64 MiB total.
 - The theme is a browser preference. A new live server port may start with Dark Monochrome.
 
 ## Ask and check
@@ -26,7 +26,7 @@ Ask returns excerpts using local keyword overlap. It does not call a language mo
 
 ## Collect and organize
 
-Ask `brain-dump` to sort a rough note into proposed lines. Or prepare a short UTF-8 file outside Brain:
+Ask `brain-save` to sort a rough note into proposed lines. Or prepare a short UTF-8 file outside Brain:
 
 ```text
 Decision: Print the guide on recycled stock.

@@ -1,104 +1,52 @@
 # Sezenu Brain
 
+**Local Markdown memory for any AI agent that can read files or run commands.** Save a decision in one session. In the next, ask a different assistant why you made it and open the note behind the answer.
+
 ![A decision becomes a network of notes. Claude Code saves why SQLite was chosen. Codex finds the reason and the unfinished task in a fresh session.](cover.svg)
 
-**Your AI changes. Your memory stays.** Keep decisions, sources and unfinished work in ordinary Markdown. Reopen the same notebook in another assistant, a browser or Obsidian.
+[Try the demo](#try-it-without-an-account) · [Install](#install) · [Connect an agent](#connect-an-agent) · [Contribute a case](#contribute-a-case) · [Help](SUPPORT.md)
 
-[Try the demo](#try-it-without-an-account) · [Install](#install) · [Daily workflows](DAILY.md) · [Skills](skills/README.md) · [Help](SUPPORT.md)
-
-Local preview 0.7.0 · Windows / macOS / Linux · Python 3.11+ · [MIT](LICENSE)
+v2.1.0 · Windows / macOS / Linux · Python 3.11+ · [MIT](LICENSE)
 
 ## Try it without an account
 
-Open the bundled **[Explorer.html](Explorer.html#demo)** in your browser. Choose **Try demo** if the sample is not already open. In **Ask**, enter *Why did we choose blue ink?* Select the result to read the note behind the answer. Follow **Contrast check** to see what the printer still needs to verify.
-
-**Open vault** lets you explore your own folder instead. The sample never enters your notebook.
-
-Press **Ctrl K** for commands or **/** to find a note. Open [Shortcuts](DESK.md#navigate) for more.
-
-## Explore more
-
-Open [**Brain Replay**](Explorer.html#replay) to watch recorded notes join the graph. Export an animated SVG without the note text. [View a sample export](replay.svg). Select **Source details** on a note to inspect its source, dates and relationships.
-
-| Choose | What you get |
-| --- | --- |
-| [Core](DESK.md) | Projects, inbox, people, ideas, task editing by explicit opt-in and a private profile |
-| [Local AI](AI.md) | Optional multilingual retrieval, hybrid ranking and local chat |
-| [Capture](CAPTURE.md) | Articles, repositories, presentations, transcripts and screenshot text |
-| [Connectors](CONNECTORS.md) | Chrome, a mobile share target, iOS Shortcuts instructions and Telegram intake |
-
-No model is downloaded during setup. Use the core on its own or enable one capability at a time.
+Download [Explorer.html](https://github.com/Sezenu/sezenu-brain/releases/download/v2.1.0/Explorer.html) and open it in your browser. Choose **Try demo**, open **Ask** and enter *Why did we choose blue ink?* Open the result, then follow **Contrast check** to see what the printer still needs to verify. The sample stays separate from your notebook.
 
 ## Install
 
-1. Open the extracted package in an assistant with terminal access. [Check the package](SETUP.md#verify-the-download) first. This preview is local. The [public release](https://github.com/Sezenu/sezenu-brain/releases/latest) may be older.
-2. Paste this message.
+1. Download [sezenu-brain.zip](https://github.com/Sezenu/sezenu-brain/releases/download/v2.1.0/sezenu-brain.zip) and its [SHA-256 checksum](https://github.com/Sezenu/sezenu-brain/releases/download/v2.1.0/sezenu-brain.zip.sha256). [Verify the package](SETUP.md#verify-the-download) and extract it.
+2. Open the extracted folder in an assistant with terminal access. Paste the prompt below or follow [manual setup](SETUP.md).
+3. Review [local exclusions](SECURITY.md#local-exclusions) and any requested permissions. In a fresh session, ask for the decision and its source.
 
-```text
-Read SETUP.md here. Check Python and install this local package in
-a new private workspace. Keep my existing notes untouched. Ask which
-project and client to connect before enabling hooks. Help me save
-a decision and find it in a new session.
-```
+> Read GET-STARTED.md here. Install in a new private workspace. Preserve existing notes and hooks. Ask me which project and client to connect. Preview the commands before changing settings. Help me save a decision and check it from a new session.
 
-3. Open the **installed workspace** in a fresh session. Review any hook permissions first.
+[Update an existing installation](SETUP.md#update-an-existing-workspace) · [Move a local connection](CUTOVER.md) · [Import past conversations](SESSION-IMPORT.md)
 
-<details>
-<summary>Use a terminal instead</summary>
+## Connect an agent
 
-Run `python start.py install` from the package. Use `py -3` on Windows or `python3` on macOS and Linux as needed. The default workspace is **Sezenu Brain** in your home folder. Hooks start off. [Visual guide](Start%20Here.html) · [Platforms](PLATFORMS.md) · [Existing Obsidian vault](OBSIDIAN.md#use-an-existing-obsidian-vault-in-place)
-
-</details>
-
-## Your first five minutes
-
-| Step | Ask your assistant |
+| Your agent can… | Start here |
 | --- | --- |
-| Decide | “For Field Notes, save a decision titled Storage. We chose SQLite because the app must work offline.” |
-| Plan | “Add a task to test search in airplane mode.” |
-| Switch | In a new session, ask “Why SQLite? What’s still open? Show me the source.” |
+| Read local files | Open the project’s Markdown notes in **Brain**. [Obsidian](OBSIDIAN.md) works too. |
+| Run commands | Request a [terminal brief](WORKFLOWS.md#connect-another-assistant) or use the [CLI](GUIDE.md). |
+| Call MCP tools | Connect the [read-only server](MCP.md) or use an [adapter](CONNECTIONS.md). |
+| Run Claude Code or Codex hooks | Enable [automatic context](HOOKS.md) and [seven workspace skills](skills/README.md). |
+| Accept pasted text only | Share a [reviewed export](WORKFLOWS.md#bring-your-history). |
 
-Check the original Markdown file. The header illustrates the workflow. The following clips replay shortened output from the local CLI on fictional notes.
+Automatic startup and handoff behavior depends on the client and its permissions. Your assistant may send retrieved notes and paths to its provider. [Privacy and local exclusions](SECURITY.md) · [Tested configurations](VALIDATION.md)
 
-## See your work
+## Work across projects
 
-**Find the current answer and trace what changed.**
-
-![Terminal replay showing a current decision, its previous value and a question without supporting evidence](recall.gif)
-
-**Pick up work across sessions.**
-
-![Terminal replay of a morning brief, an attributed handoff and an open task](workday.gif)
-
-Run `python dashboard.py` from your installed workspace for a read-only live view. Open **Review** for a morning brief, weekly summary, decision timeline, agent activity or memory health. **Ask** returns matching passages with file paths. [See limits and examples](DAILY.md).
+- [Link repositories](WORKSPACES.md) without moving your code. Bind a [local engine](ENGINES.md) to a project to surface selected guides.
+- [Resume unfinished work](CONTINUITY.md) and check the source behind a handoff. Connected projects default to [Balanced + Autonomous](AUTONOMOUS.md). Review the learning settings and choose Assisted if you prefer manual review.
+- Ask in another language. When a match is weak, Balanced can request an English search from your assistant. [Check whether it ran](AUTOMATION.md#verify-an-english-lookup). No additional model is required.
+- Open the [optional dashboard](DESK.md) to browse notes or inspect what reached a session. Explore [capture](CAPTURE.md), [connectors](CONNECTORS.md) and [local AI](AI.md).
 
 ![Dark Monochrome, Light, Sezenu and Paper](themes.svg)
 
-## What connects?
+## Contribute a case
 
-| Tool | Connection |
-| --- | --- |
-| Claude Code and Codex | [20 workspace skills](skills/README.md) and [optional hooks](HOOKS.md) |
-| Other local assistants | [Read-only MCP](MCP.md) or a [terminal brief](WORKFLOWS.md#connect-another-assistant) |
-| Web assistants | [Reviewed exports](WORKFLOWS.md#bring-your-history) |
-| Obsidian | Open **Brain** as a vault. No plugin required. |
+What did your agent forget? Recreate the situation with fictional notes. For example, give **Atlas** and **Harbor** a note called **Launch**. Ask for Atlas’s date. A useful result cites Atlas and leaves Harbor out.
 
-## Can I check what it remembers?
+[Share a case](https://github.com/Sezenu/sezenu-brain/issues/new?template=case.yml) or [send a pull request](CONTRIBUTING.md#your-first-case) with a small fixture, test or fix. You can also [measure recall locally](BENCHMARK.md). Keep real prompts, paths, logs and notes on your machine.
 
-Run `python evaluate.py` for five reproducible checks in a temporary notebook. [Results and boundaries](VALIDATION.md) include decision history, missing evidence, project separation and deleted notes. Hooks cannot recreate unsaved conversations.
-
-<details>
-<summary>What leaves my computer?</summary>
-
-The dashboard binds to localhost. Your assistant may send retrieved text and paths to its provider. Optional version checks contact GitHub. [Privacy](SECURITY.md)
-
-</details>
-
-<details>
-<summary>How do I update or move my notes?</summary>
-
-Use [backup and recovery](SETUP.md#update-an-existing-workspace) or [transfer a notebook](WORKFLOWS.md#move-to-another-computer). Ask for `brain-doctor` if something is missing.
-
-</details>
-
-[CLI](GUIDE.md) · [Changes](CHANGELOG.md) · [Discussions](https://github.com/Sezenu/sezenu-brain/discussions) · [Report a bug](https://github.com/Sezenu/sezenu-brain/issues/new?template=bug.yml) · [Contribute](CONTRIBUTING.md)
+[Discussions](https://github.com/Sezenu/sezenu-brain/discussions) · [Report a bug](https://github.com/Sezenu/sezenu-brain/issues/new?template=bug.yml) · [Daily workflows](DAILY.md) · [Changes](CHANGELOG.md)

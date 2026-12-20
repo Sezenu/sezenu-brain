@@ -2,6 +2,8 @@
 
 Sezenu Brain includes a local, read-only [Model Context Protocol server](memory_server.py). Use it when an assistant supports **local stdio tools**. It does not require a listening port, API key or background service. An AI client may send tool results to its provider.
 
+[Generate a client-specific fragment](CONNECTIONS.md#additional-assistants) or follow the generic setup below. The server skips notes flagged by the hook privacy filter. Review your project before connecting.
+
 ## Generate the connection
 
 1. Open a terminal in the installed workspace. Run `python brain.py projects` and choose an existing project. If you are using the [playground](SETUP.md#try-the-playground), select **Weekend Letter**.

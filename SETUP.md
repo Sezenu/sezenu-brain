@@ -6,7 +6,7 @@ See [Windows, macOS, Linux and WSL](PLATFORMS.md) for launchers, the correct Pyt
 
 ## Installation instructions for people and assistants
 
-**Local preview.** Verify your 0.7.0 ZIP against its matching checksum using the actual filenames, then skip step 1. Stop on any mismatch. Never mix preview and public files.
+**Before installation.** [Read the Autonomous defaults](AUTONOMOUS.md) before connecting. The default allows local excerpts, host-assisted review and save continuations. Existing explicit settings are retained. See [guided setup](GET-STARTED.md) for a one-prompt installation and a separate fresh-session check. Use the named release assets below and stop on a checksum mismatch.
 
 1. For published versions, get `sezenu-brain.zip` and `sezenu-brain.zip.sha256` from the **same** [official release](https://github.com/Sezenu/sezenu-brain/releases/latest). Use the named package, not the automatic GitHub source archive. Check the digest below. If it differs or cannot be verified, stop before running downloaded code. A checksum detects a changed download. Only use releases from the intended source.
 2. Extract into an empty folder. Inspect the Python files. Open a terminal in the directory containing `start.py`. Check Python 3.11 or newer. Use `python`, `py -3` or `python3` as appropriate. No package install or admin access is needed.
@@ -51,7 +51,21 @@ python brain.py context "Which headline did we choose?" --project "Weekend Lette
 python brain.py task list --project "Weekend Letter"
 ```
 
-Expect **Free After Five** and **Confirm the last ferry**. Playground creates a separate sample workspace with twenty skills per client, the Harbor files, an open task and local hook configurations pointing at Weekend Letter. It does not edit your personal installation. Review the commands before trusting the workspace. Choose `--client codex` or `--client claude` when creating it to limit the hooks. For no hooks use `demo` instead.
+Expect **Free After Five** and **Confirm the last ferry**. Playground creates a separate sample workspace with seven skills per client, the Harbor files, an open task and local hook configurations pointing at Weekend Letter. It does not edit your personal installation. Review the commands before trusting the workspace. Choose `--client codex` or `--client claude` when creating it to limit the hooks. For no hooks use `demo` instead.
+
+## Choose the integration
+
+For Windows sandbox access, see [new workspace permissions](PLATFORMS.md#restricted-windows-shells). Upgrades keep existing permissions and hook files. If status reports legacy Codex hooks after updating, use the same project and target as the original connection. From the new package run these commands, including the original --target when applicable.
+
+~~~sh
+python start.py status "WORKSPACE" --project Atlas --client codex
+python start.py disconnect "WORKSPACE" --project Atlas --client codex
+python start.py connect "WORKSPACE" --project Atlas --client codex
+~~~
+
+Review the new definitions in a fresh client session. For a global connection, preview the global-hooks command with --remove before applying removal and registering again. Edited files require manual review.
+
+The default install leaves hooks off. Once connected, Balanced selectively requests an English lookup using your existing assistant. This can cost an extra tool call and one continuation if missed. See [lookup verification](AUTOMATION.md#verify-an-english-lookup). Add --project "Field Notes" for local automation, --client claude or --client codex to select one client, and --shortcut for a desktop launcher. The multiproject bridge is a separate preview-first step. See [Agent automation](AUTOMATION.md). Never connect the same project to two independent memory systems without reviewing both.
 
 ## What gets installed
 
@@ -71,6 +85,15 @@ Sezenu Brain/
   release_info.py   Opt-in release notices
   Explorer.html     Offline dashboard
   integrations.py  Local hook runner
+  agent_lookup.py  Per-turn English search and local verification
+  recall.py        Budgeted project and subagent recall
+  lexical.py       Passage evidence, IDs and glossary
+  retrieval.py     Original and English query fusion
+  vector_index.py  Opt-in local passage cache
+  warm_encoder.py  Optional loopback query encoder
+  worklog.py       Opaque session markers
+  automation.py    Routing and per-project policy
+  sezenu.ico       Windows shortcut icon
   memory_server.py Read-only project tools for MCP clients
   .agents/skills/  Codex skills
   .claude/skills/  Claude Code skills
@@ -94,9 +117,7 @@ python start.py backup "PATH_TO_WORKSPACE" "PATH_TO_NEW_BACKUP"
 python start.py update "PATH_TO_WORKSPACE"
 ```
 
-The updater recognizes stock engines from 0.1.0 through the local 0.6.0 preview. It can replace recognized 0.3.0 through 0.6.0 skills and runners. Before replacing an older engine it makes a dated backup beside the workspace. It also installs missing bundled skills and runners, including when the engine is already current. Notes and edited client instructions stay in place. Customized local integration files or unrecognized engine versions stop the upgrade. Keep both copies and compare them manually. Connect the desired [hooks](HOOKS.md) explicitly after upgrading.
-
-If an upgrade stops, keep its dated backup and close other writers. Inspect the reported runtime-recovery folder for the original managed files and any displaced changes. Restore the notebook into a new workspace before comparing files. The recovery folder is outside the restore manifest. An abrupt termination can leave an incomplete upgrade. On POSIX, publication requires a filesystem supporting hard links.
+The updater recognizes earlier managed versions including 1.5.0. Upgrading a stock 1.5 installation creates seven skill entry points and twenty references per client. The backup retains the previous skill files. Only recognized retired files move out of the active skill directories. Locally edited retired skills are reported and kept. Customized active files that collide with new files stop the upgrade. Stock workspace instructions are migrated when recognized. Review customized instructions for references to old names. Existing hooks and notes remain in place. See the [routing equivalents](skills/README.md#previous-commands).
 
 ## Recover into a new folder
 
@@ -106,7 +127,7 @@ python start.py restore "PATH_TO_BACKUP" "PATH_TO_NEW_WORKSPACE"
 
 Use a trusted backup folder containing `backup-v1.json` and `workspace/`. Restore checks the manifest, copies the notes and local client instructions, and installs the engine from the release you are running. It leaves the current installation alone. Open the recovered folder and check `python brain.py doctor` before using it. For the previous engine, use its trusted release for recovery.
 
-Backups include the entire Brain directory, attachments and settings, the installed engine, client instructions and workspace ignore file. They exclude other root files, skills, hooks, MCP settings and checkpoints. Preserve any local customizations separately. Restore installs fresh skills and runners from the trusted release. Reconnect hooks explicitly. Backups are plain files. Store them privately, with a copy on a separate device. A manifest cannot establish who made a backup.
+Backups include Brain, internal Engines, Libraries, local state, previously recovered state, the installed engine, client instructions and workspace ignore file. All are private. Recovered state remains inactive under .recovered-state. Recheck policy, external paths, routes, mounts and engine approvals before reconnecting. External repositories, other root files, custom skills and hook files require separate backups. Preserve any local customizations separately. Restore installs fresh skills and runners from the trusted release. Reconnect hooks explicitly. Backups are plain files. Store them privately, with a copy on a separate device. A manifest cannot establish who made a backup.
 
 ## Remove the tools
 

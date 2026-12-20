@@ -29,6 +29,15 @@ function render(){
 function drawGraph(){
  svg.replaceChildren();let layer=make('g');transform();
  let active=near?[current,...Array.from(current.links,id=>nodes[id])]:nodes;
+ const originalCount=active.length;
+ if(originalCount>500){
+  const ordered=active.filter(n=>n!==current).sort((a,b)=>
+    Number(current.links.has(b.id))-Number(current.links.has(a.id))||
+    Number(b.kind==='Project')-Number(a.kind==='Project')||b.links.size-a.links.size||a.id-b.id);
+  active=[current,...ordered.slice(0,499)];
+ }
+ $('stats').textContent=nodes.length+' notes  ·  '+nodes.reduce((a,n)=>a+n.links.size,0)/2+' links'+
+   (originalCount>active.length?'  ·  Showing '+active.length+' nodes':'');
  let xy=new Map(active.map((n,i)=>{let a=(i-1)*2*Math.PI/(active.length-1||1);return [n.id,near?(i===0?[500,315]:[500+310*Math.cos(a),315+226*Math.sin(a)]):[n.x,n.y]]}));
  let edges=[],labels=[];
  const hitSize=Math.min(54,Math.max(15,21/(svg.getScreenCTM()?.a||1)/zoom));
@@ -37,7 +46,7 @@ function drawGraph(){
    let hot=n===current||j===current.id;
    edges.push({i:n.id,j,hot})
  }
- for(let e of edges.sort((a,b)=>Number(a.hot)-Number(b.hot))){
+ for(let e of edges.sort((a,b)=>Number(a.hot)-Number(b.hot)).slice(-2000)){
    let [x,y]=xy.get(e.i),[u,v]=xy.get(e.j);
    make('line',{x1:x,y1:y,x2:u,y2:v,stroke:e.hot?'var(--accent)':'var(--muted)',
                 opacity:e.hot?.92:nodes.length>120?.15:.38,'stroke-width':e.hot?1.9:1.15},layer)

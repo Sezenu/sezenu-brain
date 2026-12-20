@@ -1,0 +1,177 @@
+"""Run installed hook and CLI processes in isolation, without an AI client or model."""
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+import start
+
+
+class AgentSearch(unittest.TestCase):
+    def setUp(self):
+        temp = self.enterContext(TemporaryDirectory())
+        self.home = Path(temp).resolve() / "Private workspace"
+        self.target = self.home.parent / "Working folder"
+        self.target.mkdir()
+        with redirect_stdout(StringIO()):
+            start.install(self.home)
+        self.cli("add", "Storage", "--project", "Atlas", "--body", "SQLite supports offline search on flights.")
+        self.cli("add", "Other", "--project", "Beta", "--body", "Other private offline search.")
+        self.client = "codex"
+
+    def cli(self, *args, ok=True):
+        p = subprocess.run([sys.executable, "-I", "-B", self.home / "brain.py", "--vault", self.home / "Brain", *args],
+                           capture_output=True, cwd=self.target, encoding="utf8")
+        self.assertEqual(p.returncode == 0, ok, p.stderr)
+        return p.stdout
+
+    def hook(self, event="UserPromptSubmit", session="fixture", **data):
+        payload = dict(hook_event_name=event, cwd=str(self.target), session_id=session, **data)
+        out = subprocess.check_output([sys.executable, "-I", "-B", self.home / "integrations.py",
+                                       "--project=Atlas", "--client", self.client, "--root", self.target],
+                                      cwd=self.target, input=json.dumps(payload), encoding="utf8", timeout=12)
+        return json.loads(out or "{}")
+
+    def pending(self, text="Quelle base de données fonctionne en avion ?", session="fixture"):
+        msg = self.hook(prompt=text, session=session)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("agent-search", msg)
+        return re.search(r'"--ticket", "([a-f0-9]{24})"', msg)[1]
+
+    def report(self):
+        return json.loads(self.cli("recall-audit", "--project", "Atlas", "--json"))
+
+    def test_real_search_and_no_replay(self):
+        text = "Welche Datenbank haben wir für die Suche im Flugzeug gewählt?"
+        for client in ("claude", "codex"):
+            self.client = client
+            ticket = self.pending(text)
+            self.assertEqual(self.report()[0]["status"], "pending")
+            query = "offline search database flights"
+            self.cli("agent-search", "--project", "Beta", "--ticket", ticket, "--english", query, ok=False)
+            self.cli("agent-search", "--project", "Atlas", "--ticket", ticket, "--english", text, ok=False)
+            self.cli("agent-search", "--project", "Atlas", "--ticket", ticket, "--english", "ENGLISH", ok=False)
+            args = ["agent-search", "--project", "Atlas", "--ticket", ticket, "--english", query]
+            rows = json.loads(self.cli(*args))["results"]
+            self.assertEqual([n["source"] for n in rows], ["Projects/Atlas/Storage.md"])
+            self.cli(*args, ok=False)
+            result = self.report()[0]
+            self.assertEqual((result["client"], result["status"], result["hits"]), (client, "searched", 1))
+            self.assertFalse(self.hook("Stop"))
+            db = (self.home / ".sezenu-state/lookups.sqlite3").read_bytes()
+            for private in (text, query, "SQLite supports offline search on flights.", "Storage.md", "fixture"):
+                self.assertFalse(private.encode() in db, "Private test content found in the ledger")
+
+    def test_claim_is_not_evidence_and_retry_is_bounded(self):
+        ticket = self.pending()
+        self.cli("search", "flight", "--english", "offline search", "--project", "Atlas")
+        retry = self.hook("Stop", last_assistant_message="I searched in English.")
+        self.assertEqual(retry["decision"], "block")
+        self.assertIn(ticket, retry["reason"])
+        self.assertFalse(self.hook(prompt=retry["reason"]))
+        self.assertIn("systemMessage", self.hook("Stop", stop_hook_active=True))
+        self.assertFalse(self.hook("Stop"))
+        self.assertEqual(self.report()[0]["status"], "missed")
+
+    def test_zero_matches_and_superseded_tickets(self):
+        old = self.pending()
+        new = self.pending("¿Dónde está mi bicicleta?")
+        self.cli("agent-search", "--ticket", old, "--project", "Atlas", "--english", "offline search", ok=False)
+        self.assertFalse(self.hook("Stop", session="another"))
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+        self.cli("agent-search", "--ticket", new, "--project", "Atlas", "--english", "bicycle parking")
+        self.assertFalse(self.hook("Stop", stop_hook_active=True))
+        self.assertEqual([(r["status"], r["hits"]) for r in self.report()], [("searched", 0), ("missed", None)])
+
+    def test_suppression_and_policy(self):
+        for text in ("[no-memory] airplane decision", "password: never put this in a note", "ok", "👍"):
+            self.assertFalse(self.hook(prompt=text))
+        self.assertFalse(self.report())
+        ticket = self.pending()
+        self.hook(prompt="[no-memory] change topic")
+        self.assertFalse(self.hook("Stop"))
+        self.cli("agent-search", "--ticket", ticket, "--project", "Atlas", "--english", "offline search", ok=False)
+        self.cli("mode", "economy", "--project", "Atlas")
+        self.assertFalse(self.hook(prompt="Quelle décision avons-nous prise ?"))
+        self.assertFalse(self.hook("Stop"))
+
+    def test_modes_and_compact_context(self):
+        prompt = "How does SQLite support offline search?"
+        exact = "Does SQLite support offline search on flights?"
+        question = "Where is SQLite offline search?"
+        for level in ("balanced", "normal"):
+            self.cli("mode", level, "--project", "Atlas")
+            context = self.hook(prompt=question, session=level)["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("Storage.md", context)
+            self.assertNotIn("agent-search", context)
+            self.assertFalse(self.hook(prompt=question, session=level))
+            self.assertFalse(self.hook(prompt="Please run the tests"))
+        self.assertFalse(self.report())
+        self.pending(prompt)
+        self.pending(exact)
+        self.cli("mode", "thorough", "--project", "Atlas")
+        self.pending(question)
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+        for level in ("manual", "economy"):
+            self.cli("mode", level, "--project", "Atlas")
+            self.assertFalse(self.hook(prompt=question))
+
+    def test_reuse_only_completed_positive_search(self):
+        text = "Quelle base de données fonctionne en avion ?"
+        ticket = self.pending(text)
+        self.cli("agent-search", "--ticket", ticket, "--project", "Atlas", "--english", "offline search")
+        self.assertFalse(self.hook(prompt=text))
+        self.assertFalse(self.hook("Stop"))
+        self.pending(text, session="elsewhere")
+        self.cli("add", "Travel", "--project", "Atlas", "--body", "New airplane policy.")
+        ticket = self.pending(text)
+        self.cli("agent-search", "--ticket", ticket, "--project", "Atlas", "--english", "bicycle parking")
+        self.pending(text)
+        self.hook(prompt="[no-memory] private")
+        self.pending(text)
+
+    def test_advisory_and_duplicate_passage(self):
+        ticket = self.pending("Investigate SQLite database options")
+        self.assertIn("systemMessage", self.hook("Stop"))
+        ticket = self.pending("Which SQLite database?")
+        answer = self.cli("agent-search", "--project", "Atlas", "--ticket", ticket, "--english", "offline search")
+        self.assertEqual(json.loads(answer)["results"], [])
+        self.assertEqual(self.report()[0]["hits"], 1)
+        self.hook("PreCompact")
+        self.assertIn("Storage.md", str(self.hook(prompt="Where is SQLite offline search?")))
+
+    def test_integrity_detail_and_shared_budget(self):
+        self.cli("add", "SR-417", "--project", "Atlas", "--body", "SR-417 retain backups for 7 days.")
+        self.cli("add", "SR-418", "--project", "Atlas", "--body", "SR-418 retain backups for 30 days.")
+        ticket = self.pending("SR-417 durante 7 días?")
+        args = ("agent-search", "--project", "Atlas", "--ticket", ticket, "--english")
+        for invalid in ("SR-418 retention 7 days", "SR-417 retention 30 days", "retention 7 days"):
+            self.cli(*args, invalid, ok=False)
+        self.assertEqual("pending", self.report()[0]["status"])
+        self.cli(*args, "SR-417 retention 7 days")
+        item = self.report()[0]
+        self.assertTrue(item["verified"])
+        self.assertLessEqual(item["bytes"], item["budget"])
+        self.assertLessEqual(item["delivered"], 2)
+        self.assertNotIn("tags", item)
+        detail = ("recall-detail", "--project", "Atlas", "--source")
+        self.assertIn("7 days", self.cli(*detail, "Projects/Atlas/SR-417.md"))
+        for bad in ("Projects/Beta/Other.md", "../Beta/Other.md"):
+            self.cli(*detail, bad, ok=False)
+        ticket = self.pending("No public release?")
+        self.cli("agent-search", "--ticket", ticket, "--project", "Atlas", "--english", "public release", ok=False)
+
+    def test_short_queries_and_conflicting_decisions(self):
+        for text in ("API-123", "好的", "sí", "merci"):
+            self.assertFalse(self.hook(prompt=text))
+        self.pending("quelle couverture")
+        for title, body in (("Approved", "Allow amber release"), ("Rejected", "Never allow amber release")):
+            self.cli("add", title, "--project", "Atlas", "--kind", "decision", "--body", body)
+        context = self.hook(prompt="Where is amber release?")["hookSpecificOutput"]["additionalContext"]
+        for phrase in ("Possible conflicting", "Approved.md", "Rejected.md"):
+            self.assertIn(phrase, context)
+        self.assertNotIn("agent-search", context)

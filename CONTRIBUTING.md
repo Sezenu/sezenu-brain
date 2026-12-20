@@ -2,6 +2,17 @@
 
 Improving an example, explaining a confusing command, or reporting a broken link is a useful contribution.
 
+## Your first case
+
+Start with a situation you have seen, then invent a new example from scratch. Change all names, dates, IDs and wording. Keep just the behavior you want to test. Never share a vault, a real prompt, an export or a client log. Suspected data exposure belongs in [private reporting](SECURITY.md).
+
+1. [Describe a fictional case](https://github.com/Sezenu/sezenu-brain/issues/new?template=case.yml) or go straight to a pull request. An issue is optional.
+2. Fork this repository and create a branch. Copy the small example in [test_community.py](test_community.py). Give it a new name, change the question and assert both what should appear and what must stay out.
+3. Run `python -B -m unittest -v test_community`. If you found a failure, include a focused fix or share the reproducer in an issue. A passing example that protects an overlooked case is welcome too.
+4. Open a pull request against main. Explain the behavior and checks. A fixture, documentation improvement or regression test can stand on its own.
+
+For rank comparisons, see [local benchmarks](BENCHMARK.md). Share only reviewed aggregate counts if useful. Small groups can reveal private patterns.
+
 ## Pick a path
 
 - [Questions and workflows](https://github.com/Sezenu/sezenu-brain/discussions)

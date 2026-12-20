@@ -15,7 +15,7 @@ sys.path.insert(0, str(HERE))
 import brain
 
 
-def snapshot(root):
+def snapshot(root, *, usage=None):
     root = brain.open_vault(root, False)
     result = []
     size = 0
@@ -31,26 +31,36 @@ def snapshot(root):
             elif (path.suffix.lower() == ".md" and stat.S_ISREG(info.st_mode)
                   and info.st_nlink == 1):
                 size += info.st_size
-                if info.st_size > brain.MAX_BYTES or size > 20 * 1024**2 or len(result) >= 650:
+                if info.st_size > brain.MAX_BYTES or size > brain.VIEW_BYTES or len(result) >= brain.VIEW_FILES:
                     raise ValueError("Vault exceeds viewer limits.")
                 result.append([path.relative_to(root).as_posix(), path.read_text(encoding="utf-8-sig")])
     visit(root)
+    if usage is not None:
+        usage.extend([len(result), size])
     return json.dumps(result, ensure_ascii=False).encode()
 
 
-def server_for(root, editable=None, encoder=None, ollama=None):
+def server_for(root, editable=None, encoder=None, ollama=None, session_plan=None):
     key = "/" + secrets.token_urlsafe(32) + "/"
     if editable:
         editable = brain.component(editable)
+    if session_plan is not None and (not editable or session_plan["project"] != editable):
+        raise ValueError("Session review requires the selected editable project.")
     import html
     options = {"live": True, "features": {"editable": editable, "encoder": bool(encoder), "chat": bool(ollama)}}
     template = (HERE / "Explorer.html").read_text(encoding="utf8")
     marker = '<meta name="sezenu-config" content="{}">'
     if template.count(marker) != 1 or template.count("connect-src 'none'") != 1:
         raise ValueError("Explorer and dashboard are incompatible. Install matching files.")
-    config = html.escape(json.dumps(options), quote=True)
-    page = template.replace(marker, f'<meta name="sezenu-config" content="{config}">').replace(
-        "connect-src 'none'", "connect-src 'self'").encode()
+    def page():
+        features = options["features"].copy()
+        if editable:
+            from integrations import recall_mode
+            features["mode"] = recall_mode(root.parent, editable)
+            features["sessionReview"] = session_plan is not None
+        config = html.escape(json.dumps(dict(options, features=features)), quote=True)
+        return template.replace(marker, f'<meta name="sezenu-config" content="{config}">').replace(
+            "connect-src 'none'", "connect-src 'self'").encode()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -78,11 +88,22 @@ def server_for(root, editable=None, encoder=None, ollama=None):
                     if not editable:
                         self.send_error(403)
                         return
-                    tag = '"' + hashlib.sha256(snapshot(root)).hexdigest() + '"'
+                    usage = []
+                    tag = '"' + hashlib.sha256(snapshot(root, usage=usage)).hexdigest() + '"'
                     if self.headers.get("If-Match") != tag:
                         self.send_error(409)
                         return
-                data = request(root, payload, editable, encoder, ollama)
+                if payload.get("action") in ("session-preview", "session-apply"):
+                    import session_import
+                    if session_plan is None or payload.get("project") != editable:
+                        raise ValueError("Session review is not enabled for this project.")
+                    if payload["action"] == "session-preview":
+                        data = session_import.page(session_plan, payload.get("offset", 0), 12,
+                                                   payload.get("category", ""))
+                    else:
+                        data = session_import.apply(root, session_plan, payload.get("selected"), viewer=usage)
+                else:
+                    data = request(root, payload, editable, encoder, ollama)
             except (ValueError, OSError, RecursionError, TypeError) as exc:
                 status = 422
                 data = {"error": str(exc) if isinstance(exc, ValueError) else "Cannot process this request."}
@@ -104,7 +125,7 @@ def server_for(root, editable=None, encoder=None, ollama=None):
                 return
             html = self.path == key
             try:
-                content = page if html else snapshot(root)
+                content = page() if html else snapshot(root)
             except (OSError, ValueError, RecursionError):
                 self.send_error(422, "Cannot load vault. Check folder, encoding and size limits.")
                 return
@@ -145,8 +166,19 @@ if __name__ == "__main__":
     parser.add_argument("--edit-project", type=brain.component, help="Allow local edits for this project only.")
     parser.add_argument("--model", type=Path, help="Trusted multilingual embedding model directory.")
     parser.add_argument("--ollama", help="Installed local-only Ollama model name for explicit Ask requests.")
+    import session_import
+    session_import.options(parser)
     args = parser.parse_args()
-    with server_for(brain.open_vault(args.vault, False), args.edit_project, args.model, args.ollama) as server:
+    plan = None
+    vault = brain.open_vault(args.vault, False)
+    if args.group or session_import.sources(args):
+        if not args.edit_project or not args.group:
+            parser.error("Select --edit-project and a --group from session-import before review.")
+        try:
+            plan = session_import.collect(session_import.sources(args), args.group, args.edit_project)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+    with server_for(vault, args.edit_project, args.model, args.ollama, plan) as server:
         print("Private local address (do not share):", server.url, flush=True)
         print("Close with Ctrl+C. Stops after 15 minutes without requests.", flush=True)
         if not args.no_browser:

@@ -43,7 +43,7 @@ Use a vault-relative path exactly as printed by search. This reads the parsed no
 python brain.py read "Projects/Newsletter/Friday schedule.md" --project "Newsletter" --json
 ```
 
-## Search in English
+## Find a source across languages
 
 ```sh
 python brain.py search "Why did we choose Friday?" --kind decision
@@ -51,7 +51,7 @@ python brain.py search "weekend hours" --exact --project "Newsletter"
 python brain.py recent --kind handoff --json
 ```
 
-Search ranks uncommon words, titles and nearby phrases. It folds case, accents, English plurals and selected related forms such as *choose*, *chose* and *chosen*. It does not infer arbitrary synonyms. Try a shorter phrase or a word from the source. `--exact` matches consecutive normalized words, including common words. It is not a byte-for-byte comparison.
+Use --english "alternate English words" to supplement the original query, or --alias on add for a reviewed alternate name. See [cross-language search](AI.md) and [passage matching](LEXICAL.md). Search ranks uncommon words, titles and nearby phrases. It folds case, accents, English plurals and selected related forms such as *choose*, *chose* and *chosen*. It does not infer arbitrary synonyms. Try a shorter phrase or a word from the source. `--exact` matches consecutive normalized words, including common words. It is not a byte-for-byte comparison.
 
 Search, context and recent accept `--kind` with `note`, `decision`, `preference`, `handoff`, `task` or `completion`. Use `--json` for an array with `source`, `title`, `kind`, `created`, `text` and `pinned`. Task results also have an ID and status. Exact context matching affects ranked results. The kind filter also applies to pinned items. Empty results return an empty array in JSON mode.
 
