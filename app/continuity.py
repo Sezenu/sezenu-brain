@@ -129,6 +129,10 @@ def suppress(home, project, work):
             db.execute("""UPDATE sessions SET first_edit=NULL,last_edit=NULL,notified=0,retried=0,
                 status=CASE WHEN source IS NULL THEN 'active' ELSE 'saved' END
                 WHERE project=? AND work_id=? AND status='pending'""", (project, work))
+            # SessionEnd removes the transient mute marker. Do not resurrect
+            # an opted-out unsaved window as an ordinary no-edit discussion.
+            db.execute("DELETE FROM sessions WHERE project=? AND work_id=? AND status='active' AND source IS NULL",
+                       (project, work))
 
 
 def save(home, project, work, source):

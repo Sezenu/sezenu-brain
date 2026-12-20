@@ -14,7 +14,7 @@ import unicodedata
 from uuid import uuid4
 
 
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 KINDS = ("note", "decision", "preference", "handoff")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_CONTEXT_RESULTS = 20
@@ -752,6 +752,7 @@ def main():
         read.add_argument("--json", action="store_true", help="Print a JSON array.")
         read.add_argument("--limit", type=int, default=5,
                           help="Maximum ranked results, excluding pins (context caps this at 20).")
+    scoped_commands = {}
     if (Path(__file__).parent / "workspace_tools.py").is_file():
         vectors = commands.add_parser("vector-index", help="Build or update private project passage embeddings.")
         vectors.add_argument("--project", type=component, required=True)
@@ -763,7 +764,15 @@ def main():
         agent_lookup.register(commands)
         import continuity, learning, devices, autonomy, maintenance, memory_review
         import engines, workspaces, vault_library
-        for module in (engines, workspaces, vault_library, continuity, learning, devices, autonomy, maintenance, memory_review):
+        import distill, coverage_report, wiki_bridge, shared_lessons
+        scoped_commands = {
+            "workspace": workspaces, "engine": engines, "library": vault_library,
+            "continuity": continuity, "learning": learning, "devices": devices,
+            "memory-review": memory_review, "nightly": maintenance, "autonomy": autonomy,
+            "coverage": coverage_report, "recover": coverage_report, "distill": distill,
+            "wiki": wiki_bridge, "lesson": shared_lessons,
+        }
+        for module in dict.fromkeys(scoped_commands.values()):
             module.register(commands)
         import session_import
         session_import.register(commands)
@@ -782,15 +791,12 @@ def main():
             save(root, args)
         elif args.command in ("brief", "weekly", "health", "timeline", "suggest", "ask", "dump", "decide", "activity"):
             insights.run(root, args)
-        elif args.command in ("workspace", "engine", "library", "continuity", "learning", "devices", "memory-review", "nightly", "autonomy"):
+        elif args.command in scoped_commands:
             import sqlite3
             try:
                 if root.resolve() != Path(__file__).resolve().parent / "Brain":
                     raise ValueError("Use the installed workspace's Brain folder.")
-                {"workspace": workspaces, "engine": engines, "library": vault_library,
-                 "continuity": continuity, "learning": learning, "devices": devices,
-                 "memory-review": memory_review, "nightly": maintenance,
-                 "autonomy": autonomy}[args.command].run(root, args)
+                scoped_commands[args.command].run(root, args)
             except sqlite3.Error as exc:
                 raise ValueError("Local state unavailable.") from exc
         elif args.command == "session-import":
