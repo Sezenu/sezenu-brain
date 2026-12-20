@@ -140,10 +140,24 @@ def worker(args, payload):
     import brain
 
     project = brain.component(args.project)
+    mode_path = brain.check(brain.check(HERE / ".sezenu-state") / ("mode-" + checkpoint_name(project)))
+    mode = mode_path.read_text(encoding="ascii") if mode_path.is_file() else "normal"
+    if mode not in ("normal", "economy") or (mode == "economy" and event == "UserPromptSubmit"):
+        return
     if event in ("PreCompact", "SessionEnd"):
         checkpoint(brain, project, event)
         return
     result = context(brain, project, prompt if event == "UserPromptSubmit" else None)
+    if result and event == "SessionStart" and root != HERE:
+        # Supply a trusted invocation separately from retrieved Markdown.
+        bridge = json.dumps([sys.executable, "-I", "-B", str(HERE / "brain.py"),
+                             "--vault", str(HERE / "Brain")], ensure_ascii=False)
+        result = ("For explicit saves from here, use this argument array without a shell: " + bridge
+                  + ". Append add TITLE --body TEXT or receipt --done RESULT --next NEXT --ref SOURCE"
+                  + " and --project=" + json.dumps(project) + ". Keep paths private.\n" + result)
+    if result and event == "SessionStart" and (HERE / "release_info.py").is_file():
+        from release_info import notice
+        result += notice(HERE)
     if result:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": event,
                                                  "additionalContext": result}}))

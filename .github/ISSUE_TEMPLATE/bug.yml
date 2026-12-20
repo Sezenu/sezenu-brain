@@ -18,6 +18,8 @@ body:
         - Local MCP server
         - Tasks or handoffs
         - Backup or restore
+        - Import or capture
+        - Project bridge or indexing
         - Something else
     validations:
       required: true
@@ -25,7 +27,7 @@ body:
     id: environment
     attributes:
       label: Version and platform
-      placeholder: "0.3.0, macOS, Python 3.12, Claude Code"
+      placeholder: "0.4.0, macOS, Python 3.12, Claude Code"
   - type: textarea
     id: steps
     attributes:

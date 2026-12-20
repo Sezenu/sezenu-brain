@@ -1,65 +1,111 @@
 # Sezenu Brain
 
-**Resume a saved handoff, check open tasks and find past decisions in Claude Code or Codex.** Keep the original notes in a local Markdown folder you can read, search and open in Obsidian.
+![Sezenu Brain. Switch assistants. Keep your context. A shared Markdown notebook for Claude Code, Codex and Obsidian.](cover.svg)
 
-[Download](https://github.com/Sezenu/sezenu-brain/releases/latest) · [Windows / macOS / Linux](PLATFORMS.md) · [Skills](skills/README.md) · [Hooks](HOOKS.md) · [MCP](MCP.md) · [Obsidian](OBSIDIAN.md) · [Help](SUPPORT.md)
+**Tell Claude Code why you picked SQLite. Ask Codex next week. Get the reason, the original note and the next task.**
 
-![Playground example showing a saved headline, its Markdown source and the open ferry task in a later session](continuity.png)
+[Visual setup guide](Start%20Here.html) · [Get started](#get-started) · [First five minutes](#your-first-five-minutes) · [Explore](#see-your-work) · [Guides](#guides) · [Get help](SUPPORT.md)
 
-## Try a project with a past
+**Local preview 0.4.0** · Windows, macOS and Linux · Python 3.11+ · [MIT](LICENSE)
 
-[Download the ZIP](https://github.com/Sezenu/sezenu-brain/releases/latest/download/sezenu-brain.zip), [verify and extract it](SETUP.md#verify-the-download), then open a terminal in the extracted folder. Use Python 3.11 or newer. On Windows try `py -3`, or use `python3` on macOS and Linux.
+## What can I do with it?
 
-```sh
-python start.py playground
-```
+| You want to… | Try this |
+| --- | --- |
+| Pick up work in another assistant | [Connect a project](HOOKS.md) to the same notebook. |
+| Stop explaining your preferences | [Bring over a reviewed summary](WORKFLOWS.md#bring-your-history) or start a short interview. |
+| Remember why a decision changed | Save a [result linked to its sources](WORKFLOWS.md#save-a-result). |
+| Keep a video for later | [Save its URL or local captions](WORKFLOWS.md#collect-a-source) in your project inbox. |
+| See what is waiting on you | Open the [task board](#see-your-work) and select a card. |
 
-Open **Sezenu Playground** in your assistant. Review the local hook commands, approve them if you trust the folder, then start a fresh session. Ask:
+## Get started
 
-> Which headline did we choose for Weekend Letter, and what is still open?
-
-Look for **Free After Five** and a task to confirm the last ferry. Ask for the source, change assistants and try the same question in that folder. All the content is fictional. You can [check the answer from the terminal](SETUP.md#try-the-playground) without an AI account.
-
-## Explore the notebook
-
-[![Sezenu Brain Explorer showing why a map uses blue ink, with five links to related decisions](explorer.png)](https://github.com/Sezenu/sezenu-brain/releases/latest/download/Explorer.html)
-
-[Open the offline viewer](https://github.com/Sezenu/sezenu-brain/releases/latest/download/Explorer.html) by downloading the HTML file and opening it in a desktop browser. Select **Neighbors** on the Blue ink decision. Follow **Map first** to find out why three ferry stops changed the guide. **Open vault** reads your own Markdown folder locally.
-
-## Use it for your work
-
-In a coding assistant with terminal access, paste this prompt:
+1. **Open the extracted Sezenu Brain package** in an assistant with terminal access. For this preview, use the local package. [Public releases](https://github.com/Sezenu/sezenu-brain/releases/latest) may be older.
+2. **Paste this message.**
 
 ```text
-Read https://raw.githubusercontent.com/Sezenu/sezenu-brain/main/SETUP.md
-and install the verified release in a fresh workspace. Keep my existing
-notes untouched. Show me the installed skills. Ask which project and
-client to connect before enabling hooks. Show me how to undo the setup.
+Read SETUP.md in this folder. Check Python and show me where my notes
+will live. Install this local copy in a new private workspace. Preserve
+existing notes. Ask which project and client to connect before enabling
+hooks. Help me save one real decision and verify it in a fresh session.
 ```
 
-Prefer to install it yourself? From the release folder, run:
+3. **Open the installed workspace** in a new session. Review any requested hook permissions first. You can also use the notebook entirely from a terminal.
 
-```sh
-python start.py install
-```
+<details>
+<summary>Install it myself</summary>
 
-This creates **Sezenu Brain** in your home directory with [eight workspace skills](skills/README.md) for each client. Hooks stay off until you connect a project. Even without hooks, local instructions ask the assistant to check context and save meaningful handoffs unless you decline. For manual use only, follow the [CLI guide](GUIDE.md).
+From the extracted package run `python start.py install`. On Windows you can use `py -3` or double-click `Install.cmd`. On macOS and Linux use `python3`. A standard install creates **Sezenu Brain** in your home folder. Hooks start off. [Setup, checksums and recovery](SETUP.md) · [Platform guide](PLATFORMS.md)
 
-For other tools, [generate a local MCP configuration](MCP.md) for one project. A compatible client can search, read a source and list open tasks without receiving a write tool.
+</details>
 
-| When you want to… | Use |
+## Your first five minutes
+
+| Step | Say this to your assistant |
 | --- | --- |
-| Pick up a project or find the reason for a decision | [brain](skills/brain/SKILL.md) · [brain-recall](skills/brain-recall/SKILL.md) |
-| Save a preference, decision or handoff | [brain-save](skills/brain-save/SKILL.md) · [brain-handoff](skills/brain-handoff/SKILL.md) |
-| Track an open task or check an old claim | [brain-tasks](skills/brain-tasks/SKILL.md) · [brain-audit](skills/brain-audit/SKILL.md) |
-| Diagnose a notebook or upgrade safely | [brain-doctor](skills/brain-doctor/SKILL.md) · [brain-update](skills/brain-update/SKILL.md) |
+| Introduce yourself | “Use brain-welcome. Ask about my project and show me what you would save.” |
+| Decide | “For Field Notes, remember we chose SQLite because the app must work offline.” |
+| Plan | “Add a task to check that search works in airplane mode.” |
+| Switch assistants | In the same workspace, start a fresh session. “Why did Field Notes choose SQLite? Show the original file and my open task.” |
 
-### What runs automatically?
+Look for **offline use**, a Markdown path and the **airplane mode** task. Open the file to check the answer. Prefer fictional data? [Try the playground](SETUP.md#try-the-playground).
 
-[Project hooks](HOOKS.md) can load saved work at startup, find notes related to a prompt and record pointers to saved work before compaction or on exit. The assistant or you still need to **write the handoff**. A checkpoint cannot reconstruct an unsaved conversation.
+## See your work
 
-The Python tools use the standard library. There is no background recorder, required plugin or network service. Your AI client may send retrieved text to its provider. Keep secrets out of the notebook.
+![Explorer graph showing the Blue ink decision and the notes that led to it](explorer.png)
 
-**Platform status.** Windows and Linux were exercised locally. The [macOS launcher and guide](PLATFORMS.md#macos) are included. Native Mac execution and live AI client behavior remain unverified.
+Open the bundled [Explorer.html](Explorer.html) in a browser. Select **Task board → Print a map proof** to jump from a task to its source. **Notebook** groups decisions, handoffs and inbox entries. **Open vault** displays your own folder locally. [Open the same notes in Obsidian](OBSIDIAN.md).
 
-[CLI guide](GUIDE.md) · [Backups and upgrades](SETUP.md#update-an-existing-workspace) · [Release notes](CHANGELOG.md) · [Ask a question](https://github.com/Sezenu/sezenu-brain/discussions) · [Report a bug](https://github.com/Sezenu/sezenu-brain/issues/new?template=bug.yml) · [Contribute](CONTRIBUTING.md) · [MIT](LICENSE)
+<details>
+<summary>How does a decision get back into my next session?</summary>
+
+```mermaid
+flowchart LR
+  A["Save a decision"] --> B["Local Markdown"]
+  B --> C["Project search"]
+  C --> D["Next session + source"]
+  D --> E["Review and save a result"]
+  E --> B
+```
+
+Hooks retrieve saved information. A checkpoint cannot recreate an unsaved conversation. The optional SQLite index can be rebuilt from the notes.
+
+</details>
+
+## Which tools work?
+
+| Tool | Connection |
+| --- | --- |
+| Claude Code and Codex | [12 workspace skills](skills/README.md) and [optional project hooks](HOOKS.md) |
+| Other local assistants | [Read-only MCP](MCP.md) or a [terminal brief](WORKFLOWS.md#connect-another-assistant) |
+| ChatGPT, Claude and Gemini on the web | Manual transfer of selected, reviewed summaries |
+| Obsidian | Open the **Brain** folder as a vault. No plugin required. |
+
+[Verification status](VALIDATION.md) covers native platforms and live-client limits.
+
+## Common questions
+
+<details>
+<summary>Do my notes leave my computer?</summary>
+
+The notebook and viewer work locally. Your assistant may send retrieved text and paths to its provider. Optional release checks contact GitHub. [Privacy guide](SECURITY.md)
+
+</details>
+
+<details>
+<summary>Can I use an existing vault or another computer?</summary>
+
+[Preview and copy selected Markdown](WORKFLOWS.md#bring-your-history). Originals stay in place. Or [use a vault in place](OBSIDIAN.md#use-an-existing-obsidian-vault-in-place) with the CLI. [Move a private backup](WORKFLOWS.md#move-to-another-computer) to change computers.
+
+</details>
+
+<details>
+<summary>How do I update or fix my setup?</summary>
+
+Ask for `brain-doctor` or `brain-update`. From the package, run `python start.py check` for the latest public version. [Upgrade and recovery](SETUP.md#update-an-existing-workspace)
+
+</details>
+
+## Guides
+
+[CLI](GUIDE.md) · [Everyday workflows](WORKFLOWS.md) · [Changes](CHANGELOG.md) · [Discussions](https://github.com/Sezenu/sezenu-brain/discussions) · [Report a bug](https://github.com/Sezenu/sezenu-brain/issues/new?template=bug.yml) · [Contribute](CONTRIBUTING.md)

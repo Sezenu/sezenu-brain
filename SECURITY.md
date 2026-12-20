@@ -19,3 +19,10 @@ On macOS and Linux, new workspace and vault roots request owner-only permissions
 - Use the released Explorer locally. It reads visible Markdown selected through the folder picker into memory. Close the tab when finished. Do not select a sensitive folder on a shared computer.
 - Only restore backups you trust. Integrity checks detect changes relative to a manifest. They cannot prove the manifest itself is trustworthy.
 - Keep real vaults, backups and private screenshots out of public Git repositories. An ignore file does not prevent forced staging.
+
+## Preview features
+
+- The optional SQLite cache contains private terms and filenames. Rebuild it after deleting sensitive material. Previous backups can still contain that material.
+- The bridge and external-folder startup message can reveal absolute paths to your assistant. Never paste a bridge into a public issue. Use a separate account or workspace where appropriate.
+- Imports and caption capture can bring untrusted text into recall. Preview the files yourself. Pattern matching cannot guarantee redaction.
+- Optional version notices and the explicit check command query the GitHub release API without uploading notes. Startup checks default to off. Control them in [Everyday workflows](WORKFLOWS.md#release-notices).

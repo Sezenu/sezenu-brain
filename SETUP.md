@@ -1,12 +1,14 @@
 # Install Sezenu Brain
 
-**Choose one route.** Open [Explorer.html](https://github.com/Sezenu/sezenu-brain/releases/latest/download/Explorer.html) for a read-only demo, or install the Python tools to save and resume work. Obsidian and Git are optional.
+**Choose one route.** Open the bundled [Explorer.html](Explorer.html) for a read-only demo, or install the Python tools to save and resume work. Obsidian and Git are optional.
 
 See [Windows, macOS, Linux and WSL](PLATFORMS.md) for launchers, the correct Python command and common platform surprises.
 
 ## Installation instructions for people and assistants
 
-1. Get `sezenu-brain.zip` and `sezenu-brain.zip.sha256` from the **same** [official release](https://github.com/Sezenu/sezenu-brain/releases/latest). Use the named package, not the automatic GitHub source archive. Check the digest below. If it differs or cannot be verified, stop before running downloaded code. A checksum detects a changed download. Only use releases from the intended source.
+**Local 0.4.0 preview.** If you already have this local package, use its adjacent checksum and inspect the extracted files. Skip the public download in step 1. Never mix the preview with a different public release. For a visual walkthrough, open [Start Here](Start%20Here.html) locally.
+
+1. For published versions, get `sezenu-brain.zip` and `sezenu-brain.zip.sha256` from the **same** [official release](https://github.com/Sezenu/sezenu-brain/releases/latest). Use the named package, not the automatic GitHub source archive. Check the digest below. If it differs or cannot be verified, stop before running downloaded code. A checksum detects a changed download. Only use releases from the intended source.
 2. Extract into an empty folder. Inspect the Python files. Open a terminal in the directory containing `start.py`. Check Python 3.11 or newer. Use `python`, `py -3` or `python3` as appropriate. No package install or admin access is needed.
 3. Run `python start.py install`. You can specify a different new destination with `python start.py install "My private workspace"`. The default is **Sezenu Brain** in your home folder. Existing nonempty destinations are refused. If the user already has an installation, preserve it and use the update procedure only when requested.
 4. For a separate example, run `python start.py demo` from the release directory. Then run `python brain.py --vault "Sezenu Demo" search "Why did we choose blue ink?" --limit 1`. The first source should be `Projects/Print Studio/Blue ink.md`. Leave the demo out of the private workspace.
@@ -49,13 +51,18 @@ python brain.py context "Which headline did we choose?" --project "Weekend Lette
 python brain.py task list --project "Weekend Letter"
 ```
 
-Expect **Free After Five** and **Confirm the last ferry**. Playground creates a separate sample workspace with eight skills per client, the Harbor files, an open task and local hook configurations pointing at Weekend Letter. It does not edit your personal installation. Review the commands before trusting the workspace. Choose `--client codex` or `--client claude` when creating it to limit the hooks. For no hooks use `demo` instead.
+Expect **Free After Five** and **Confirm the last ferry**. Playground creates a separate sample workspace with twelve skills per client, the Harbor files, an open task and local hook configurations pointing at Weekend Letter. It does not edit your personal installation. Review the commands before trusting the workspace. Choose `--client codex` or `--client claude` when creating it to limit the hooks. For no hooks use `demo` instead.
 
 ## What gets installed
 
 ```text
 Sezenu Brain/
-  brain.py       Standalone memory commands
+  brain.py          Memory commands
+  workspace_tools.py  Import, inbox, modes, bridge and receipts
+  index_store.py    Optional local SQLite index
+  capture.py        Optional desktop inbox
+  release_info.py   Opt-in release notices
+  Explorer.html     Offline dashboard
   integrations.py  Local hook runner
   memory_server.py Read-only project tools for MCP clients
   .agents/skills/  Codex skills
@@ -80,7 +87,7 @@ python start.py backup "PATH_TO_WORKSPACE" "PATH_TO_NEW_BACKUP"
 python start.py update "PATH_TO_WORKSPACE"
 ```
 
-The updater recognizes the original release and 0.2.0. Before replacing an older engine it makes a dated backup beside the workspace. It also installs missing bundled skills and runners, including when the engine is already current. Notes and edited client instructions stay in place. Differing local integration files or unrecognized engine versions stop the upgrade. Keep both copies and compare them manually. Connect the desired [hooks](HOOKS.md) explicitly after upgrading.
+The updater recognizes stock engines from 0.1.0, 0.2.0 and 0.3.0. It can replace recognized 0.3.0 skills and runners. Before replacing an older engine it makes a dated backup beside the workspace. It also installs missing bundled skills and runners, including when the engine is already current. Notes and edited client instructions stay in place. Customized local integration files or unrecognized engine versions stop the upgrade. Keep both copies and compare them manually. Connect the desired [hooks](HOOKS.md) explicitly after upgrading.
 
 ## Recover into a new folder
 

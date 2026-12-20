@@ -12,6 +12,10 @@ Open the **installed workspace** in Claude Code or Codex. A new session can disc
 | [brain-audit](brain-audit/SKILL.md) | Does our saved departure time still match this updated timetable? | A comparison against the supplied source, with unknowns identified |
 | [brain-doctor](brain-doctor/SKILL.md) | Why is my project missing from the next session? | The smallest relevant checks, with private data kept local |
 | [brain-update](brain-update/SKILL.md) | How can I protect my notes before updating? | A backup and a recovery path before changing the engine |
+| [brain-welcome](brain-welcome/SKILL.md) | Help me set up my first project. | A short interview and fresh-session check |
+| [brain-import](brain-import/SKILL.md) | Bring over my reviewed assistant preferences. | Preview before copying a clean export |
+| [brain-inbox](brain-inbox/SKILL.md) | Keep this transcript for my next article. | A local source with attribution |
+| [brain-receipt](brain-receipt/SKILL.md) | Save the test result with the decision that led to it. | A handoff linking back to the source |
 
 ## What gets installed
 

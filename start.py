@@ -48,6 +48,7 @@ other than the one the user is working on.
 ENGINE = Path(__file__).with_name("brain.py")
 # Add each released engine's LF-normalized digest when preparing its successor.
 PREVIOUS_ENGINES = {
+    "22527f35f3518e29f561178e603e8a98dc6124acca414a420f78d3dcc2fe58d6",  # 0.3
     "7530a2d5d530b4293d49b369fbedef58e5cede335de7e383c299dcd9e1c90205",  # 0.2
     "6b99483e80d6179cafa4115118034fc5eef613f3b4dc65526fba2182e219bf78",  # 0.1
 }
@@ -180,31 +181,114 @@ def digest(path):
 
 
 def update(target):
+    """Preflight every managed file and keep a verified backup before replacement."""
+    from clients import checked
     target = location(target)
     workspace(target)
-    current = target / "brain.py"
-    previous = digest(current)
-    if previous == digest(ENGINE):
-        install_runtime(target)
-        print(f"Already matches this release: {current}")
+    previous = json.loads(Path(__file__).with_name("previous-runtime.json").read_text(encoding="utf-8"))
+    changes = []
+    for name, data in [("brain.py", ENGINE.read_bytes()), *runtime_files()]:
+        path = checked(target, name)
+        existing = path.read_bytes() if path.exists() else None
+        if existing == data:
+            continue
+        if existing is not None:
+            key = "skills/" + name.split("/skills/", 1)[1] if "/skills/" in name else name
+            allowed = PREVIOUS_ENGINES if name == "brain.py" else {previous.get(key)}
+            if digest(path) not in allowed:
+                raise ValueError(f"Local customization at {name}. Compare before upgrading.")
+        changes.append((path, existing, data))
+    if not changes:
+        print("Already up to date.")
         return
-    if previous not in PREVIOUS_ENGINES:
-        raise ValueError("Unrecognized or customized brain.py. Compare it manually before replacing it.")
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    backup(target, target.with_name(f"{target.name}-backup-{stamp}"))
-    install_runtime(target)
+    saved = target.with_name(f"{target.name}-backup-{stamp}")
+    backup(target, saved)
     with tempfile.TemporaryDirectory(dir=target) as temp:
-        staged = Path(temp) / "brain.py"
-        copy_item(ENGINE, staged)
-        if plain(current) or digest(current) != previous:
-            raise ValueError("Installed brain.py changed during update. Try again.")
-        staged.replace(current)
-    print(f"Updated only {current}. Local client instructions were preserved.")
+        installed = []
+        try:
+            for path, existing, data in changes:
+                checked(target, path.relative_to(target))
+                path.parent.mkdir(parents=True, exist_ok=True)
+                if existing is None:
+                    with path.open("xb") as stream:
+                        installed.append((path, existing, data))
+                        stream.write(data)
+                else:
+                    staged = Path(temp) / "runtime"
+                    staged.write_bytes(data)
+                    if path.read_bytes() != existing:
+                        raise ValueError("File changed during update.")
+                    staged.replace(path)
+                    installed.append((path, existing, data))
+        except Exception:
+            for path, existing, data in reversed(installed):
+                if path.read_bytes() == data:
+                    if existing is None:
+                        path.unlink()
+                    else:
+                        path.write_bytes(existing)
+            raise
+    print(f"Updated {len(changes)} managed files. Kept client instructions and project settings.")
+
+
+def release_check():
+    from release_info import latest, VERSION
+    tag, newer = latest(8)
+    print(f"Local package {VERSION} / latest public release {tag}")
+    if newer:
+        print("Update available: https://github.com/Sezenu/sezenu-brain/releases/latest")
+
+
+def adopt(source, apply):
+    """Opt-in CLI support for a preexisting Markdown vault. Never replace user notes."""
+    from brain import WELCOME, create
+    root = location(source)
+    if (root in (Path.home().resolve(), Path(root.anchor), ENGINE.parent.resolve())
+            or not root.is_dir() or not (root / ".obsidian").is_dir()
+            or not plain(root / ".obsidian")):
+        raise ValueError("Select an existing, dedicated Obsidian vault with a .obsidian directory.")
+    marker = check(root / "Brain.md")
+    if marker.exists():
+        raise ValueError("Brain.md already exists. Use a separate workspace or an existing initialized vault.")
+    missing = []
+    for name in ("Projects", "Notes"):
+        folder = check(root / name)
+        if folder.exists():
+            if not plain(folder):
+                raise ValueError("A required folder name is in use by a file.")
+            print(f"Reuse {name}/ including existing content.")
+        else:
+            missing.append(folder)
+            print(f"Create {name}/")
+    print("Create Brain.md. Unscoped search will read visible Markdown across this vault.")
+    if not apply:
+        print("Preview only. Back up your vault and repeat with --apply to continue.")
+        return
+    created = []
+    try:
+        for folder in missing:
+            folder.mkdir(mode=0o700)
+            created.append(folder)
+        create(marker, WELCOME)
+    except Exception:
+        for folder in reversed(created):
+            if not any(folder.iterdir()):
+                folder.rmdir()
+        raise
+    print("Ready for explicit CLI use. No client files or hooks installed.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("check", help="Ask GitHub for the latest public version.")
+    adopt_parser = actions.add_parser("adopt", help="Preview CLI support inside an existing Obsidian vault.")
+    adopt_parser.add_argument("source", type=Path)
+    adopt_parser.add_argument("--apply", action="store_true")
+    notices = actions.add_parser("notices", help="Opt into or out of GitHub version checks at startup.")
+    notices.add_argument("workspace", type=Path)
+    notices.add_argument("setting", choices=("on", "off"))
     setup = actions.add_parser("install", help="Create a fresh workspace including local client instructions.")
     setup.add_argument("destination", type=Path, nargs="?", default=Path.home() / "Sezenu Brain")
     setup.add_argument("--project", help="Also enable local hooks scoped to this project.")
@@ -214,7 +298,7 @@ def main():
     trial = actions.add_parser("playground", help="Create a fictional assistant workspace with Weekend Letter hooks.")
     trial.add_argument("destination", type=Path, nargs="?", default=Path("Sezenu Playground"))
     trial.add_argument("--client", choices=("both", "claude", "codex"), default="both")
-    upgrade = actions.add_parser("update", help="Back up next to the workspace and update only brain.py.")
+    upgrade = actions.add_parser("update", help="Back up next to the workspace and update stock runtime files.")
     upgrade.add_argument("workspace", type=Path)
     save = actions.add_parser("backup", help="Copy private data and workspace files into a new folder.")
     save.add_argument("workspace", type=Path)
@@ -232,7 +316,17 @@ def main():
         client.add_argument("--target", type=Path, help="Existing project directory. Defaults to the workspace.")
     args = parser.parse_args()
     try:
-        if args.action == "playground":
+        if args.action == "adopt":
+            adopt(args.source, args.apply)
+        elif args.action == "notices":
+            from release_info import setting
+            root = location(args.workspace)
+            workspace(root)
+            setting(root, args.setting == "on")
+            print("Release notices:", args.setting)
+        elif args.action == "check":
+            release_check()
+        elif args.action == "playground":
             from harbor import populate
             from brain import task_command
             target = location(args.destination)

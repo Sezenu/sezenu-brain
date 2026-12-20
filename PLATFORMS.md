@@ -1,6 +1,6 @@
 # Windows, macOS and Linux
 
-One [release ZIP](https://github.com/Sezenu/sezenu-brain/releases/latest/download/sezenu-brain.zip) includes the engine, skills, hooks, optional local MCP server and Explorer. [Verify the package](SETUP.md#verify-the-download) and extract the entire folder before starting. Python 3.11 or newer is required for the tools. The standalone [Explorer](https://github.com/Sezenu/sezenu-brain/releases/latest/download/Explorer.html) only needs a desktop browser.
+One [release ZIP](https://github.com/Sezenu/sezenu-brain/releases/latest/download/sezenu-brain.zip) includes the engine, skills, hooks, optional local MCP server and Explorer. [Verify the package](SETUP.md#verify-the-download) and extract the entire folder before starting. Python 3.11 or newer is required for the tools. The standalone [Explorer](Explorer.html) only needs a desktop browser.
 
 ## Windows
 
@@ -47,6 +47,8 @@ Install from the same OS environment that runs your assistant. For Linux clients
 ## Check your setup
 
 Open the installed workspace, then run `python3 brain.py --version` and `python3 brain.py doctor` (Windows: `py -3`). For sample notes instead, run `sh ./sezenu.sh playground` or `py -3 start.py playground` in the release folder. See [what a correct result looks like](SETUP.md#try-the-playground).
+
+See [0.4.0 verification notes](VALIDATION.md) for this preview. Earlier results follow for comparison.
 
 | Environment | Evidence for 0.3.0 |
 | --- | --- |
