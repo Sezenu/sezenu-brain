@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question
+    url: https://github.com/Sezenu/sezenu-brain/discussions
+    about: Get setup help and share how you use Sezenu Brain.
+  - name: Troubleshoot your workspace
+    url: https://github.com/Sezenu/sezenu-brain/blob/main/SUPPORT.md
+    about: Quick checks for missing notes, unexpected results, and setup problems.

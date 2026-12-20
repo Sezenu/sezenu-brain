@@ -1,0 +1,39 @@
+name: Report a bug
+description: Something broke or the result was wrong.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Use made-up notes, replace local paths, and remove account details. Never paste a private vault or an unredacted log.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it happen?
+      options:
+        - Installation or update
+        - Search, notes or handoffs
+        - Explorer or Obsidian
+        - Claude Code or Codex
+        - Backup or restore
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Version and platform
+      placeholder: "0.2.0, Windows 11, Python 3.12, Edge"
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: If possible, start with the Harbor demo and include the smallest failing command.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the short, redacted error message if available.
+    validations:
+      required: true
