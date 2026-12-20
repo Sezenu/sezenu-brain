@@ -11,9 +11,15 @@ import shutil
 import sys
 
 from brain import check, open_vault
+from clients import install_runtime, manage, runtime_files
 
 
 INSTRUCTIONS = """# Sezenu Brain workspace
+
+Use the local brain skills for project recall, task tracking, saved decisions,
+source checks, handoffs, diagnostics and upgrades. If a hook already supplied
+relevant context, inspect it before requesting more. If the user includes
+[no-memory], omit memory operations for that request.
 
 Keep private memory in the local Brain folder. Use the Python 3.11+ interpreter
 available here. Run commands from this workspace. Ask before accessing a project
@@ -42,6 +48,7 @@ other than the one the user is working on.
 ENGINE = Path(__file__).with_name("brain.py")
 # Add each released engine's LF-normalized digest when preparing its successor.
 PREVIOUS_ENGINES = {
+    "7530a2d5d530b4293d49b369fbedef58e5cede335de7e383c299dcd9e1c90205",  # 0.2
     "6b99483e80d6179cafa4115118034fc5eef613f3b4dc65526fba2182e219bf78",  # 0.1
 }
 FILES = ("AGENTS.md", "CLAUDE.md", ".gitignore", "brain.py")
@@ -72,8 +79,12 @@ def location(path):
 
 def install(target):
     target = location(target)
+    if target == Path.home().resolve() or target == Path(target.anchor):
+        raise ValueError("Use a dedicated private workspace.")
+    list(runtime_files())  # Check the release is complete before creating a workspace.
     if target.exists() and (not target.is_dir() or any(target.iterdir())):
         raise ValueError("Choose a new or empty workspace. Existing files were left alone.")
+    target.mkdir(mode=0o700, parents=True, exist_ok=True)
     root = open_vault(target / "Brain", True)
     with ENGINE.open("rb") as src, check(target / "brain.py").open("xb") as dst:
         shutil.copyfileobj(src, dst)
@@ -82,6 +93,7 @@ def install(target):
             dst.write(INSTRUCTIONS)
     with check(target / ".gitignore").open("x", encoding="utf-8") as dst:
         dst.write("*\n")
+    install_runtime(target)
     print(f"Open this workspace in your AI client: {target}")
     print(f"Optional: open just this folder in Obsidian: {root}")
 
@@ -159,6 +171,7 @@ def restore(source, destination):
     destination.mkdir(mode=0o700)
     for name in (*FILES, "Brain"):
         copy_item(ENGINE if name == "brain.py" else saved / name, destination / name)
+    install_runtime(destination)
     print(f"Restored with this release's brain.py: {destination}")
 
 
@@ -172,12 +185,14 @@ def update(target):
     current = target / "brain.py"
     previous = digest(current)
     if previous == digest(ENGINE):
+        install_runtime(target)
         print(f"Already matches this release: {current}")
         return
     if previous not in PREVIOUS_ENGINES:
         raise ValueError("Unrecognized or customized brain.py. Compare it manually before replacing it.")
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     backup(target, target.with_name(f"{target.name}-backup-{stamp}"))
+    install_runtime(target)
     with tempfile.TemporaryDirectory(dir=target) as temp:
         staged = Path(temp) / "brain.py"
         copy_item(ENGINE, staged)
@@ -192,8 +207,13 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     setup = actions.add_parser("install", help="Create a fresh workspace including local client instructions.")
     setup.add_argument("destination", type=Path, nargs="?", default=Path.home() / "Sezenu Brain")
+    setup.add_argument("--project", help="Also enable local hooks scoped to this project.")
+    setup.add_argument("--client", choices=("both", "claude", "codex"), default="both")
     demo = actions.add_parser("demo", help="Create the fictional Harbor demo vault.")
     demo.add_argument("destination", type=Path, nargs="?", default=Path("Sezenu Demo"))
+    trial = actions.add_parser("playground", help="Create a fictional assistant workspace with Weekend Letter hooks.")
+    trial.add_argument("destination", type=Path, nargs="?", default=Path("Sezenu Playground"))
+    trial.add_argument("--client", choices=("both", "claude", "codex"), default="both")
     upgrade = actions.add_parser("update", help="Back up next to the workspace and update only brain.py.")
     upgrade.add_argument("workspace", type=Path)
     save = actions.add_parser("backup", help="Copy private data and workspace files into a new folder.")
@@ -202,16 +222,46 @@ def main():
     recover = actions.add_parser("restore", help="Recover a trusted backup into a new workspace.")
     recover.add_argument("backup_dir", type=Path)
     recover.add_argument("new_workspace", type=Path)
+    for action, help_text in (("connect", "Enable project-scoped memory hooks."),
+                              ("status", "Inspect local skills, hook settings and checkpoint."),
+                              ("disconnect", "Remove only matching Sezenu hook settings.")):
+        client = actions.add_parser(action, help=help_text)
+        client.add_argument("workspace", type=Path)
+        client.add_argument("--project", required=True)
+        client.add_argument("--client", choices=("both", "claude", "codex"), default="both")
+        client.add_argument("--target", type=Path, help="Existing project directory. Defaults to the workspace.")
     args = parser.parse_args()
     try:
-        if args.action == "install":
+        if args.action == "playground":
+            from harbor import populate
+            from brain import task_command
+            target = location(args.destination)
+            install(target)
+            populate(target / "Brain")
+            task_command(target / "Brain", argparse.Namespace(
+                action="add", project="Weekend Letter", title="Confirm the last ferry",
+                body="Check the Saturday departure with the ferry operator before publication.", json=False))
+            manage(argparse.Namespace(action="connect", workspace=target,
+                                      project="Weekend Letter", client=args.client, target=None))
+            print(f'Open {target} in a fresh session. Ask: "Which headline did we choose for Weekend Letter, and what is still open?"')
+        elif args.action == "install":
+            if args.project is not None:
+                from brain import component
+                component(args.project)
             install(args.destination)
+            if args.project:
+                manage(argparse.Namespace(action="connect", workspace=args.destination,
+                                          project=args.project, client=args.client, target=None))
+            else:
+                print("Hooks are off until you connect an explicit project.")
         elif args.action == "update":
             update(args.workspace)
         elif args.action == "backup":
             backup(args.workspace, args.backup_dir)
         elif args.action == "restore":
             restore(args.backup_dir, args.new_workspace)
+        elif args.action in ("connect", "status", "disconnect"):
+            manage(args)
         else:
             from harbor import build
             build(args.destination)

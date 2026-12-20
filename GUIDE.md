@@ -23,6 +23,24 @@ python brain.py recent --project "Newsletter" --limit 3
 
 Context includes the latest matching handoff, up to five newest relevant preferences and ranked results. Shared preferences join an existing project's context. Pins are clipped at 2,000 characters each. The default is five extra results, with at most twenty in context. Open the listed source when details matter. Without a project filter, results can span projects.
 
+## Keep track of open work
+
+```sh
+python brain.py task add "Confirm opening hours" --project "Newsletter" --body "Compare the museum calendar with the signed notice."
+python brain.py task list --project "Newsletter"
+python brain.py task list --project "Newsletter" --all --json
+```
+
+After checking the result, replace `ID` in `python brain.py task done ID --project "Newsletter"` with the returned task ID. Completion appends a new receipt. It preserves the original note. Keep its Task ID and both records together in the project folder. Context can pin the three most recent open tasks in addition to the handoff and preferences.
+
+## Read the actual source
+
+Use a vault-relative path exactly as printed by search. This reads the parsed note body rather than a shortened snippet.
+
+```sh
+python brain.py read "Projects/Newsletter/Friday schedule.md" --project "Newsletter" --json
+```
+
 ## Search in English
 
 ```sh
@@ -33,7 +51,7 @@ python brain.py recent --kind handoff --json
 
 Search ranks uncommon words, titles and nearby phrases. It folds case, accents, English plurals and selected related forms such as *choose*, *chose* and *chosen*. It does not infer arbitrary synonyms. Try a shorter phrase or a word from the source. `--exact` matches consecutive normalized words, including common words. It is not a byte-for-byte comparison.
 
-Search, context and recent accept `--kind` with `note`, `decision`, `preference` or `handoff`. Use `--json` for an array with `source`, `title`, `kind`, `created`, `text` and `pinned`. Exact context matching affects ranked results. The kind filter also applies to pinned items. Empty results return an empty array in JSON mode.
+Search, context and recent accept `--kind` with `note`, `decision`, `preference`, `handoff`, `task` or `completion`. Use `--json` for an array with `source`, `title`, `kind`, `created`, `text` and `pinned`. Task results also have an ID and status. Exact context matching affects ranked results. The kind filter also applies to pinned items. Empty results return an empty array in JSON mode.
 
 ## Bring your own Markdown
 

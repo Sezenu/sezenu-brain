@@ -11,9 +11,10 @@ import re
 import stat
 import sys
 import unicodedata
+from uuid import uuid4
 
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 KINDS = ("note", "decision", "preference", "handoff")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_CONTEXT_RESULTS = 20
@@ -82,7 +83,7 @@ def open_vault(path, init):
             raise ValueError(f"Linked vault path: {parent}")
     check(root)
     if init:
-        root.mkdir(parents=True, exist_ok=True)
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
     marker = check(root / "Brain.md")
     if init and not any(root.iterdir()):
         create(marker, WELCOME)
@@ -110,6 +111,18 @@ def project_folder(root, project):
     return folder
 
 
+def ensure_project(root, project):
+    folder = project_folder(root, project)
+    folder.mkdir(exist_ok=True)
+    name = folder.name
+    hub = check(folder / f"{name}.md")
+    if hub.exists() and (not hub.is_file() or hub.stat().st_nlink != 1):
+        raise ValueError("Unsafe project hub.")
+    if not hub.exists():
+        create(hub, f"# {name}\n\n{HUB_BODY}\n")
+    return folder, f"Project: [[Projects/{name}/{name}|{name}]]\n"
+
+
 def save(root, args):
     now = datetime.now(timezone.utc)
     if args.command == "handoff":
@@ -123,15 +136,8 @@ def save(root, args):
         title, kind, body, links = args.title, args.kind, args.body, args.link
     header = f"# {title}\n\nKind: {kind}  \nCreated: {now.isoformat()}  \n"
     if args.project:
-        folder = project_folder(root, args.project)
-        folder.mkdir(exist_ok=True)
-        name = folder.name
-        hub = check(folder / f"{name}.md")
-        if hub.exists() and (not hub.is_file() or hub.stat().st_nlink != 1):
-            raise ValueError("Unsafe project hub.")
-        if not hub.exists():
-            create(hub, f"# {name}\n\n{HUB_BODY}\n")
-        header += f"Project: [[Projects/{name}/{name}|{name}]]\n"
+        folder, link = ensure_project(root, args.project)
+        header += link
     else:
         folder = check(root / "Notes")
         folder.mkdir(exist_ok=True)
@@ -202,6 +208,8 @@ class Note:
     kind: str
     created: float
     body: str
+    task_id: str | None = None
+    status: str | None = None
 
 
 def read_note(root, path, audit=None):
@@ -219,8 +227,15 @@ def read_note(root, path, audit=None):
     title = heading[1].strip() if heading else path.stem
     kind, created = "note", info.st_mtime
     meta = re.match(r"^# [^\n]+\n\nKind: (\w+) *\nCreated: (\S+) *\n(?:(?:Project|Home): \[\[.*?\]\]\n)?", text)
+    task_id = None
     if meta:
         kind = meta[1] if meta[1] in KINDS else "note"
+        body_start = meta.end()
+        if meta[1] in ("task", "completion") and path.parent.parent == root / "Projects":
+            identity = re.match(r"Task ID: ([a-f0-9]{12})(?:\n|$)", text[meta.end():])
+            if identity:
+                task_id, kind = identity[1], meta[1]
+                body_start += identity.end()
         try:
             stamp = datetime.fromisoformat(meta[2])
             if stamp.tzinfo is None:
@@ -228,10 +243,10 @@ def read_note(root, path, audit=None):
             created = stamp.astimezone(timezone.utc).timestamp()
         except (ValueError, OverflowError, OSError):
             pass
-        text = text[meta.end():].strip()
+        text = text[body_start:].strip()
     elif heading and not heading.start():
         text = text[heading.end():].strip()
-    return Note(path.relative_to(root).as_posix(), title, kind, created, text)
+    return Note(path.relative_to(root).as_posix(), title, kind, created, text, task_id)
 
 
 class Audit:
@@ -397,6 +412,86 @@ def exact_rank(pool, query):
     return sorted(hits, key=lambda pair: pair[0], reverse=True)
 
 
+def read_one(root, args):
+    # Match real directory entries to exclude aliases and Windows short names.
+    parts = args.source.replace("\\", "/").split("/")
+    if not parts[-1].lower().endswith(".md"):
+        raise ValueError("Expected a vault-relative Markdown path.")
+    path = root
+    if args.project:
+        path = project_folder(root, args.project)
+        if parts[:2] != ["Projects", path.name]:
+            raise ValueError("Path outside the selected project.")
+        parts = parts[2:]
+    for part in parts:
+        if component(part) != part or not any(p.name == part for p in path.iterdir()):
+            raise ValueError("Invalid or missing note path.")
+        path = check(path / part)
+    note = read_note(root, path)
+    if note is None:
+        raise ValueError("Unsafe, oversized or unreadable note.")
+    if args.json:
+        print(json.dumps(dict(source=note.source, title=note.title, kind=note.kind,
+                              created=timestamp(note), text=note.body), ensure_ascii=False))
+    else:
+        print(f"{note.title} [{note.kind}]\n  {note.source}\n{note.body}")
+
+
+def tasks(pool):
+    """Pair each task with its completion receipt in the same project."""
+    def key(note):
+        return (note.source.rsplit("/", 1)[0], note.task_id)
+
+    completed = {key(n) for n in pool if n.kind == "completion"}
+    for note in pool:
+        if note.kind == "task":
+            note.status = "done" if key(note) in completed else "open"
+            yield note
+
+
+def task_row(note):
+    return dict(id=note.task_id, status=note.status, source=note.source,
+                title=note.title, created=timestamp(note), text=note.body)
+
+
+def task_command(root, args):
+    now = datetime.now(timezone.utc)
+    if args.action == "add":
+        folder, link = ensure_project(root, args.project)
+        task_id = uuid4().hex[:12]
+        path = folder / f"Task {task_id}.md"
+        create(path, f"# {args.title}\n\nKind: task  \nCreated: {now.isoformat()}  \n"
+                     f"{link}Task ID: {task_id}\n\n{args.body or ''}\n")
+        note = Note(path.relative_to(root).as_posix(), args.title, "task",
+                    now.timestamp(), args.body or "", task_id, "open")
+        rows = [task_row(note)]
+    else:
+        folder = project_folder(root, args.project)
+        pool = sorted(notes(root, folder), key=lambda n: n.created, reverse=True)
+        entries = list(tasks(pool))
+        if args.action == "done":
+            matches = [n for n in entries if n.task_id == args.id]
+            if len(matches) != 1:
+                raise ValueError("Expected one matching task in this project.")
+            note = matches[0]
+            if note.status == "open":
+                # Exclusive creation preserves edits to both files, even on retries.
+                create(folder / f"Done {args.id}.md",
+                       f"# Completed {args.id}\n\nKind: completion  \nCreated: {now.isoformat()}  \n"
+                       f"Task ID: {args.id}\n\n{note.title}\n")
+                note.status = "done"
+            rows = [task_row(note)]
+        else:
+            rows = [task_row(n) for n in entries if args.all or n.status == "open"]
+    if args.json:
+        print(json.dumps(rows if args.action == "list" else rows[0], ensure_ascii=False))
+    elif not rows:
+        print("No matching tasks.")
+    else:
+        for row in rows:
+            print(f"{row['id']} [{row['status']}] {row['title']} | {row['source']}")
+
+
 def retrieve(root, args):
     project = project_folder(root, args.project) if args.project else root
     kind = getattr(args, "kind", None)
@@ -404,8 +499,10 @@ def retrieve(root, args):
     query = normalize(args.query) if exact else terms(args.query)
     if (args.query or exact) and not query:
         raise ValueError("Try a more specific query.")
-    pool = sorted((n for n in notes(root, project) if not kind or n.kind == kind),
-                  key=lambda n: n.created, reverse=True)
+    pool = sorted(notes(root, project), key=lambda n: n.created, reverse=True)
+    open_tasks = [n for n in tasks(pool) if n.status == "open"]
+    if kind:
+        pool = [n for n in pool if n.kind == kind]
     pins = []
     limit = args.limit
     if args.command == "context":
@@ -413,6 +510,8 @@ def retrieve(root, args):
         latest = next((n for n in pool if n.kind == "handoff"), None)
         if latest:
             pins.append(latest)
+        if kind in (None, "task"):
+            pins.extend(open_tasks[:3])
         preferences = [n for n in pool if n.kind == "preference"]
         if args.project and project.is_dir() and kind in (None, "preference"):
             preferences.extend(n for n in notes(root, check(root / "Notes"))
@@ -428,6 +527,8 @@ def retrieve(root, args):
         rows.append(dict(source=note.source, title=clipped(note.title, 200), kind=note.kind,
                          created=timestamp(note), pinned=pinned,
                          text=clipped(note.body, 2000) if pinned else excerpt(note, query, exact)))
+        if note.task_id:
+            rows[-1].update(id=note.task_id, status=note.status or "done")
     if getattr(args, "json", False):
         print(json.dumps(rows, ensure_ascii=False))
     elif not rows:
@@ -435,6 +536,8 @@ def retrieve(root, args):
     else:
         for row in rows:
             date = f" {row['created']}" if args.command == "recent" else ""
+            if "id" in row:
+                date += f" {row['id']} ({row['status']})"
             print(f"\n{row['title']} [{row['kind']}]{date}\n  {row['source']}")
             print(row["text"] if row["pinned"] else "  " + row["text"])
 
@@ -467,6 +570,22 @@ def main():
     handoff.add_argument("--project", type=line, required=True)
     for field in ("done", "next", "decision"):
         handoff.add_argument("--" + field, type=required, required=field != "decision")
+    single = commands.add_parser("read", help="Read a single note by vault-relative path.")
+    single.add_argument("source", type=line)
+    single.add_argument("--project", type=line)
+    single.add_argument("--json", action="store_true")
+    task = commands.add_parser("task", help="Track project tasks.")
+    actions = task.add_subparsers(dest="action", required=True)
+    new = actions.add_parser("add", help="Open a task.")
+    new.add_argument("title", type=line)
+    new.add_argument("--body", type=required)
+    done = actions.add_parser("done", help="Record completion by ID.")
+    done.add_argument("id", type=line)
+    listing = actions.add_parser("list", help="Show open tasks.")
+    listing.add_argument("--all", action="store_true", help="Include completed tasks.")
+    for action in (new, done, listing):
+        action.add_argument("--project", type=line, required=True)
+        action.add_argument("--json", action="store_true")
     commands.add_parser("doctor", help="Count notes, skipped entries and wiki link issues.")
     commands.add_parser("projects", help="List project counts and latest dates.")
     for command, help_text in (("search", "Find notes."), ("context", "Resume work."),
@@ -476,7 +595,7 @@ def main():
             read.add_argument("query", type=required, **({"nargs": "?"} if command == "context" else {}))
             read.add_argument("--exact", action="store_true", help="Match consecutive normalized words.")
         read.add_argument("--project", type=line)
-        read.add_argument("--kind", choices=KINDS)
+        read.add_argument("--kind", choices=KINDS + ("task", "completion"))
         read.add_argument("--json", action="store_true", help="Print a JSON array.")
         read.add_argument("--limit", type=int, default=5,
                           help="Maximum ranked results, excluding pins (context caps this at 20).")
@@ -487,6 +606,10 @@ def main():
         root = open_vault(args.vault, args.command == "init")
         if args.command in ("add", "handoff"):
             save(root, args)
+        elif args.command == "task":
+            task_command(root, args)
+        elif args.command == "read":
+            read_one(root, args)
         elif args.command == "doctor":
             if doctor(root):
                 raise SystemExit(1)

@@ -14,6 +14,9 @@ body:
         - Search, notes or handoffs
         - Explorer or Obsidian
         - Claude Code or Codex
+        - Skills or hooks
+        - Local MCP server
+        - Tasks or handoffs
         - Backup or restore
         - Something else
     validations:
@@ -22,7 +25,7 @@ body:
     id: environment
     attributes:
       label: Version and platform
-      placeholder: "0.2.0, Windows 11, Python 3.12, Edge"
+      placeholder: "0.3.0, macOS, Python 3.12, Claude Code"
   - type: textarea
     id: steps
     attributes:

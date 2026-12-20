@@ -16,12 +16,14 @@ For a large change, first describe the job a user is trying to finish and one co
 Use Python 3.11 or newer. No package install is required. Work in a fork and a short-lived branch. From the repository root run the relevant local checks.
 
 ```sh
-python -B -m unittest -v test_brain test_setup
+python -B -m unittest -v test_brain test_setup test_clients test_integrations test_server
 ```
 
 Use disposable folders for workspace operations. Never run migration experiments against a real notebook. For an Explorer change, open Explorer.html locally, navigate from Blue ink to Map first, switch to Neighbors, and load a small synthetic directory. Check keyboard navigation and a narrow screen.
 
 Keep the installed engine self-contained. Preserve old notes and user-authored instructions. Make new output readable in English, include an example and update the matching guide. Use fictional fixtures. Add a regression case for a bug. Keep a pull request focused on one outcome and state what you actually verified.
+
+Edit skills at `skills/<name>/SKILL.md`. The installer copies those sources into client-specific folders. Keep discovery descriptions concrete and preserve the user's ability to opt out of memory. Test changes with synthetic projects, including an empty project and a different project's similarly named note. Never commit generated hook settings, private paths, workstation instructions or checkpoint data.
 
 ## Release maintenance
 

@@ -50,6 +50,12 @@ def build(destination):
     if path.exists() and (not path.is_dir() or any(path.iterdir())):
         raise ValueError("Choose a fresh demo folder. Existing files were left alone.")
     root = open_vault(path, True)
+    populate(root)
+    print(f"Open this demonstration folder as an Obsidian vault: {root}")
+    print('Try: python brain.py --vault "' + str(root) + '" search "Why did we choose blue ink?"')
+
+
+def populate(root):
     for project, notes in COLLECTIONS.items():
         for title, body, related in notes:
             kind = "decision" if "chose" in body else "note"
@@ -62,5 +68,3 @@ def build(destination):
                          done="Selected the headline [[Free After Five]].",
                          decision="Keep free entry and the ferry reminder together.",
                          next="Confirm the [[Last ferry]] departure time before sending the letter."))
-    print(f"Open this demonstration folder as an Obsidian vault: {root}")
-    print('Try: python brain.py --vault "' + str(root) + '" search "Why did we choose blue ink?"')

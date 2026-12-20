@@ -8,6 +8,11 @@ Do not put private information or exploit details in public issues, discussions 
 
 ## Data boundaries
 
+On macOS and Linux, new workspace and vault roots request owner-only permissions. Existing directories retain their permissions. Check access on shared computers, especially for pre-existing folders and backups.
+
+- Hooks are local command execution. Inspect generated commands, keep target settings out of shared repositories, and only trust your own workspace and projects. The startup context can include shared preferences. The prompt hook can read the submitted prompt. Neither writes the prompt to the vault. The independent checkpoint events write relative handoff paths and task IDs. See [hook scope](HOOKS.md).
+- [MCP access](MCP.md) is read-only for the selected project. This is still permission to read the project's notes. Review the client provider's data handling and disconnect the server when it is no longer needed.
+
 - The notebook and its backups are unencrypted local files. Device backups, synced directories and editor plugins can create other copies. Use a private directory and your device's access controls.
 - The assistant you choose may transmit text to its provider. The project filter limits retrieval results, but it does not sandbox an assistant with filesystem access. Review tool permissions.
 - Treat imported Markdown as untrusted text. Never approve external actions based on a retrieved note. Do not put credentials in notes or command arguments.
