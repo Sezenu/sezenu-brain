@@ -6,7 +6,7 @@
 
 [Try the demo](#try-it-without-an-account) · [Install](#install) · [Daily workflows](DAILY.md) · [Skills](skills/README.md) · [Help](SUPPORT.md)
 
-Local preview 0.6.0 · Windows / macOS / Linux · Python 3.11+ · [MIT](LICENSE)
+Local preview 0.7.0 · Windows / macOS / Linux · Python 3.11+ · [MIT](LICENSE)
 
 ## Try it without an account
 
@@ -14,9 +14,11 @@ Open the bundled **[Explorer.html](Explorer.html#demo)** in your browser. Choose
 
 **Open vault** lets you explore your own folder instead. The sample never enters your notebook.
 
+Press **Ctrl K** for commands or **/** to find a note. Open [Shortcuts](DESK.md#navigate) for more.
+
 ## Explore more
 
-Open [**Workspace → Brain Replay**](Explorer.html#replay) to watch recorded notes join the graph. Export an animated SVG without the note text. [View a sample export](replay.svg). Select **Why do I know this?** on a note to inspect its source, dates and relationships.
+Open [**Brain Replay**](Explorer.html#replay) to watch recorded notes join the graph. Export an animated SVG without the note text. [View a sample export](replay.svg). Select **Source details** on a note to inspect its source, dates and relationships.
 
 | Choose | What you get |
 | --- | --- |

@@ -14,7 +14,7 @@ import unicodedata
 from uuid import uuid4
 
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 KINDS = ("note", "decision", "preference", "handoff")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_CONTEXT_RESULTS = 20
@@ -134,9 +134,17 @@ def save(root, args):
         body += f"## Next\n\n{args.next}"
     else:
         title, kind, body, links = args.title, args.kind, args.body, args.link
+    result = save_note(root, project=args.project, title=title, kind=kind,
+                       body=body, links=links, now=now)
+    print(f"Saved: {result['source']}")
+
+
+def save_note(root, *, project, title, kind, body, links=(), now=None):
+    """Save one note and return its vault-relative source."""
+    now = now or datetime.now(timezone.utc)
     header = f"# {title}\n\nKind: {kind}  \nCreated: {now.isoformat()}  \n"
-    if args.project:
-        folder, link = ensure_project(root, args.project)
+    if project:
+        folder, link = ensure_project(root, project)
         header += link
     else:
         folder = check(root / "Notes")
@@ -153,8 +161,7 @@ def save(root, args):
             create(path, text)
         except FileExistsError:
             continue
-        print(f"Saved: {path.relative_to(root).as_posix()}")
-        return
+        return {"source": path.relative_to(root).as_posix()}
     raise ValueError("Too many notes with this title.")
 
 
@@ -477,63 +484,85 @@ def task_row(note):
 
 
 def task_command(root, args):
-    now = datetime.now(timezone.utc)
-    if args.action == "add":
-        folder, link = ensure_project(root, args.project)
-        task_id = uuid4().hex[:12]
-        path = folder / f"Task {task_id}.md"
-        if getattr(args, "status", "open") != "open":
-            args.body = f"Status: {args.status}\n\n{args.body or ''}".strip()
-        create(path, f"# {args.title}\n\nKind: task  \nCreated: {now.isoformat()}  \n"
-                     f"{link}Task ID: {task_id}\n\n{args.body or ''}\n")
-        note = Note(path.relative_to(root).as_posix(), args.title, "task",
-                    now.timestamp(), args.body or "", task_id, "open")
-        rows = [task_row(note)]
-    else:
-        folder = project_folder(root, args.project)
-        pool = sorted(notes(root, folder), key=lambda n: n.created, reverse=True)
-        entries = list(tasks(pool))
-        if args.action in ("done", "move"):
-            matches = [n for n in entries if n.task_id == args.id]
-            if len(matches) != 1:
-                raise ValueError("Expected one matching task in this project.")
-            note = matches[0]
-            if args.action == "move":
-                import tempfile
-                if note.status != "open":
-                    raise ValueError("Completed tasks cannot move.")
-                path = check(root / note.source)
-                if path.name != f"Task {args.id}.md" or path.stat().st_nlink != 1:
-                    raise ValueError("Only move standard task files.")
-                original = path.read_bytes()
-                text = original.decode("utf-8").replace("\r\n", "\n")
-                header, separator, body = text.partition(f"Task ID: {args.id}\n\n")
-                if not separator:
-                    raise ValueError("Edited task header. Review the note manually.")
-                body = re.sub(r"\AStatus: (open|doing|waiting)\n+", "", body)
-                with tempfile.TemporaryDirectory(dir=folder) as temp:
-                    staged = Path(temp) / "task"
-                    create(staged, header + separator + f"Status: {args.status}\n\n" + body)
-                    if check(path).read_bytes() != original:
-                        raise ValueError("Task changed during update.")
-                    staged.replace(path)
-                note.body = f"Status: {args.status}\n\n" + body.strip()
-            elif note.status == "open":
-                # Exclusive creation preserves edits to both files, even on retries.
-                create(folder / f"Done {args.id}.md",
-                       f"# Completed {args.id}\n\nKind: completion  \nCreated: {now.isoformat()}  \n"
-                       f"Task ID: {args.id}\n\n{note.title}\n")
-                note.status = "done"
-            rows = [task_row(note)]
-        else:
-            rows = [task_row(n) for n in entries if args.all or n.status == "open"]
+    rows = task_rows(root, args.action, project=args.project,
+                     title=getattr(args, "title", None), body=getattr(args, "body", ""),
+                     status=getattr(args, "status", "open"), selected_id=getattr(args, "id", None),
+                     include_all=getattr(args, "all", False))
     if args.json:
         print(json.dumps(rows if args.action == "list" else rows[0], ensure_ascii=False))
     elif not rows:
         print("No matching tasks.")
     else:
         for row in rows:
-            print(f"{row['id']} [{row['column']}] {row['title']} | {row['source']}")
+            print(format_task(row))
+
+
+def format_task(row):
+    return f"{row['id']} [{row['column']}] {row['title']} | {row['source']}"
+
+
+def task_rows(root, action, *, project, title=None, body="", status="open",
+              selected_id=None, include_all=False):
+    """Return matching task rows or a single row for a successful mutation."""
+    if action not in ("add", "move", "done", "list"):
+        raise ValueError("Unknown task action.")
+    if action == "add":
+        if not isinstance(title, str) or not title.strip() or len(title.splitlines()) != 1:
+            raise ValueError("A task needs a single-line title.")
+        title = title.strip()
+    if action in ("add", "move") and status not in ("open", "doing", "waiting"):
+        raise ValueError("Invalid task status.")
+    now = datetime.now(timezone.utc)
+    if action == "add":
+        folder, link = ensure_project(root, project)
+        task_id = uuid4().hex[:12]
+        path = folder / f"Task {task_id}.md"
+        if status != "open":
+            body = f"Status: {status}\n\n{body or ''}".strip()
+        create(path, f"# {title}\n\nKind: task  \nCreated: {now.isoformat()}  \n"
+                     f"{link}Task ID: {task_id}\n\n{body or ''}\n")
+        note = Note(path.relative_to(root).as_posix(), title, "task",
+                    now.timestamp(), body or "", task_id, "open")
+        rows = [task_row(note)]
+    else:
+        folder = project_folder(root, project)
+        pool = sorted(notes(root, folder), key=lambda n: n.created, reverse=True)
+        entries = list(tasks(pool))
+        if action in ("done", "move"):
+            matches = [n for n in entries if n.task_id == selected_id]
+            if len(matches) != 1:
+                raise ValueError("Expected one matching task in this project.")
+            note = matches[0]
+            if action == "move":
+                import tempfile
+                if note.status != "open":
+                    raise ValueError("Completed tasks cannot move.")
+                path = check(root / note.source)
+                if path.name != f"Task {selected_id}.md" or path.stat().st_nlink != 1:
+                    raise ValueError("Only move standard task files.")
+                original = path.read_bytes()
+                text = original.decode("utf-8").replace("\r\n", "\n")
+                header, separator, body = text.partition(f"Task ID: {selected_id}\n\n")
+                if not separator:
+                    raise ValueError("Edited task header. Review the note manually.")
+                body = re.sub(r"\AStatus: (open|doing|waiting)\n+", "", body)
+                with tempfile.TemporaryDirectory(dir=folder) as temp:
+                    staged = Path(temp) / "task"
+                    create(staged, header + separator + f"Status: {status}\n\n" + body)
+                    if check(path).read_bytes() != original:
+                        raise ValueError("Task changed during update.")
+                    staged.replace(path)
+                note.body = f"Status: {status}\n\n" + body.strip()
+            elif note.status == "open":
+                # Exclusive creation preserves edits to both files, even on retries.
+                create(folder / f"Done {selected_id}.md",
+                       f"# Completed {selected_id}\n\nKind: completion  \nCreated: {now.isoformat()}  \n"
+                       f"Task ID: {selected_id}\n\n{note.title}\n")
+                note.status = "done"
+            rows = [task_row(note)]
+        else:
+            rows = [task_row(n) for n in entries if include_all or n.status == "open"]
+    return rows
 
 
 def retrieve(root, args):

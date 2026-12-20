@@ -1,5 +1,12 @@
 # What has been checked
 
+## 0.7.0 local preview
+
+- An upgrade from the local 0.6.0 package kept the test note and profile. Eighteen focused Linux checks passed in an offline Python 3.11 container. Windows regression fixtures covered interrupted publication and cooperating profile writers.
+- The shared menu was exercised with theme changes, the project picker, keyboard selection and the entry dialog. On a 390 by 844 CSS pixel viewport the task board header measured 58 pixels and the first card started near 167 pixels. Native mobile operating systems and screen readers were not tested.
+
+Windows checks covered cooperating profile writers, interrupted upgrades, conflicting saves, task input validation and structured dashboard results. Browser and Python parsing were compared on eight shared Markdown examples. Browser checks on sample data included the command palette, quick previews, focus mode, bookmarks, in-note search, Settings and the mobile task board. These checks do not establish compatibility with every browser shortcut or operating system.
+
 ## 0.6.0 local preview
 
 - The staged Linux package passed 20 focused checks with networking disabled, including synthetic model routing, local connectors, optional tools, hooks and MCP. Several match the Windows checks below.

@@ -16,7 +16,7 @@ The first command previews changes. Only the second writes. It adds Brain.md and
 
 Open [Explorer.html](Explorer.html) locally in a current desktop browser. Choose **Try demo**. The fictional Harbor example opens on **Blue ink**. Select **Map first**, then follow the link to **Ferry stops**. Press `/` to search, use **Neighbors** to isolate a note's links, drag the map to pan, and choose **Fit** to reset it.
 
-The **Theme** menu applies to the graph, notebook and task board. Explorer stores only the theme name in browser storage. If local storage is unavailable, the current tab still works and a fresh page defaults to Dark Monochrome. Obsidian has its own appearance settings.
+The theme selector in **Settings** applies to the graph, notebook and task board. Explorer stores only the theme name in browser storage. If local storage is unavailable, the current tab still works and a fresh page defaults to Dark Monochrome. Obsidian has its own appearance settings.
 
 Choose **Open vault** and select your own trusted local Markdown folder to replace the demo in the tab. Your browser may call this an upload. The standalone file reads the selected files locally and has no server component. The picker needs browser support for folder selection. It reads up to 650 visible Markdown files, 4 MiB per file and 20 MiB in total. It shows Markdown as text and connects unambiguous wiki links. Use full paths for duplicate names. Reopen the folder to see changes in this snapshot. Run **python dashboard.py** from the installed workspace for [live updates](DAILY.md). The Python CLI has its own ranked search and does not depend on the viewer.
 

@@ -1,5 +1,8 @@
 """Optional tools are imported only on demand. No network or downloads at startup."""
 import argparse
+from contextlib import contextmanager
+import os
+import stat
 from collections import defaultdict
 from datetime import datetime, timezone
 import http.client
@@ -65,7 +68,35 @@ def shared(root, project):
     return [e for e in data["entries"] if e["section"] != "People" and not SENSITIVE.search(e["text"])]
 
 
+@contextmanager
+def _profile_lock(root):
+    # Keep the empty lock file in place so waiters always lock the same inode.
+    # Closing the descriptor releases the kernel lock, even on process exit.
+    path = brain.check(root / ".personal.lock")
+    if path.exists() and (not path.is_file() or path.stat().st_nlink != 1):
+        raise ValueError("Check the private profile lock.")
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    with os.fdopen(os.open(path, flags, 0o600), "r+b") as lock:
+        info = os.fstat(lock.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("Check the private profile lock.")
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def profile(root, args):
+    if args.action in ("show", "propose"):
+        return _profile(root, args)
+    with _profile_lock(root):
+        return _profile(root, args)
+
+
+def _profile(root, args):
     data = load_profile(root)
     entries, projects = data["entries"], data["projects"]
     if args.action == "show":

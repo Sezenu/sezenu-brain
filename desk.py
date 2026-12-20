@@ -64,18 +64,17 @@ def request(root, payload, editable=None, encoder=None, ollama=None):
                 raise ValueError("Concurrent edit. Refresh the note first.")
             staged.replace(path)
         return {"result": "Note updated."}
-    output = StringIO()
-    with redirect_stdout(output):
-        if op in ("note", "inbox", "decision") and title and body:
-            if op == "inbox":
-                title = "Inbox - " + title
-            brain.save(root, Namespace(command="add", project=project, title=title,
-                                       kind="decision" if op == "decision" else "note", body=body, link=[]))
-        elif op == "task" and title:
-            brain.task_command(root, Namespace(action="add", project=project, title=title, body=body, json=False))
-        elif op in ("open", "doing", "waiting", "done") and re.fullmatch("[a-f0-9]{12}", payload.get("id", "")):
-            brain.task_command(root, Namespace(action="done" if op == "done" else "move",
-                               status=op, project=project, id=payload["id"], json=False))
-        else:
-            raise ValueError("Check the action, title and body.")
-    return {"result": output.getvalue().strip()}
+    if op in ("note", "inbox", "decision") and title and body:
+        if op == "inbox":
+            title = "Inbox - " + title
+        saved = brain.save_note(root, project=project, title=title, body=body,
+                                kind="decision" if op == "decision" else "note")
+        return {"result": f"Saved: {saved['source']}"}
+    if op == "task" and title:
+        rows = brain.task_rows(root, "add", project=project, title=title, body=body)
+    elif op in ("open", "doing", "waiting", "done") and re.fullmatch("[a-f0-9]{12}", payload.get("id", "")):
+        rows = brain.task_rows(root, "done" if op == "done" else "move",
+                               status=op, project=project, selected_id=payload["id"])
+    else:
+        raise ValueError("Check the action, title and body.")
+    return {"result": brain.format_task(rows[0])}

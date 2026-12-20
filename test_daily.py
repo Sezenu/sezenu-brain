@@ -39,7 +39,12 @@ class DailyChecks(unittest.TestCase):
                 self.assertEqual(get("/notes")[0], 404)
                 self.assertEqual(get(url.path, Host="example.org")[0], 404)
                 self.assertEqual(get(url.path, Origin="https://example.org")[0], 404)
-                self.assertIn(b"const liveMode=true;", get(url.path)[2])
+                page = get(url.path)[2]
+                self.assertIn(b'&quot;live&quot;: true', page)
+                self.assertIn(b"connect-src 'self'", page)
+                offline = Path(__file__).with_name("Explorer.html").read_bytes()
+                self.assertIn(b'<meta name="sezenu-config" content="{}">', offline)
+                self.assertIn(b"connect-src 'none'", offline)
                 route = url.path + "notes"
                 status, tag, first = get(route)
                 self.assertEqual(status, 200)

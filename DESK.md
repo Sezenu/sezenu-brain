@@ -4,13 +4,33 @@ Open Explorer.html for a read-only snapshot or launch the live dashboard from th
 
 ## A useful first minute
 
-1. Open **Try demo** and choose **Workspace → Home**. Review the next task and the latest handoff.
+1. Open **Try demo** and choose **Home**. Review the next task and the latest handoff.
 2. Choose **Brain Replay**. Move the slider or play the sequence. Open the displayed event to inspect the original note.
-3. Expand **Why do I know this?** for its path, date, explicit source or agent fields and wiki neighbors. Links alone do not prove that a source supports a claim.
+3. Expand **Source details** for its path, date, explicit source or agent fields and wiki neighbors. Links alone do not prove that a source supports a claim.
 4. Use **Projects** to jump to a project question. **Insights** lists hubs and repeated text. In live mode, select a current project note in Graph and open Insights for smart links, serendipity and duplicate checks within its project.
 5. **Inbox** shows captured material. **People** lists ordinary project notes titled “Person - Name”. These notes can be searched and may enter recall. Store only reviewed, non-sensitive information.
 
 Replay orders the files present now by the Created field. Undated items appear first. The graph uses today's links and layout. It cannot recover deleted notes, link creation times or historical edits. The animation shows up to 4,000 edges. Export creates a local animated SVG with the graph structure and count, without titles, paths or note bodies. Review before sharing, as even the shape can be recognizable.
+
+## Navigate
+
+Use the sidebar or its menu button on small screens. In a selection menu type the start of an option or use the arrow keys. Enter applies the highlighted item and Escape cancels. A check mark identifies the current value. The project selector below the graph lists every project. Drag the divider or use its arrow keys to resize the reading pane. In All notes drag a node to reposition it. Neighbors uses a fixed radial layout. Large graphs and reduced-motion mode skip the settling animation.
+
+Hover over a connection or use its eye button for a quick preview. Bookmark and Recent lists stay in memory in this tab for the current vault. Loading another folder or closing the tab clears them. Open **Settings** to change the theme. The standalone viewer stores only that theme preference.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl K | Search notes and commands |
+| Ctrl P or / | Open a note |
+| Ctrl F | Find in the selected note |
+| Ctrl B | Toggle the sidebar |
+| Ctrl N or Alt N | New note in an editable session |
+| Ctrl Enter | Save the active editor |
+| Shift F / Shift S | Focus / bookmark the selected note |
+| G then H, G, T or B | Home, Graph, Tasks or Bookmarks |
+| ? / Esc | Shortcuts / close |
+
+Use Command in place of Ctrl on Mac. Some browsers reserve shortcuts. The sidebar, search button and on-screen controls remain available.
 
 ## Control writes
 

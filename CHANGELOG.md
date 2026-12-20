@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 · Local preview
+
+- Shared theme-aware selection menus, keyboard navigation, range sliders and task confirmations across the viewer.
+
+- A collapsible sidebar, command palette, shortcuts, quick previews, focus mode and session bookmarks. Search results and project lists are no longer silently capped.
+- Resize the reading pane and reposition graph nodes. Theme options live in Settings. The single-file viewer embeds Geist, Geist Mono and Lucide with their licenses.
+- Profile updates serialize cooperating writers. Upgrades stage new files and keep runtime recovery copies outside the restore manifest.
+
 ## 0.6.0 · Local preview
 
 - Replay note creation, export a text-free graph, inspect evidence and edit one project from the dashboard.
