@@ -16,6 +16,8 @@ The first command previews changes. Only the second writes. It adds Brain.md and
 
 Open [Explorer.html](Explorer.html) locally in a current desktop browser. The fictional Harbor example opens on **Blue ink**. Select **Map first**, then follow the link to **Ferry stops**. Press `/` to search, use **Neighbors** to isolate a note's links, drag the map to pan, and choose **Fit** to reset it.
 
+The **Theme** menu applies to the graph, notebook and task board. Explorer stores only the theme name in browser storage. If local storage is unavailable, the current tab still works and a fresh page defaults to Dark Monochrome. Obsidian has its own appearance settings.
+
 Choose **Open vault** and select your own trusted local Markdown folder to replace the demo in the tab. Your browser may call this an upload. The standalone file reads the selected files locally and has no server component. The picker needs browser support for folder selection. It reads up to 650 visible Markdown files, 4 MiB per file and 20 MiB in total. It shows Markdown as text and connects unambiguous wiki links. Use full paths for duplicate names. Reopen the folder to see changes. The Python CLI has its own ranked search and does not depend on the viewer.
 
 The Python demo has **33 files and 83 distinct connections**. The built-in Explorer preview adds five tasks and one completion for **39 files and 88 connections**. The CLI diagnostic counts 28 content notes, excludes the four project hubs and welcome note from that number, and counts repeated link mentions individually. Obsidian can lay these same notes out differently.

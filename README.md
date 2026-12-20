@@ -52,7 +52,9 @@ Look for **offline use**, a Markdown path and the **airplane mode** task. Open t
 
 ## See your work
 
-![Explorer graph showing the Blue ink decision and the notes that led to it](explorer.png)
+![Explorer themes with the same note in Dark Monochrome, Light, Sezenu and Paper](themes.svg)
+
+**Dark Monochrome** is the default. Switch to Light, Sezenu or Paper from the theme menu.
 
 Open the bundled [Explorer.html](Explorer.html) in a browser. Select **Task board → Print a map proof** to jump from a task to its source. **Notebook** groups decisions, handoffs and inbox entries. **Open vault** displays your own folder locally. [Open the same notes in Obsidian](OBSIDIAN.md).
 

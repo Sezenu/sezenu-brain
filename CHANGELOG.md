@@ -2,6 +2,7 @@
 
 ## 0.4.0 · Local preview
 
+- Dark Monochrome is the new Explorer default. Choose Light, Sezenu or Paper in the header.
 - Start with your own project, import reviewed Markdown, and collect links or local video captions in an inbox.
 - Explore tasks by status, browse decisions and open source notes in the offline dashboard.
 - Save receipts from a connected folder, choose recall modes and build an optional SQLite index.
