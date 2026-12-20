@@ -42,10 +42,15 @@ def server_for(root, editable=None, encoder=None, ollama=None):
     key = "/" + secrets.token_urlsafe(32) + "/"
     if editable:
         editable = brain.component(editable)
-    options = json.dumps({"editable": editable, "encoder": bool(encoder), "chat": bool(ollama)}).replace("<", "\\u003c")
-    page = (HERE / "Explorer.html").read_text(encoding="utf8")
-    page = page.replace("connect-src 'none'", "connect-src 'self'").replace(
-        "const liveMode=false;", "const liveMode=true;").replace("const features={};", "const features="+options+";").encode()
+    import html
+    options = {"live": True, "features": {"editable": editable, "encoder": bool(encoder), "chat": bool(ollama)}}
+    template = (HERE / "Explorer.html").read_text(encoding="utf8")
+    marker = '<meta name="sezenu-config" content="{}">'
+    if template.count(marker) != 1 or template.count("connect-src 'none'") != 1:
+        raise ValueError("Explorer and dashboard are incompatible. Install matching files.")
+    config = html.escape(json.dumps(options), quote=True)
+    page = template.replace(marker, f'<meta name="sezenu-config" content="{config}">').replace(
+        "connect-src 'none'", "connect-src 'self'").encode()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):

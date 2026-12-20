@@ -4,6 +4,7 @@ import argparse
 from datetime import datetime
 import hashlib
 import json
+import os
 import stat
 import tempfile
 from pathlib import Path
@@ -52,6 +53,7 @@ other than the one the user is working on.
 ENGINE = Path(__file__).with_name("brain.py")
 # Add each released engine's LF-normalized digest when preparing its successor.
 PREVIOUS_ENGINES = {
+    "c51cc251311057565d28a2ac56eb5d5a918551bad3a7277f3eb517f71f04960a",  # 0.6 preview
     "dc5b67febef30754a7eea69fded7dde366d82dd411bdc68f97718d5a68e910d3",  # 0.5 preview
     "7b810ba4d421c255830ceeb26f7bc774121eaebeb7ccf0833674812fc6d2dff5",  # 0.4 preview
     "22527f35f3518e29f561178e603e8a98dc6124acca414a420f78d3dcc2fe58d6",  # 0.3
@@ -183,7 +185,11 @@ def restore(source, destination):
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    return _digest_bytes(path.read_bytes())
+
+
+def _digest_bytes(data):
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
 
 
 def update(target):
@@ -201,7 +207,7 @@ def update(target):
         if existing is not None:
             key = "skills/" + name.split("/skills/", 1)[1] if "/skills/" in name else name
             allowed = PREVIOUS_ENGINES if name == "brain.py" else previous.get(key, [])
-            if digest(path) not in allowed:
+            if _digest_bytes(existing) not in allowed:
                 raise ValueError(f"Local customization at {name}. Compare before upgrading.")
         changes.append((path, existing, data))
     if not changes:
@@ -210,32 +216,90 @@ def update(target):
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     saved = target.with_name(f"{target.name}-backup-{stamp}")
     backup(target, saved)
-    with tempfile.TemporaryDirectory(dir=target) as temp:
-        installed = []
-        try:
-            for path, existing, data in changes:
-                checked(target, path.relative_to(target))
-                path.parent.mkdir(parents=True, exist_ok=True)
-                if existing is None:
-                    with path.open("xb") as stream:
-                        installed.append((path, existing, data))
-                        stream.write(data)
-                else:
-                    staged = Path(temp) / "runtime"
-                    staged.write_bytes(data)
-                    if path.read_bytes() != existing:
-                        raise ValueError("File changed during update.")
-                    staged.replace(path)
-                    installed.append((path, existing, data))
-        except Exception:
-            for path, existing, data in reversed(installed):
-                if path.read_bytes() == data:
-                    if existing is None:
-                        path.unlink()
-                    else:
-                        path.write_bytes(existing)
-            raise
+    _apply_update(target, changes, saved)
     print(f"Updated {len(changes)} managed files. Kept client instructions and project settings.")
+
+
+def _publish_new(staged, path):
+    # Windows rename refuses an existing destination. POSIX rename would replace it.
+    if os.name == "nt":
+        staged.rename(path)
+    else:
+        os.link(staged, path)
+        staged.unlink()
+
+
+def _rollback_file(target, path, info, data, original, displaced):
+    from clients import checked
+    checked(target, path.relative_to(target))
+    if path.exists():
+        if not os.path.samestat(info, path.stat()) or path.read_bytes() != data:
+            return
+        # Inspect the file we actually moved. A save can land at any point
+        # between an earlier stat/read and the rename.
+        path.rename(displaced)
+        if (plain(displaced) or not os.path.samestat(info, displaced.stat())
+                or displaced.read_bytes() != data):
+            _publish_new(displaced, path)
+            return
+    if original.exists():
+        _publish_new(original, path)
+
+
+def _apply_update(target, changes, saved):
+    from clients import checked
+    # Outside the restorable workspace manifest. Keep runtime originals and
+    # conflicts even if the process stops or rollback itself fails.
+    recovery = saved / "runtime-recovery"
+    recovery.mkdir(mode=0o700)
+    with tempfile.TemporaryDirectory(dir=target) as temp:
+        pending = []
+        for index, (path, existing, data) in enumerate(changes):
+            staged = Path(temp) / str(index)
+            staged.write_bytes(data)
+            relative = path.relative_to(target)
+            original = recovery / "original" / relative
+            displaced = recovery / "rollback" / relative
+            for item in (original, displaced):
+                item.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if existing is not None:
+                snapshot = recovery / "preflight" / relative
+                snapshot.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                with snapshot.open("xb") as stream:
+                    stream.write(existing)
+            pending.append((path, existing, data, staged, original, displaced))
+
+        attempted = []
+        created_dirs = []
+        try:
+            for path, existing, data, staged, original, displaced in pending:
+                checked(target, path.relative_to(target))
+                for parent in reversed(path.parents):
+                    if parent.is_relative_to(target) and not parent.exists():
+                        parent.mkdir()
+                        created_dirs.append(parent)
+                attempted.append((path, staged, staged.stat(), data, original, displaced))
+                if existing is not None:
+                    path.rename(original)
+                    if plain(original) or original.read_bytes() != existing:
+                        raise ValueError("File changed during update.")
+                _publish_new(staged, path)
+        except BaseException as error:
+            error.add_note(f"Runtime recovery files: {recovery}")
+            for path, staged, info, data, original, displaced in reversed(attempted):
+                try:
+                    # POSIX may have been interrupted between link and unlink.
+                    staged.unlink(missing_ok=True)
+                    _rollback_file(target, path, info, data, original, displaced)
+                except (OSError, ValueError) as rollback_error:
+                    error.add_note(f"Check {path} against the backup: {rollback_error}")
+            for directory in reversed(created_dirs):
+                try:
+                    checked(target, directory.relative_to(target))
+                    directory.rmdir()
+                except (OSError, ValueError):
+                    pass  # Leave a directory alone if another writer has used it.
+            raise
 
 
 def release_check():
@@ -366,7 +430,7 @@ def main():
             from harbor import build
             build(args.destination)
     except (OSError, ValueError) as exc:
-        parser.error(str(exc))
+        parser.error("\n".join([str(exc), *getattr(exc, "__notes__", ())]))
 
 
 if __name__ == "__main__":

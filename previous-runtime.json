@@ -2,17 +2,28 @@
   "Explorer.html": [
     "34fefc934c850aaf939a20a8e854fec30d1668477fed3efaccd7bd738ad211b9",
     "37750e0cf428acf3101b2c780865b3ac8eaf4f65bc236e0cd2c003902c0ce52e",
-    "cc4e46d8b6b5dcb2853eb210fc24ee77ea80d256615be197fb9646378bfc69cb"
+    "cc4e46d8b6b5dcb2853eb210fc24ee77ea80d256615be197fb9646378bfc69cb",
+    "ff6aab33cd12c005857edcc53d1e7c80603d727980ab02e63ee28f07a148266e"
   ],
   "capture.py": [
     "00f98df69797f0513a8a7e42f22e89a1c2cacfe6870d5a98cad6029400373850",
     "f57a8902904ccb26b8a956f80681911325dd718ddfe76c1a582961265bf143f1"
   ],
+  "collect.py": [
+    "dc7e7fe750ae4d705ff5e63ad6d381a89ecfaa8f560679c6383108b751b7ffe6"
+  ],
   "dashboard.py": [
-    "11d31a7a8489eab6e6f5b60747db460e269007198045bb9665c7f7f2b000f8fa"
+    "11d31a7a8489eab6e6f5b60747db460e269007198045bb9665c7f7f2b000f8fa",
+    "2563183c9e9de7413e0eb6fc6c04894277cdd8029b53d826baf544513443dce2"
+  ],
+  "desk.py": [
+    "84451f35bcb4bcafc506ab422f7dd75bb939f5858eb2e0fcba40b40be312a5aa"
   ],
   "evaluate.py": [
     "34545769b9aa51e1cc2833f49c0aaa9eba20ba552ea6844bafffcf8878ea14e8"
+  ],
+  "extensions.py": [
+    "a8d991df9eb16c57d920b458b6764c0ba365e99a90d15b332443aef67bfc6366"
   ],
   "index_store.py": [
     "04301461a0550059f3978b083b0bce32556f12dbc343bb8f0877f021dae93e28",
@@ -24,7 +35,8 @@
   "integrations.py": [
     "21e0940201a38a18a6f44bace8a601199445dc1b12bfb60838e8a478808fedeb",
     "473dc18894f52ddb50c47f7705d6f7cbc12fdc067f13c8967ca39ddbee54cf4a",
-    "96829dffed4dc6452f6676ffbe113d06b71d3c37ef26a7edb2926a1b62112320"
+    "96829dffed4dc6452f6676ffbe113d06b71d3c37ef26a7edb2926a1b62112320",
+    "ac400d8a8a067d4b72f06edc6e4b056ee9fe57ac569d96e24533a693ae03e2d1"
   ],
   "memory_server.py": [
     "c0a412b392ee37ff9403ebcdb72b4f99fe697260ff1e19d9c3952d06e1337b3b",
@@ -33,11 +45,20 @@
   "release_info.py": [
     "1ba55ebfc6cfc0b1ab3b7f61fd261d01d7174ba0ffb63605cfd6930f1bc512cf"
   ],
+  "semantic.py": [
+    "8b36613ae2580af3804fe72528368ce57eb525de3336d153b723b4af3ec1f41c"
+  ],
   "skills/brain-audit/SKILL.md": [
     "74b9496cff32024a3d32d3ac475f4a8c2e98754bdd970c497ae204c70a0c8db2"
   ],
   "skills/brain-brief/SKILL.md": [
     "f2f273398f970df7c88ec5c67388b081f2b57b3b25cad9f1f3ee34aa87dd41d6"
+  ],
+  "skills/brain-capture/SKILL.md": [
+    "bd222996b2814e065f798ed29c7ab85e2b80ad91656184c2417cb14b7a9ba248"
+  ],
+  "skills/brain-discover/SKILL.md": [
+    "abd1cbf7a9c50ad05483c64e13f5032320a9d75fa12d0bc6ffbd57b4ddcfbb20"
   ],
   "skills/brain-doctor/SKILL.md": [
     "c1eedfa8830bb723c6b1194a07037e2e97253b83ff7302e9f829cd561a1070a5"
@@ -58,6 +79,9 @@
     "8069572a3d757d8e5d3c63fe3f6b0e9c31b59b429fb71f07bbb900a98d14189c",
     "832834dc03337f52843b66c077f6b1456ef4616e78dd6eba55abc3d81c03c948"
   ],
+  "skills/brain-profile/SKILL.md": [
+    "a147d40d89106a5d9f0d6afa4c1f5aae9f5e24207c9dafd018ef24d3c269dd01"
+  ],
   "skills/brain-recall/SKILL.md": [
     "3c97c1d76ca05de47ec4e279ee1e20e52c2ad69bd0bca128f5720bd38f87e871"
   ],
@@ -70,6 +94,9 @@
   ],
   "skills/brain-save/SKILL.md": [
     "7344b4f24d41dc481974889a85009c1cb01ec403b9fd54dc59dadacec2325e76"
+  ],
+  "skills/brain-synthesis/SKILL.md": [
+    "522ce5a961898eaa743ca673c17e314c1e02e748bed113cde081ed0455fce36a"
   ],
   "skills/brain-tasks/SKILL.md": [
     "a2259223f5ab80ef0a9c8d785e9ab3b49be93d8e00ce9a50cc3a36fc4c5ab1c9",
@@ -85,6 +112,7 @@
   "skills/brain/SKILL.md": [
     "69e3519c5a0579c3998f3c110c5dbf91b3af49c8a7abfe22554a311d699cc39c",
     "82d4eab0384aa129a0f74e7863886e396adaf39129a96d5d1516fca1ba132885",
+    "ccc626005f53b3ee3f4136c9ff4f85cdae6cdbb642cd3737b6bc8c2d393517c3",
     "cff9e74e61116967a3caa0f916cb34a1ba192701f74594872c7aea8df4642da6"
   ],
   "workspace_tools.py": [

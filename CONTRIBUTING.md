@@ -30,3 +30,9 @@ Edit skills at `skills/<name>/SKILL.md`. The installer copies those sources into
 Keep VERSION and brain.py aligned. Register the prior engine's normalized digest in start.py so an official installation can update. Build the distribution from tracked release files only. Verify a fresh install and a restore into an empty destination. Publish the ZIP with its SHA-256 file and a matching standalone Explorer. Record platform coverage and known limitations in the release notes.
 
 Contributions use the project's [MIT license](LICENSE).
+
+## Explorer sources
+
+Edit the files in ui/, then run python ui/build.py from the checkout. The generated Explorer.html remains standalone. Use ui/shared/choice.js for every select, ui/shared/controls.css for system-control styling and ui/shared/confirm.js for cancellable confirmations. Mount new dynamic selects with choices.mount after insertion. When assigning a value programmatically, call choices.sync. Use theme variables and never insert note text as HTML. Use python ui/build.py --check to detect drift. The parser fixtures in test_format.py use Node for development only. The dashboard injects its session config via the sezenu-config meta element. Preserve standalone network restrictions and the explicit write scope.
+
+Fonts come from [Geist 1.10.0](https://github.com/vercel/geist-font) and icon paths from [Lucide Static 1.94.0](https://lucide.dev/license). The original notices are in [geist-LICENSE.txt](ui/geist-LICENSE.txt) and [lucide-LICENSE.txt](ui/lucide-LICENSE.txt). They are included in the generated file.

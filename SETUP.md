@@ -6,7 +6,7 @@ See [Windows, macOS, Linux and WSL](PLATFORMS.md) for launchers, the correct Pyt
 
 ## Installation instructions for people and assistants
 
-**Local 0.6.0 preview.** If you already have this local package, use its adjacent checksum and inspect the extracted files. Skip the public download in step 1. For the checksum commands, substitute the actual local preview ZIP and .sha256 names. Never mix the preview with a different public release. For a visual walkthrough, open [Start Here](Start%20Here.html) locally.
+**Local preview.** Verify your 0.7.0 ZIP against its matching checksum using the actual filenames, then skip step 1. Stop on any mismatch. Never mix preview and public files.
 
 1. For published versions, get `sezenu-brain.zip` and `sezenu-brain.zip.sha256` from the **same** [official release](https://github.com/Sezenu/sezenu-brain/releases/latest). Use the named package, not the automatic GitHub source archive. Check the digest below. If it differs or cannot be verified, stop before running downloaded code. A checksum detects a changed download. Only use releases from the intended source.
 2. Extract into an empty folder. Inspect the Python files. Open a terminal in the directory containing `start.py`. Check Python 3.11 or newer. Use `python`, `py -3` or `python3` as appropriate. No package install or admin access is needed.
@@ -94,7 +94,9 @@ python start.py backup "PATH_TO_WORKSPACE" "PATH_TO_NEW_BACKUP"
 python start.py update "PATH_TO_WORKSPACE"
 ```
 
-The updater recognizes stock engines from 0.1.0 through the local 0.5.0 preview. It can replace recognized 0.3.0 through 0.5.0 skills and runners. Before replacing an older engine it makes a dated backup beside the workspace. It also installs missing bundled skills and runners, including when the engine is already current. Notes and edited client instructions stay in place. Customized local integration files or unrecognized engine versions stop the upgrade. Keep both copies and compare them manually. Connect the desired [hooks](HOOKS.md) explicitly after upgrading.
+The updater recognizes stock engines from 0.1.0 through the local 0.6.0 preview. It can replace recognized 0.3.0 through 0.6.0 skills and runners. Before replacing an older engine it makes a dated backup beside the workspace. It also installs missing bundled skills and runners, including when the engine is already current. Notes and edited client instructions stay in place. Customized local integration files or unrecognized engine versions stop the upgrade. Keep both copies and compare them manually. Connect the desired [hooks](HOOKS.md) explicitly after upgrading.
+
+If an upgrade stops, keep its dated backup and close other writers. Inspect the reported runtime-recovery folder for the original managed files and any displaced changes. Restore the notebook into a new workspace before comparing files. The recovery folder is outside the restore manifest. An abrupt termination can leave an incomplete upgrade. On POSIX, publication requires a filesystem supporting hard links.
 
 ## Recover into a new folder
 

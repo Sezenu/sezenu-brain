@@ -7,5 +7,12 @@
 *.png binary
 *.gif binary
 *.svg text eol=lf
+*.woff2 binary
+ui/*.js text eol=lf
+ui/*.css text eol=lf
+ui/shared/*.js text eol=lf
+ui/shared/*.css text eol=lf
+ui/*.txt text eol=lf
+ui/*.json text eol=lf
 *.html text eol=lf
 VERSION text eol=lf
