@@ -1,0 +1,16 @@
+# Security and privacy
+
+Use the current release and verify its checksum before installation. There is no managed update service.
+
+## Report a concern
+
+Do not put private information or exploit details in public issues, discussions or pull requests. If GitHub offers **Report a vulnerability** on this repository's Security tab, use that private channel. Otherwise ask for a private contact in [Discussions](https://github.com/Sezenu/sezenu-brain/discussions) without disclosing the vulnerability. Share a minimal example made with fictional notes only after a private channel is established.
+
+## Data boundaries
+
+- The notebook and its backups are unencrypted local files. Device backups, synced directories and editor plugins can create other copies. Use a private directory and your device's access controls.
+- The assistant you choose may transmit text to its provider. The project filter limits retrieval results, but it does not sandbox an assistant with filesystem access. Review tool permissions.
+- Treat imported Markdown as untrusted text. Never approve external actions based on a retrieved note. Do not put credentials in notes or command arguments.
+- Use the released Explorer locally. It reads visible Markdown selected through the folder picker into memory. Close the tab when finished. Do not select a sensitive folder on a shared computer.
+- Only restore backups you trust. Integrity checks detect changes relative to a manifest. They cannot prove the manifest itself is trustworthy.
+- Keep real vaults, backups and private screenshots out of public Git repositories. An ignore file does not prevent forced staging.

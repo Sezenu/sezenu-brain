@@ -1,6 +1,7 @@
 """Sezenu Brain: a local Markdown notebook for people and their assistants."""
 
 import argparse
+import json
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -12,6 +13,11 @@ import sys
 import unicodedata
 
 
+VERSION = "0.2.0"
+KINDS = ("note", "decision", "preference", "handoff")
+MAX_BYTES = 4 * 1024 * 1024
+MAX_CONTEXT_RESULTS = 20
+HUB_BODY = "[[Brain]]\n\nOpen backlinks for this project's notes and handoffs."
 MARKER = "<!-- sezenu-brain-v1 -->"
 WELCOME = f"""{MARKER}
 # Brain
@@ -61,6 +67,8 @@ def check(path):
 
 
 def create(path, text):
+    if len(text.encode("utf-8")) > MAX_BYTES:
+        raise ValueError("Notes must be at most 4 MiB including metadata.")
     with check(path).open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(text)
 
@@ -72,6 +80,7 @@ def open_vault(path, init):
         if parent.is_symlink() or (parent.exists() and getattr(
                 parent.lstat(), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
             raise ValueError(f"Linked vault path: {parent}")
+    check(root)
     if init:
         root.mkdir(parents=True, exist_ok=True)
     marker = check(root / "Brain.md")
@@ -91,10 +100,14 @@ def open_vault(path, init):
 
 def project_folder(root, project):
     projects = check(root / "Projects")
-    for item in projects.iterdir():
-        if item.name.casefold() == project.casefold():
-            return check(item)
-    return projects / project
+    project = component(project)
+    matches = [item for item in projects.iterdir() if item.name.casefold() == project.casefold()]
+    if len(matches) > 1:
+        raise ValueError("Ambiguous project name. Use distinct project folder names.")
+    folder = check(matches[0] if matches else projects / project)
+    if folder.exists() and (not matches or not folder.is_dir()):
+        raise ValueError("Project path must be a directory.")
+    return folder
 
 
 def save(root, args):
@@ -110,12 +123,14 @@ def save(root, args):
         title, kind, body, links = args.title, args.kind, args.body, args.link
     header = f"# {title}\n\nKind: {kind}  \nCreated: {now.isoformat()}  \n"
     if args.project:
-        folder = project_folder(root, component(args.project))
+        folder = project_folder(root, args.project)
         folder.mkdir(exist_ok=True)
         name = folder.name
         hub = check(folder / f"{name}.md")
+        if hub.exists() and (not hub.is_file() or hub.stat().st_nlink != 1):
+            raise ValueError("Unsafe project hub.")
         if not hub.exists():
-            create(hub, f"# {name}\n\n[[Brain]]\n\nOpen backlinks for this project's notes and handoffs.\n")
+            create(hub, f"# {name}\n\n{HUB_BODY}\n")
         header += f"Project: [[Projects/{name}/{name}|{name}]]\n"
     else:
         folder = check(root / "Notes")
@@ -151,6 +166,10 @@ FORMS = {
     "preferred": "prefer", "preferences": "prefer", "preference": "prefer",
     "wrote": "write", "written": "write", "writing": "write",
     "meetings": "meeting", "children": "child", "people": "person",
+    "picked": "choose", "select": "choose", "selected": "choose", "choices": "choose",
+    "sent": "send", "sending": "send", "bought": "buy", "ran": "run", "running": "run",
+    "built": "build", "building": "build", "preferring": "prefer",
+    "scheduled": "schedule", "scheduling": "schedule",
     "shipping": "ship", "shipped": "ship", "planned": "plan", "planning": "plan",
 }
 
@@ -185,19 +204,28 @@ class Note:
     body: str
 
 
-def read_note(root, path):
+def read_note(root, path, audit=None):
     info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_BYTES:
         return None
-    text = path.read_text(encoding="utf-8-sig").strip()
+    with path.open("rb") as stream:
+        data = stream.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES or b"\0" in data:
+        return None
+    text = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if audit is not None:
+        audit.record(path.relative_to(root).as_posix(), text)
     heading = re.search(r"^# +(.+)$", text, re.M)
     title = heading[1].strip() if heading else path.stem
     kind, created = "note", info.st_mtime
     meta = re.match(r"^# [^\n]+\n\nKind: (\w+) *\nCreated: (\S+) *\n(?:(?:Project|Home): \[\[.*?\]\]\n)?", text)
     if meta:
-        kind = meta[1]
+        kind = meta[1] if meta[1] in KINDS else "note"
         try:
-            created = datetime.fromisoformat(meta[2]).timestamp()
+            stamp = datetime.fromisoformat(meta[2])
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            created = stamp.astimezone(timezone.utc).timestamp()
         except (ValueError, OverflowError, OSError):
             pass
         text = text[meta.end():].strip()
@@ -206,22 +234,98 @@ def read_note(root, path):
     return Note(path.relative_to(root).as_posix(), title, kind, created, text)
 
 
-def notes(root, folder):
-    if not folder.is_dir():
+class Audit:
+    """Resolve links against scanned Markdown names, never against the filesystem."""
+
+    def __init__(self):
+        self.names = Counter()
+        self.links = Counter()
+        self.skipped = 0
+        self.projects = set()
+
+    def record(self, source, text):
+        name = source[:-3].casefold()
+        for key in {name, name.rsplit("/", 1)[-1]}:
+            self.names[key] += 1
+        for raw in re.findall(r"\[\[([^\[\]\n]+)\]\]", text):
+            target = raw.split("|", 1)[0].split("#", 1)[0].strip()
+            if target:
+                self.links[target.casefold().removesuffix(".md")] += 1
+
+
+def notes(root, folder, audit=None):
+    def skip():
+        if audit is not None:
+            audit.skipped += 1
+        else:
+            print("Skipped an unsafe, oversized or unreadable entry.", file=sys.stderr)
+
+    try:
+        if blocked(folder):
+            skip()
+            return
+        if not folder.is_dir():
+            return
+        paths = sorted(folder.iterdir())
+    except OSError:
+        skip()
         return
-    for path in sorted(folder.iterdir()):
-        if path.name.startswith(".") or blocked(path):
+    for path in paths:
+        if path.name.startswith("."):
             continue
-        if path.is_dir():
-            yield from notes(root, path)
-        elif path.suffix.casefold() == ".md" and path != root / "Brain.md":
-            try:
-                note = read_note(root, path)
-            except UnicodeDecodeError:
-                print(f"Skipped non-UTF-8 file: {path.name}", file=sys.stderr)
+        try:
+            if blocked(path):
+                skip()
                 continue
-            if note and note.body.removeprefix("[[Brain]]\n\n") != "Open backlinks for this project's notes and handoffs.":
-                yield note
+            if path.is_dir():
+                if audit is not None and folder == root / "Projects":
+                    audit.projects.add(path.name)
+                yield from notes(root, path, audit)
+            elif path.suffix.casefold() == ".md":
+                if path == root / "Brain.md" and audit is None:
+                    continue
+                note = read_note(root, path, audit)
+                if note is None:
+                    skip()
+                elif path != root / "Brain.md" and not (
+                    path.parent.parent == root / "Projects"
+                    and path.stem == path.parent.name and note.body == HUB_BODY
+                ):
+                    yield note
+        except (UnicodeError, OSError):
+            skip()
+
+
+def doctor(root):
+    audit = Audit()
+    count = sum(1 for _ in notes(root, root, audit))
+    broken = sum(n for key, n in audit.links.items() if not audit.names[key])
+    ambiguous = sum(n for key, n in audit.links.items() if audit.names[key] > 1)
+    print(f"Notes: {count}\nProjects: {len(audit.projects)}\nWiki links: {audit.links.total()}")
+    print(f"Broken links: {broken}\nAmbiguous links: {ambiguous}\nSkipped entries: {audit.skipped}")
+    return int(bool(broken or ambiguous or audit.skipped))
+
+
+def timestamp(note):
+    try:
+        return datetime.fromtimestamp(note.created, timezone.utc).isoformat()
+    except (OverflowError, ValueError, OSError):
+        return None
+
+
+def projects(root):
+    base = check(root / "Projects")
+    found = False
+    for folder in sorted(base.iterdir(), key=lambda p: p.name.casefold()):
+        if folder.name.startswith(".") or blocked(folder) or not folder.is_dir():
+            continue
+        found = True
+        pool = list(notes(root, folder))
+        latest = max(pool, key=lambda note: note.created, default=None)
+        date = timestamp(latest) if latest else None
+        print(f"{folder.name} | Notes: {len(pool)} | Latest: {date[:10] if date else '-'}")
+    if not found:
+        print("No projects.")
 
 
 def rank(pool, query):
@@ -250,43 +354,89 @@ def rank(pool, query):
     return sorted(ranked, key=lambda pair: pair[0], reverse=True)
 
 
-def display(note, query, full=False):
-    print(f"\n{note.title} [{note.kind}]\n  {note.source}")
-    if full:
-        print(note.body)
-        return
+def clipped(text, size):
+    return text if len(text) <= size else text[:size - 1] + "…"
+
+
+def excerpt(note, query, exact=False):
     body = " ".join(note.body.split())
-    match = next((m for m in re.finditer(r"[^\W_]+", body)
-                  if set(terms(m[0])).intersection(query)), None)
-    start = max(0, match.start() - 55) if match else 0
-    if body:
-        print("  " + ("…" if start else "") + body[start:start+220]
-              + ("…" if start + 220 < len(body) else ""))
+    start = 0
+    if query:
+        if exact:
+            phrase = " " + " ".join(query) + " "
+            normalized = " ".join(normalize(body))
+            offset = (" " + normalized + " ").find(phrase)
+            if offset >= 0:
+                index = normalized[:offset].count(" ")
+                match = next((m for i, m in enumerate(re.finditer(r"[^\W_]+", body))
+                              if i == index), None)
+                if match:
+                    start = max(0, match.start() - 55)
+        else:
+            words = set(query)
+            match = next((m for m in re.finditer(r"[^\W_]+", body)
+                          if words.intersection(terms(m[0]))), None)
+            if match:
+                start = max(0, match.start() - 55)
+    return ("…" if start else "") + clipped(body[start:], 220)
+
+
+def display(note, query, full=False):
+    print(f"\n{clipped(note.title, 200)} [{note.kind}]\n  {note.source}")
+    print(clipped(note.body, 2000) if full else excerpt(note, query))
+
+
+def exact_rank(pool, query):
+    phrase = " " + " ".join(query) + " "
+    hits = []
+    for note in pool:
+        if phrase in " " + " ".join(normalize(note.title)) + " ":
+            hits.append((2, note))
+        elif phrase in " " + " ".join(normalize(note.body)) + " ":
+            hits.append((1, note))
+    return sorted(hits, key=lambda pair: pair[0], reverse=True)
 
 
 def retrieve(root, args):
-    project = project_folder(root, component(args.project)) if args.project else root
-    pool = sorted(notes(root, project), key=lambda n: n.created, reverse=True)
-    query = terms(args.query)
-    if args.query and not query:
+    project = project_folder(root, args.project) if args.project else root
+    kind = getattr(args, "kind", None)
+    exact = getattr(args, "exact", False)
+    query = normalize(args.query) if exact else terms(args.query)
+    if (args.query or exact) and not query:
         raise ValueError("Try a more specific query.")
-    selected = set()
+    pool = sorted((n for n in notes(root, project) if not kind or n.kind == kind),
+                  key=lambda n: n.created, reverse=True)
+    pins = []
+    limit = args.limit
     if args.command == "context":
+        limit = min(limit, MAX_CONTEXT_RESULTS)
         latest = next((n for n in pool if n.kind == "handoff"), None)
+        if latest:
+            pins.append(latest)
         preferences = [n for n in pool if n.kind == "preference"]
-        if args.project:
+        if args.project and project.is_dir() and kind in (None, "preference"):
             preferences.extend(n for n in notes(root, check(root / "Notes"))
                                if n.kind == "preference")
-        for note in ([latest] if latest else []) + preferences:
-            display(note, query, full=True)
-            selected.add(note.source)
-    ranked = rank([n for n in pool if n.source not in selected], query)
-    for points, note in ranked[:args.limit]:
-        if points:
-            display(note, query)
-            selected.add(note.source)
-    if not selected:
+        preferences.sort(key=lambda n: n.created, reverse=True)
+        pins.extend(preferences[:5])
+    selected = {n.source for n in pins}
+    remaining = [n for n in pool if n.source not in selected]
+    ranked = exact_rank(remaining, query) if exact else rank(remaining, query)
+    rows = []
+    for note in pins + [n for _, n in ranked[:limit]]:
+        pinned = note.source in selected
+        rows.append(dict(source=note.source, title=clipped(note.title, 200), kind=note.kind,
+                         created=timestamp(note), pinned=pinned,
+                         text=clipped(note.body, 2000) if pinned else excerpt(note, query, exact)))
+    if getattr(args, "json", False):
+        print(json.dumps(rows, ensure_ascii=False))
+    elif not rows:
         print("No matching notes.")
+    else:
+        for row in rows:
+            date = f" {row['created']}" if args.command == "recent" else ""
+            print(f"\n{row['title']} [{row['kind']}]{date}\n  {row['source']}")
+            print(row["text"] if row["pinned"] else "  " + row["text"])
 
 
 def required(value):
@@ -304,23 +454,32 @@ def line(value):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vault", type=Path, default=Path("Brain"))
+    parser.add_argument("--version", action="version", version=VERSION)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init", help="Create or reopen a vault.")
     add = commands.add_parser("add", help="Save a new Markdown note.")
     add.add_argument("title", type=line)
     add.add_argument("--body", type=required, required=True)
-    add.add_argument("--kind", choices=("note", "decision", "preference", "handoff"), default="note")
+    add.add_argument("--kind", choices=KINDS, default="note")
     add.add_argument("--link", type=line, action="append", default=[])
     add.add_argument("--project", type=line)
     handoff = commands.add_parser("handoff", help="Record progress and the next step.")
     handoff.add_argument("--project", type=line, required=True)
     for field in ("done", "next", "decision"):
         handoff.add_argument("--" + field, type=required, required=field != "decision")
-    for command in ("search", "context"):
-        read = commands.add_parser(command, help="Find notes" + (" and resume work." if command == "context" else "."))
-        read.add_argument("query", type=required, **({"nargs": "?", "default": None} if command == "context" else {}))
+    commands.add_parser("doctor", help="Count notes, skipped entries and wiki link issues.")
+    commands.add_parser("projects", help="List project counts and latest dates.")
+    for command, help_text in (("search", "Find notes."), ("context", "Resume work."),
+                               ("recent", "List newest notes first.")):
+        read = commands.add_parser(command, help=help_text)
+        if command != "recent":
+            read.add_argument("query", type=required, **({"nargs": "?"} if command == "context" else {}))
+            read.add_argument("--exact", action="store_true", help="Match consecutive normalized words.")
         read.add_argument("--project", type=line)
-        read.add_argument("--limit", type=int, default=5, help="Maximum ranked results, excluding pinned context.")
+        read.add_argument("--kind", choices=KINDS)
+        read.add_argument("--json", action="store_true", help="Print a JSON array.")
+        read.add_argument("--limit", type=int, default=5,
+                          help="Maximum ranked results, excluding pins (context caps this at 20).")
     args = parser.parse_args()
     if getattr(args, "limit", 1) < 1:
         parser.error("--limit must be positive")
@@ -328,11 +487,16 @@ def main():
         root = open_vault(args.vault, args.command == "init")
         if args.command in ("add", "handoff"):
             save(root, args)
+        elif args.command == "doctor":
+            if doctor(root):
+                raise SystemExit(1)
+        elif args.command == "projects":
+            projects(root)
         elif args.command != "init":
-            args.query = args.query or ""
+            args.query = getattr(args, "query", None) or ""
             retrieve(root, args)
     except (ValueError, OSError) as error:
-        parser.error(str(error))
+        parser.error("Cannot inspect this vault." if args.command == "doctor" else str(error))
 
 
 if __name__ == "__main__":

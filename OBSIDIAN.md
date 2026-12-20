@@ -2,6 +2,14 @@
 
 Everything works in a normal text editor. Obsidian adds a way to explore the relationships already present in your files. No community plugins are needed.
 
+## Preview without installing anything
+
+Open [Explorer.html](https://github.com/Sezenu/sezenu-brain/releases/latest/download/Explorer.html) locally in a current desktop browser. The fictional Harbor example opens on **Blue ink**. Select **Map first**, then follow the link to **Ferry stops**. Press `/` to search, use **Neighbors** to isolate a note's links, drag the map to pan, and choose **Fit** to reset it.
+
+Choose **Open vault** and select your own trusted local Markdown folder to replace the demo in the tab. Your browser may call this an upload. The standalone file reads the selected files locally and has no server component. The picker needs browser support for folder selection. It reads up to 650 visible Markdown files, 4 MiB per file and 20 MiB in total. It shows Markdown as text and connects unambiguous wiki links. Use full paths for duplicate names. Reopen the folder to see changes. The Python CLI has its own ranked search and does not depend on the viewer.
+
+The demo shows **33 files and 83 distinct connections**. The CLI diagnostic counts 28 content notes, excludes the four project hubs and welcome note from that number, and counts repeated link mentions individually. Obsidian can lay these same notes out differently.
+
 ## A first graph in a few minutes
 
 1. In the downloaded source folder, run `python start.py demo`. This creates **Sezenu Demo** with 33 fictional Markdown files. If you already have the demo, use that copy.
