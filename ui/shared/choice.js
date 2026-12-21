@@ -40,7 +40,7 @@ const choices=(()=>{
  function commit(index){
   const {select,items,trigger}=active,option=items[index];
   close();trigger.focus({preventScroll:true});
-  if(!option||option.selected||select.disabled)return;
+  if(!option||select.disabled||(option.selected&&!select.hasAttribute('data-reselect')))return;
   select.selectedIndex=option.index;sync(select);
   select.dispatchEvent(new Event('input',{bubbles:true}));
   select.dispatchEvent(new Event('change',{bubbles:true}));

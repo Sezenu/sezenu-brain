@@ -52,8 +52,15 @@ document.addEventListener('click',e=>{if(!e.target.closest('#vaultSwitch'))$('va
 $('help').onclick=()=>{hideDrawer();$('hotkeys').showModal()};
 $('legend').onchange=()=>{
  const p=$('legend').value;
+ reset();
+ if(!p){
+  near=false;
+  const hub=nodes.find(n=>n.path==='Brain.md');
+  if(hub)select(hub);else render();
+  return
+ }
  const n=nodes.find(n=>n.project===p&&n.kind==='Project')||nodes.find(n=>n.project===p);
- reset();if(n)select(n);else{near=false;render()}
+ if(n)select(n)
 };
 function renderTrail(){
  const dest=$('trail');dest.replaceChildren();

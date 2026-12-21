@@ -130,10 +130,12 @@ async function refresh(){
   const files=await res.json();
   if(choices.isOpen()||document.querySelector('dialog[open]')||moving||playing)return;
   if(!files.length)throw Error();
-  const prev=current?.path,oldView=view,scope=$('scope').value,question=$('question').value,query=$('q').value;
+  const prev=current?.path,oldView=view,jump=$('legend').value,scope=$('scope').value,question=$('question').value,query=$('q').value;
   const oldNear=near,oldZoom=zoom,oldPan=pan,position=document.querySelector('aside').scrollTop;
   read(files,'My brain',false);
   current=nodes.find(n=>n.path===prev)||current;
+  $('legend').value=current.path===prev&&groups.includes(jump)?jump:'';
+  choices.sync($('legend'));
   near=oldNear;zoom=oldZoom;pan=oldPan;
   $('question').value=question;$('scope').value=scope;choices.sync($('scope'));
   if(scope&&$('scope').value!==scope)$('question').value='';
