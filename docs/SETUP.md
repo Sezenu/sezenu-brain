@@ -104,7 +104,7 @@ Sezenu Brain/
   .gitignore     Keeps this workspace out of ordinary Git staging
   Brain/
     Brain.md     Welcome page and vault marker
-    Notes/       Shared notes and preferences
+    Notes/       Unscoped notes and preferences
     Projects/    A separate folder for each project
 ```
 
@@ -134,3 +134,7 @@ Backups include Brain, internal Engines, Libraries, local state, previously reco
 ## Remove the tools
 
 First [disconnect](HOOKS.md#disconnect-or-switch) every linked folder and remove any MCP entry you added. Preserve **Brain** and your private backups. Move the dedicated workspace out of use. No system service needs removal. Your notes remain ordinary Markdown.
+
+## Before upgrading to 2.4
+
+Review [global defaults](GLOBAL.md) and [project scope](PROJECT-MEMORY.md). Old preferences remain in Notes until you choose how to use them. [General lessons](LESSON-REVIEW.md) become available to active projects after a second session approves the sentence. To prevent this, run `python brain.py lesson-review policy --disable` from the updated workspace before opening your assistant.

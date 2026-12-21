@@ -4,7 +4,7 @@ A skill tells an assistant how to carry out a task. A hook runs a local command 
 
 The table below describes Balanced mode. [Choose how much runs](WORKFLOWS.md#choose-what-runs) or opt into [release notices](WORKFLOWS.md#release-notices). No automatic network request is enabled by default.
 
-For the optional [personal profile](DESK.md#private-profile), only explicitly allowed project names receive selected profile lines at session start. This is independent of manually shared Markdown preferences. People entries from the private profile are excluded. Review the assistant provider before enabling either kind of sharing.
+For the optional [personal profile](DESK.md#private-profile), only explicitly allowed project names receive selected profile lines at session start. This is independent of the [global preference catalog](GLOBAL.md). Unscoped Markdown preferences are no longer injected. People entries from the private profile are excluded. Review the assistant provider before enabling either kind of sharing.
 
 ## Connect a private workspace
 
@@ -61,7 +61,7 @@ Use a trusted, existing directory. This writes only the selected project setting
 
 ## Disconnect or switch
 
-Choose a dedicated target. The runtime accepts the folder and its ordinary subdirectories, stopping at recognized nested project boundaries, and may include shared preferences at startup. Avoid a parent directory that contains unrelated work. Remove or disable the configuration before sharing that folder.
+Choose a dedicated target. The runtime accepts the folder and its ordinary subdirectories, stopping at recognized nested project boundaries, and may include confirmed defaults with project overrides at startup. Avoid a parent directory that contains unrelated work. Remove or disable the configuration before sharing that folder.
 
 Close active client sessions. Run the matching command from the release directory, using the same interpreter, project, target and client selection.
 
@@ -114,3 +114,9 @@ Folder ownership is client-specific. If a child directory has only a local Codex
 A main-session prompt can refresh the work ID even when startup was missed. Autonomous learning checks eligible statements immediately so a missing end event does not lose an already staged [draft](DISTILL.md). The next startup may suggest a [recovery check](COVERAGE.md). Never infer a completed task from this hint.
 
 Main-session prompts can also receive short, separately labeled [wiki](WIKI.md) and [lesson](LESSONS.md) excerpts. They share the overall byte allowance with engine guidance and ordinary recall. Each is optional, is off by default and may be omitted when space is limited. They are not passed directly to a child by these hooks.
+
+## Memory layers
+
+The primary startup hook receives [portable defaults](GLOBAL.md) after project overrides, when space permits. The project handoff, current work ID and grants retain priority. A project may separately allow private profile entries. No unscoped Markdown preferences are loaded by default.
+
+[Reviewed observations](LESSON-REVIEW.md) can arrive on a relevant main prompt or a ticketed English follow-up. The host must first propose a sentence and a different source-project session must review it. When space is tight, incomplete lines are omitted. The original project name and source metadata are excluded from the receiving result. Explicit project search continues to search project sources.

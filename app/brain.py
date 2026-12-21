@@ -14,7 +14,7 @@ import unicodedata
 from uuid import uuid4
 
 
-VERSION = "2.3.0"
+VERSION = "2.4.0"
 KINDS = ("note", "decision", "preference", "handoff")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_CONTEXT_RESULTS = 20
@@ -161,6 +161,11 @@ def save(root, args):
             item = autonomy.enqueue(root, args.project, work, result["source"])
             if item:
                 print("Queued for independent memory review:", item)
+            if kind in ("note", "decision") and autonomy.active(root.parent, args.project):
+                import lesson_review
+                if lesson_review.enabled(root):
+                    print("Reusable finding? Propose a short, anonymous observation with lesson-review "
+                          "propose using this source and work ID. A separate session must check it.")
         except (OSError, ValueError, sqlite3.Error):
             print("Saved, but review queue unavailable.", file=sys.stderr)
 
@@ -642,9 +647,6 @@ def retrieve(root, args):
         if kind in (None, "task"):
             pins.extend(open_tasks[:3])
         preferences = [n for n in pool if n.kind == "preference"]
-        if args.project and project.is_dir() and kind in (None, "preference"):
-            preferences.extend(n for n in notes(root, check(root / "Notes"))
-                               if n.kind == "preference")
         preferences.sort(key=lambda n: n.created, reverse=True)
         pins.extend(preferences[:5])
     selected = {n.source for n in pins}
@@ -764,13 +766,14 @@ def main():
         agent_lookup.register(commands)
         import continuity, learning, devices, autonomy, maintenance, memory_review
         import engines, workspaces, vault_library
-        import distill, coverage_report, wiki_bridge, shared_lessons
+        import distill, coverage_report, wiki_bridge, shared_lessons, global_memory, lesson_review
         scoped_commands = {
             "workspace": workspaces, "engine": engines, "library": vault_library,
             "continuity": continuity, "learning": learning, "devices": devices,
             "memory-review": memory_review, "nightly": maintenance, "autonomy": autonomy,
             "coverage": coverage_report, "recover": coverage_report, "distill": distill,
             "wiki": wiki_bridge, "lesson": shared_lessons,
+            "global-memory": global_memory, "lesson-review": lesson_review,
         }
         for module in dict.fromkeys(scoped_commands.values()):
             module.register(commands)

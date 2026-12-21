@@ -13,7 +13,7 @@ python brain.py add "Editorial checklist" --project "Newsletter" --link "Friday 
 python brain.py handoff --project "Newsletter" --done "Drafted the introduction." --decision "Send on Friday." --next "Confirm the museum hours."
 ```
 
-The first preference is shared. Put a preference in a project to keep it scoped. Duplicate titles receive numbered filenames. Handoffs are dated in UTC.
+The first preference stays in Notes. Use [global memory](GLOBAL.md) to set a portable default, or save a preference in one project. Duplicate titles receive numbered filenames. Handoffs are dated in UTC.
 
 ## Resume work
 
@@ -23,7 +23,7 @@ python brain.py context "Why did we choose Friday?" --project "Newsletter"
 python brain.py recent --project "Newsletter" --limit 3
 ```
 
-Context includes the latest matching handoff, up to five newest relevant preferences and ranked results. Shared preferences join an existing project's context. Pins are clipped at 2,000 characters each. The default is five extra results, with at most twenty in context. Open the listed source when details matter. Without a project filter, results can span projects.
+Context includes the latest matching handoff, up to five newest relevant preferences and ranked results. Unscoped preferences stay out of project context. The connected startup hook adds confirmed global settings separately. Pins are clipped at 2,000 characters each. The default is five extra results, with at most twenty in context. Open the listed source when details matter. Without a project filter, results can span projects.
 
 ## Keep track of open work
 

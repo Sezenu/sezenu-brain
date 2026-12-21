@@ -38,9 +38,9 @@ class RecallTests(unittest.TestCase):
         brain.task_rows(self.root, "done", project="Map", selected_id=done)
         brain.task_rows(self.root, "add", project="Map", title="Print", body="Inspect images")
         result = self.build()
-        for item in ("Short answers", "Recent note", "Inspect images", "brain-save", "Checked colors"):
+        for item in ("Recent note", "Inspect images", "brain-save", "Checked colors"):
             self.assertIn(item, result)
-        for item in ("Old task", "examplevalue", "Personal material", "Wrong project", "\u202e", "\x1b"):
+        for item in ("Short answers", "Old task", "examplevalue", "Personal material", "Wrong project", "\u202e", "\x1b"):
             self.assertNotIn(item, result)
 
     def test_suppression_before_io(self):

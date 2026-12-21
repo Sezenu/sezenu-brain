@@ -1,5 +1,11 @@
 # What has been checked
 
+## 2.4.0
+
+Disposable Windows workspaces exercised startup preferences, local overrides, opt-out, project-only context and a reviewed lesson delivered to another project. The check submitted local hook events with different work IDs, verified a pending lesson did not reach a reader, then checked both direct matching and a supplied English follow-up after review. Editing the source suppressed the observation. The graph check exercised returning to All projects.
+
+These are synthetic events and explicit review commands. The checks do not prove that a live assistant will propose or evaluate every lesson, that identities are independent people, or that every phrase is anonymous. No native Linux or macOS validation for this version.
+
 ## 2.3.0
 
 Windows checks use a disposable installation, fictional project folders and local hook payloads. The session exercise submits a discussion without a file edit or clean end event, starts another session, recovers the draft by work ID and explicitly publishes it. A second case checks opt-out through session end. A two-project case verifies that wiki and lesson excerpts arrive within the prompt budget and disappear after unlinking or revoking access.

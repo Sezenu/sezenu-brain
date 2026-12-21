@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.4.0
+
+- [Update an installed workspace](docs/UPDATE.md) with a single command from 2.4 onward.
+
+- Apply portable preferences to participating projects. Override a key locally or opt a project out.
+- Keep unscoped Markdown preferences out of project startup and context. Existing notes remain in place. [Review older preferences](docs/PROJECT-MEMORY.md) before choosing which defaults to carry forward.
+- Deliver a generalized lesson automatically after independent review in another session. This is **on by default** for all active projects. No existing note or ordinary review approval is promoted automatically. [Review the policy and controls](docs/LESSON-REVIEW.md).
+- Keep normal project paths from accidentally triggering credential screening across directory boundaries.
+- Return to the notebook hub when choosing All projects in the graph. Keep that choice through refresh.
+
 ## 2.3.0
 
 - Capture eligible discussion excerpts for review even when no file changed. A host assistant can propose a concise summary in the conversation language.

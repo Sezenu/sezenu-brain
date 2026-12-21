@@ -1,5 +1,7 @@
 # Check, update or recover a workspace
 
+From version 2.4 onward, a workspace includes a [one-command updater](UPDATE.md). Use `python -I -B update.py --apply` in the installed folder to get the latest stable release. For earlier installations use the verified package below.
+
 **Codex** · Review project trust and new or changed commands in `/hooks` or Desktop **Settings → Hooks**. Open a fresh session. [Verify automatic recall](HOOKS.md#codex-after-installation-or-an-update) before relying on it.
 
 Give your assistant the verified package folder and the exact private workspace. Try this prompt.
