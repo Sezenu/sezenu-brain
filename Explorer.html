@@ -519,7 +519,7 @@ SOFTWARE.</template>
 <main hidden><div class="map">
 <svg id="graph" viewBox="0 0 1000 650" role="group" aria-label="Linked notes"></svg>
 <div class="mapHead"><div><h1 id="title"></h1><small id="stats"></small></div><div class="tools"><button id="global" aria-pressed="true">All notes</button><button id="local" aria-pressed="false">Neighbors</button></div></div>
-<div class="bottom"><select id="legend" aria-label="Jump to project"></select><div class="tools"><button id="out" aria-label="Zoom out" title="Zoom out"><svg class="ico" aria-hidden="true"><use href="#i-minus"/></svg></button><button id="fit">Fit</button><button id="in" aria-label="Zoom in" title="Zoom in"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></div></div>
+<div class="bottom"><select id="legend" data-reselect aria-label="Jump to project"></select><div class="tools"><button id="out" aria-label="Zoom out" title="Zoom out"><svg class="ico" aria-hidden="true"><use href="#i-minus"/></svg></button><button id="fit">Fit</button><button id="in" aria-label="Zoom in" title="Zoom in"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></div></div>
 </div>
 <div id="divider" role="separator" aria-label="Resize note panel" aria-orientation="vertical" tabindex="0"></div><aside><div id="message" role="status"></div><div class="space"><button id="back" aria-label="Back" title="Back"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left"/></svg></button><div id="trail"></div><button id="star" aria-label="Bookmark note" title="Bookmark note"><svg class="ico" aria-hidden="true"><use href="#i-bookmark"/></svg></button><button id="focus" aria-label="Focus mode" title="Focus mode"><svg class="ico" aria-hidden="true"><use href="#i-maximize-2"/></svg></button></div>
 <span id="kind"></span><h2 id="name"></h2><div id="noteFind" hidden><input aria-label="Find in note" placeholder="Find in note" id="inside"><small id="matches"></small><button id="endFind">Close</button></div><div id="body"></div><button id="editNote" hidden>Edit note</button><details><summary>Source details</summary><div id="story"></div></details><h3 id="count"></h3><div id="links"></div><h3 id="similar" hidden>Suggested connections</h3><div id="suggestions"></div><div id="path"></div><small id="where"></small><div id="status">Read-only · Files stay in this tab</div></aside></main>
@@ -675,6 +675,7 @@ function transform(){svg.querySelector('g')?.setAttribute('transform','translate
 function select(n,back=false){
  if(!$("board").hidden)changeView("Graph");
  if(n!==current&&!back)stack.push(current);current=n;
+ $('legend').value=groups.includes(n.project)?n.project:'';
  $('q').value='';if(near)reset();render();if(mobile.matches)$('name').closest('aside').scrollIntoView({block:'start'})
 }
 window.matchMedia('(max-width:630px)').addEventListener('change',()=>{if(current)render()});
@@ -689,7 +690,7 @@ function render(){
  suggest();
  $('kind').textContent=current.replaced?'Superseded':current.kind;$('path').textContent=current.path;
  renderTrail();
- $('legend').value=groups.includes(current.project)?current.project:'';choices.sync($('legend'));
+ choices.sync($('legend'));
  $('count').textContent='Connections  /  '+current.links.size;$('links').replaceChildren();
  for(let id of current.links){
   $('links').append(noteLink(nodes[id]));
@@ -893,10 +894,12 @@ async function refresh(){
   const files=await res.json();
   if(choices.isOpen()||document.querySelector('dialog[open]')||moving||playing)return;
   if(!files.length)throw Error();
-  const prev=current?.path,oldView=view,scope=$('scope').value,question=$('question').value,query=$('q').value;
+  const prev=current?.path,oldView=view,jump=$('legend').value,scope=$('scope').value,question=$('question').value,query=$('q').value;
   const oldNear=near,oldZoom=zoom,oldPan=pan,position=document.querySelector('aside').scrollTop;
   read(files,'My brain',false);
   current=nodes.find(n=>n.path===prev)||current;
+  $('legend').value=current.path===prev&&groups.includes(jump)?jump:'';
+  choices.sync($('legend'));
   near=oldNear;zoom=oldZoom;pan=oldPan;
   $('question').value=question;$('scope').value=scope;choices.sync($('scope'));
   if(scope&&$('scope').value!==scope)$('question').value='';
@@ -1344,8 +1347,15 @@ document.addEventListener('click',e=>{if(!e.target.closest('#vaultSwitch'))$('va
 $('help').onclick=()=>{hideDrawer();$('hotkeys').showModal()};
 $('legend').onchange=()=>{
  const p=$('legend').value;
+ reset();
+ if(!p){
+  near=false;
+  const hub=nodes.find(n=>n.path==='Brain.md');
+  if(hub)select(hub);else render();
+  return
+ }
  const n=nodes.find(n=>n.project===p&&n.kind==='Project')||nodes.find(n=>n.project===p);
- reset();if(n)select(n);else{near=false;render()}
+ if(n)select(n)
 };
 function renderTrail(){
  const dest=$('trail');dest.replaceChildren();
@@ -1631,7 +1641,7 @@ const choices=(()=>{
  function commit(index){
   const {select,items,trigger}=active,option=items[index];
   close();trigger.focus({preventScroll:true});
-  if(!option||option.selected||select.disabled)return;
+  if(!option||select.disabled||(option.selected&&!select.hasAttribute('data-reselect')))return;
   select.selectedIndex=option.index;sync(select);
   select.dispatchEvent(new Event('input',{bubbles:true}));
   select.dispatchEvent(new Event('change',{bubbles:true}));

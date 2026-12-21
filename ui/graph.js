@@ -3,6 +3,7 @@ function transform(){svg.querySelector('g')?.setAttribute('transform','translate
 function select(n,back=false){
  if(!$("board").hidden)changeView("Graph");
  if(n!==current&&!back)stack.push(current);current=n;
+ $('legend').value=groups.includes(n.project)?n.project:'';
  $('q').value='';if(near)reset();render();if(mobile.matches)$('name').closest('aside').scrollIntoView({block:'start'})
 }
 window.matchMedia('(max-width:630px)').addEventListener('change',()=>{if(current)render()});
@@ -17,7 +18,7 @@ function render(){
  suggest();
  $('kind').textContent=current.replaced?'Superseded':current.kind;$('path').textContent=current.path;
  renderTrail();
- $('legend').value=groups.includes(current.project)?current.project:'';choices.sync($('legend'));
+ choices.sync($('legend'));
  $('count').textContent='Connections  /  '+current.links.size;$('links').replaceChildren();
  for(let id of current.links){
   $('links').append(noteLink(nodes[id]));
