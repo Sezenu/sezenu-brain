@@ -57,7 +57,7 @@ python brain.py profile forget --id ENTRY_ID
 
 Profile, Preferences, Working Style, Goals and People live in the unencrypted hidden **.personal.json** in Brain. They are excluded from normal Markdown search and the dashboard snapshot. Backups include them. Show the profile only on a private display. An allowed project receives up to five eligible lines at session start, subject to space limits. This can send profile text to the assistant provider. People entries stay private. The project name must match the connected name. Deny affects future sessions. It cannot retract past messages or backups.
 
-Propose looks for repeated identical project preference notes. The user decides whether to save them. Existing explicitly shared Markdown preferences under Notes remain shared independently. Use project notes for decisions that should stay within one project.
+Propose looks for repeated identical project preference notes. The user decides whether to save them. Unscoped Markdown preferences under Notes stay local to the notebook. Set a portable preference through [global memory](GLOBAL.md). Use project notes for decisions that should stay within one project.
 
 ## Keep memory useful
 

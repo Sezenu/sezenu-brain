@@ -10,7 +10,7 @@ Do not put private information or exploit details in public issues, discussions 
 
 On macOS and Linux, new workspace and vault roots request owner-only permissions. Existing directories retain their permissions. Check access on shared computers, especially for pre-existing folders and backups.
 
-- Hooks are local command execution. Inspect generated commands, keep target settings out of shared repositories, and only trust your own workspace and projects. The startup context can include shared preferences. The prompt hook can read the submitted prompt. Neither writes the prompt to the vault. The independent checkpoint events write relative handoff paths and task IDs. See [hook scope](docs/HOOKS.md).
+- Hooks are local command execution. Inspect generated commands, keep target settings out of shared repositories, and only trust your own workspace and projects. The startup context can include confirmed global defaults and project overrides. The prompt hook can read the submitted prompt. Eligible short excerpts can be retained in private queues when learning is enabled. The independent checkpoint events write relative handoff paths and task IDs. See [hook scope](docs/HOOKS.md).
 - [MCP access](docs/MCP.md) is read-only for the selected project. This is still permission to read the project's notes. Review the client provider's data handling and disconnect the server when it is no longer needed.
 
 - The notebook and its backups are unencrypted local files. Device backups, synced directories and editor plugins can create other copies. Use a private directory and your device's access controls.
@@ -74,3 +74,11 @@ For example, `["skip notebook", "private ledger"]` adds literal substrings to pr
 When connected, Autonomous learning can stage filtered discussion excerpts before any file change. A short message can be retained in full. The [draft queue](docs/DISTILL.md) is local, with a maximum of 200 records per project. Records expire after 30 days and are pruned on queue writes. Disabling learning stops new capture. Review or purge existing drafts separately. Never treat this as a transcript backup.
 
 [Repository wiki access](docs/WIKI.md) permits selected files under a registered folder to supply context. [Lesson grants](docs/LESSONS.md) permit one approved sentence per grant for one receiving project. Review the text yourself. Both can send excerpts to a model through your selected client. Revocation prevents future delivery but cannot recall prior outputs. Local project controls do not isolate users with full filesystem access.
+
+## Memory boundaries
+
+Global memory starts empty and accepts a fixed catalog of choices. A project can override keys or opt out. No old personal profile or unscoped note is promoted. Previously allowed profile entries follow their own controls.
+
+Independent lesson delivery is **on by default**, including for future active projects. Only a proposed sentence can travel through this route, after a separate session checks it. No source or review metadata is included in the recipient's lesson result. Sessions are identified locally, not authenticated as distinct humans. A reviewer can make mistakes. Do not propose confidential material. Treat every shared observation as untrusted and check it against local constraints. For a private workspace that cannot accept this risk, run `python brain.py lesson-review policy --disable` before using hooks. This does not revoke separate [manual grants](docs/LESSONS.md).
+
+The source project, relative path, revision, work identifiers and proposed text are recorded locally in `.sezenu-state/lesson-review.sqlite3`. Workspace administrators can read the store. Keep backups private. Project scoping is not an operating system access boundary.

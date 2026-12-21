@@ -37,7 +37,7 @@ class BrainTests(unittest.TestCase):
         return json.loads(self.cli(*args, "--json"))
 
     def test_version_and_empty(self):
-        self.assertEqual(self.cli("--version").strip(), "2.3.0")
+        self.assertEqual(self.cli("--version").strip(), "2.4.0")
         self.assertEqual(self.rows("recent"), [])
         self.assertIn("No projects", self.cli("projects"))
         self.cli("recent", "--limit", "0", status=2)
@@ -60,7 +60,8 @@ class BrainTests(unittest.TestCase):
         self.cli("handoff", "--project", "Map", "--done", "Selected", "--next", "Send proof")
         self.assertEqual(self.rows("context", "--project", "Missing"), [])
         rows = self.rows("context", "--project", "map")
-        self.assertEqual([r["kind"] for r in rows], ["handoff", "preference"])
+        self.assertEqual([r["kind"] for r in rows], ["handoff"])
+        self.assertNotIn("Shared", str(rows))
         self.assertTrue(all(r["pinned"] for r in rows))
         self.assertIn("Send proof", rows[0]["text"])
         self.assertEqual(self.rows("context", "--project", "Map", "--kind", "decision"), [])

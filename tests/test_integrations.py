@@ -50,9 +50,9 @@ class AdapterTests(unittest.TestCase):
         self.cli("task", "add", "Print", "--project", "Map", "--body", "Inspect images")
         self.assertIn("Inspect images", self.hook())
         result = self.hook(cwd=self.root)
-        for phrase in ("Checked colors", "Print proof", "Short answers", "Recent note", "brain-save"):
+        for phrase in ("Checked colors", "Print proof", "Recent note", "brain-save"):
             self.assertIn(phrase, result)
-        for phrase in ("Other data", "Personal material", "examplevalue", "\u202e", "\x1b"):
+        for phrase in ("Short answers", "Other data", "Personal material", "examplevalue", "\u202e", "\x1b"):
             self.assertNotIn(phrase, result)
         self.assertLess(len(result), 3000)
 

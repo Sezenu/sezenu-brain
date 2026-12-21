@@ -153,7 +153,7 @@ def _snapshot(root, project, source, *, eligible=None):
     before = path.stat()
     note = brain.read_note(root, path)
     if (not note or note.kind not in ("decision", "handoff", "preference", "note")
-            or recall.private_text(" ".join((source, note.title, note.body)))):
+            or not recall._safe(note)):
         raise ValueError("Unsupported or private source.")
     if note.kind == "decision":
         current = (eligible.get(source) == note if eligible is not None

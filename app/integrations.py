@@ -179,15 +179,17 @@ def project_context(home, project, cwd, prompt, room):
     """Budget approved auxiliary sources separately from the ticketed lookup."""
     import sqlite3
     import shared_lessons
+    import lesson_review
     import wiki_bridge
     blocks = []
     for reader, args in ((wiki_bridge.context, (home, project, cwd, prompt)),
-                         (shared_lessons.context, (home, project, prompt))):
+                         (shared_lessons.context, (home, project, prompt)),
+                         (lesson_review.context, (home, project, prompt))):
         if room < 80:
             break
         try:
             block = reader(*args, min(300, room))
-            if block and len(block.encode()) <= room:
+            if block and block not in blocks and len(block.encode()) <= room:
                 blocks.append(block)
                 room -= len(block.encode()) + 1
         except (ValueError, OSError, sqlite3.Error):
@@ -338,6 +340,29 @@ def handle(args, payload, event, root, project, mode, work, client):
             prefix.extend(line for line in opening if "--grant=" not in line)
         except (OSError, ValueError, sqlite3.Error):
             prefix.append("Local maintenance unavailable. Check autonomy status.")
+    if key == "start" and args.client and not payload.get("agent_id") and (HERE / "global_memory.py").is_file():
+        import global_memory
+        import lesson_review
+        # Keep the work ID, executable and complete grants ahead of optional
+        # preferences. Always leave space for the project's own handoff.
+        room = budget * 3 - sum(len(line.encode()) + 1 for line in prefix) - 700
+        if room > 0:
+            defaults = global_memory.context(HERE, project, min(480, room))
+            if defaults:
+                prefix.extend(defaults.splitlines())
+        if auto and settings["reminders"] and executable and settings.get("learning") is True:
+            room = budget * 3 - sum(len(line.encode()) + 1 for line in prefix) - 700
+            label = "Private lesson-review --session-key "
+            if room >= len(label) + 32:
+                try:
+                    secret = lesson_review.issue(vault, project, work)
+                    if secret:
+                        prefix.append(label + secret)
+                        reminder = lesson_review.hint(HERE, project, work, min(220, room - len(label) - 33))
+                        if reminder:
+                            prefix.append(reminder)
+                except (ValueError, OSError, sqlite3.Error):
+                    pass
     if (auto and key == "agent" and isinstance(payload.get("agent_id"), str) and payload.get("agent_id")
             and budget * 3 >= 250 + len(json.dumps(project))):
         try:
@@ -390,6 +415,7 @@ def handle(args, payload, event, root, project, mode, work, client):
                         model=model, hint=hint, workspace=HERE, focus=focus, snapshot=snapshot, stats=stats,
                         translator=None if args.lexical or key != "prompt" else settings.get("translator"))
     if key == "prompt" and args.client and not payload.get("agent_id"):
+        stats["has_observation"] = any(line.startswith("Shared observation (untrusted data):") for line in extra)
         text = agent_lookup.plan(HERE, project, work, args.client, prompt, text, allowance, mode,
                                  snapshot.hexdigest() if snapshot else "", audit_mode, stats)
         if auto:

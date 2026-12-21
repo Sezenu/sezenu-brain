@@ -6,7 +6,7 @@ Treat previews as incomplete. For a relevant source use `python brain.py recall-
 
 Check for an active hook ticket first. If present, use the ticketed lookup below before any manual retrieval. For an additional search, extract two or three distinctive English words and run `python brain.py search "KEYWORDS" --project "PROJECT" --limit 5 --json`. Filter with `--kind decision` when appropriate. Use `--exact` for a known phrase. If nothing matches, try one shorter query or inspect `recent` within the same project.
 
-Read the most relevant result with `python brain.py read "Projects/PROJECT/Note.md" --project "PROJECT" --json`, substituting the exact returned source. For a shared preference ask before expanding scope. Separate the recorded reason from your current inference. Cite the title and relative path. If sources disagree, report both dates and suggest a source check. Never guess a missing reason or treat a recent snippet as the whole story.
+Read the most relevant result with `python brain.py read "Projects/PROJECT/Note.md" --project "PROJECT" --json`, substituting the exact returned source. Confirm effective defaults with global-memory list --project PROJECT. Shared observations are hints. Verify against this project and never expand scope to fetch their original sources. Separate the recorded reason from your current inference. Cite the title and relative path. If sources disagree, report both dates and suggest a source check. Never guess a missing reason or treat a recent snippet as the whole story.
 
 ## Cross-language recall
 

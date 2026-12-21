@@ -113,7 +113,14 @@ def private_text(value):
 
 
 def _safe(note):
-    return not private_text(" ".join((note.source, note.title, note.body)))
+    # Slashes are valid in encoded credentials. Split only the vault path
+    # for this check, retaining literal privacy rules on the original path.
+    source = note.source
+    if source.startswith("Projects/"):
+        if _PRIVATE_TERMS and private_term(_fold(_clean(" ".join((source, note.title, note.body))))):
+            return False
+        source = source.replace("/", " ")
+    return not private_text(" ".join((source, note.title, note.body)))
 
 
 def _summary(pool):
@@ -192,13 +199,10 @@ def _records(brain, root, project, event, query, model, focus, translator, excer
         return
     yield from _summary(pool)
     if startup:
-        shared = [n for n in brain.notes(root, brain.check(root / "Notes"))
-                  if n.kind == "preference" and _safe(n)]
-        yield from sorted(shared, key=lambda n: -n.created)[:3]
         yield from [n for n in pool if n.kind == "note"][:4]
 
 
-def _lines(brain, root, project, event, query, model, focus, translator, snapshot, stats):
+def _lines(brain, root, project, event, query, model, focus, translator, snapshot, stats, *, child=False):
     excerpts = {}
     seen = set()
     for note in _records(brain, root, project, event, query, model, focus, translator, excerpts, snapshot, stats):
@@ -216,7 +220,7 @@ def _lines(brain, root, project, event, query, model, focus, translator, snapsho
         if query and note.kind == "handoff":
             label = "Historical · " + label
         yield [note.kind, label, body, _clean(note.source)]
-    if event == "SessionStart" and (root.parent / "extensions.py").is_file():
+    if event == "SessionStart" and not child and (root.parent / "extensions.py").is_file():
         from extensions import shared
         for entry in shared(root, project)[:5]:
             section, text = _clean(entry["section"]), _clean(entry["text"])
@@ -243,7 +247,8 @@ def build(brain, project, event, payload, *, budget=900, model=None, hint="", wo
     root = brain.open_vault(workspace / "Brain", False)
     lines = [HEADER]
     remaining = budget * 3 - len(HEADER.encode())
-    for row in _lines(brain, root, project, event, query, model, focus, translator, snapshot, stats):
+    for row in _lines(brain, root, project, event, query, model, focus, translator, snapshot, stats,
+                      child=bool(payload.get("agent_id"))):
         line = json.dumps(row, ensure_ascii=False)
         cost = len(line.encode()) + 1
         if cost <= remaining:

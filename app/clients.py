@@ -56,7 +56,8 @@ def checked(root, relative):
 
 
 def runtime_files():
-    for filename in ("distill.py", "coverage_report.py", "wiki_bridge.py", "shared_lessons.py",
+    yield "bootstrap.py", (HERE.parent / "bootstrap.py").read_bytes()
+    for filename in ("update.py", "global_memory.py", "lesson_review.py", "distill.py", "coverage_report.py", "wiki_bridge.py", "shared_lessons.py",
                      "integrations.py", "welcome.py", "memory_server.py", "engines.py", "workspaces.py", "vault_library.py", "workspace_tools.py", "index_store.py",
                      "Explorer.html", "capture.py", "release_info.py", "insights.py",
                      "dashboard.py", "evaluate.py", "automation.py", "worklog.py", "continuity.py", "learning.py", "autonomy.py", "maintenance.py", "memory_review.py", "devices.py", "safe_write.py", "agent_lookup.py", "session_import.py", "session_sources.py", "evidence.py", "recall.py",

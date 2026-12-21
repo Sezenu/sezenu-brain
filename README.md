@@ -49,7 +49,13 @@ python brain.py recover --project Atlas --work WORK_ID
 
 [Link a folder](docs/WORKSPACES.md) where you already work. [Bind a guide](docs/ENGINES.md) to that project. A design question can surface a style guide while a release question points to a checklist. Check the cited file before acting.
 
-[Enable wiki excerpts](docs/WIKI.md) for a linked folder, or [share one reviewed lesson](docs/LESSONS.md) with another project. Both are off by default.
+| Memory | What travels |
+| --- | --- |
+| [Global](docs/GLOBAL.md) | Set concise replies once. Override that choice for a project that needs detail. |
+| [Project](docs/PROJECT-MEMORY.md) | Decisions and handoffs stay with their project. [Wiki excerpts](docs/WIKI.md) require permission. |
+| [Reviewed lessons](docs/LESSON-REVIEW.md) | A separate session checks a proposed sentence. Relevant lessons reach all active projects by default. |
+
+To pause broad sharing, run `python brain.py lesson-review policy --disable`. [Single-project grants](docs/LESSONS.md) are independent.
 
 ![Two projects use separate guides. One agent hands off work and another checks the source before approval.](assets/handoff.svg)
 

@@ -1,6 +1,6 @@
 # Share a lesson between projects
 
-A lesson is one observation you write for one existing destination. No project gets access by default. The receiving search and hook see only the approved sentence. They cannot search the source title, path or body through this feature.
+This manual route sends a sentence to one named project after confirmation. [Independent lesson review](LESSON-REVIEW.md) is a separate, default-on route for general observations. Neither route automatically publishes existing notes. The receiving search and hook see only the approved sentence. They cannot search the source title, path or body through this feature.
 
 From the installed workspace, preview the exact text and destination first.
 
