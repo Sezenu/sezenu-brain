@@ -1,12 +1,12 @@
 # Sezenu Brain
 
-**Start a new session without starting over.** Keep decisions, evidence and unfinished work in local Markdown. Any agent that can read files or run commands can use it.
+**A second brain your coding agents share.** It keeps your decisions, your corrections and unfinished work in local Markdown, and hands them to the next session, whichever agent runs it.
 
 ![One assistant saves the reason for a decision. A second assistant retrieves the note and the next action.](assets/cover.svg)
 
-[Install](#install-with-one-prompt) · [First five minutes](#your-first-five-minutes) · [Connect an agent](#connect-an-agent) · [Contribute](#bring-a-case) · [Help](SUPPORT.md)
+[Install](#install-with-one-prompt) · [What it does](#what-it-does) · [First five minutes](#your-first-five-minutes) · [Stay in control](#stay-in-control) · [Connect an agent](#connect-an-agent) · [What is tested](#what-is-tested) · [Help](SUPPORT.md)
 
-Windows / macOS / Linux · Python 3.11+ · [MIT](LICENSE) · [Latest release](https://github.com/Sezenu/sezenu-brain/releases/latest)
+Python 3.11+, no third-party packages, no account · [MIT](LICENSE) · [Latest release](https://github.com/Sezenu/sezenu-brain/releases/latest)
 
 ## Install with one prompt
 
@@ -14,69 +14,72 @@ Paste this into an assistant that can download files and run commands.
 
 > Follow https://raw.githubusercontent.com/Sezenu/sezenu-brain/main/INSTALL.md to install the latest stable Sezenu Brain. Verify the package. Ask which project and client I use. Preview changes and wait for approval before running downloaded code or changing settings. Preserve existing notes and hooks. Check recall in a fresh session.
 
-**Using Codex?** Open the connected folder and review project trust. Check `/hooks` in the CLI or **Settings → Hooks** in Desktop. Review new or changed Sezenu commands after setup or an update. Start a fresh session. [Check automatic recall](docs/HOOKS.md#codex-after-installation-or-an-update).
+**Using Codex?** After setup or an update, review new and changed Sezenu commands in `/hooks` or **Settings → Hooks**. Codex waits for that approval. [Check automatic recall](docs/HOOKS.md#codex-after-installation-or-an-update).
 
-Looking for the Explorer, the graph or the dashboard? They are in [v2.5.1](https://github.com/Sezenu/sezenu-brain/releases/tag/v2.5.1). [Tell us](https://github.com/Sezenu/sezenu-brain/discussions) what you used them for.
+[Manual setup](docs/SETUP.md) · [Update an installation](docs/UPDATE.md) · [Keep existing hooks](docs/CONNECTIONS.md#keep-existing-hooks)
 
-[Manual setup](docs/SETUP.md) · [Already installed?](docs/CARE.md) · [Change a local connection](docs/CONNECTIONS.md#keep-existing-hooks)
+## What it does
+
+After setup the hooks and your agent do the saving. You work as usual.
+
+- **Continues where you stopped.** A new session opens with the last handoff, open tasks and current decisions of that project. After compaction a session gets its own handoff back.
+- **Learns from your corrections.** When you say no and pick something else, the agent saves what it proposed, what you chose and your exact words.
+- **Knows you in every project.** Facts about you live in `Brain/Owner/` and open each session. Everything else stays in its project.
+- **Says who said it.** A note counts as quoting you only if those words are in a prompt you typed in that session. An agent's summary never replaces a note that quotes you.
+- **Finds notes in other languages.** If the first search finds nothing, the hook can ask your agent for an English lookup. No extra model is needed.
+- **Belongs to you.** Plain Markdown files, readable in any editor or in [Obsidian](docs/OBSIDIAN.md). Change agents and keep the memory.
+
+![A correction is saved with the exact words. A session in another project starts with it.](assets/correction.gif)
 
 ## Your first five minutes
 
-Connect a disposable project called **Atlas** during setup, or replace Atlas below with the connected project. Try these requests in order.
+Connect a disposable project called **Atlas**, then try these requests in order.
 
 | Step | What to ask |
 | --- | --- |
-| Personalize | “Ask how I work. Suggest a setup without changing anything.” |
 | Remember | “Save that Atlas uses SQLite because trains lose signal.” |
 | Plan | “Add an Atlas task to test a tunnel crossing.” |
+| Correct | Ask for a file name, then say “no, always use lowercase names with hyphens”. |
 | Start a new session | “Why did Atlas choose SQLite? Show me the source.” |
-| Check the handoff | “What still needs testing? Which project owns it?” |
+| Check yourself | “What does my memory know about me?” |
 
-![A search reveals the note behind a decision.](assets/recall.gif)
-
-## Recover a session
-
-From the installed workspace, find the work ID of a session and inspect [what survived](docs/COVERAGE.md).
+## Stay in control
 
 ```sh
-python brain.py coverage --project Atlas
-python brain.py recover --project Atlas --work WORK_ID
+python brain.py known --project Atlas                      # what the next session will receive
+python brain.py forget "Owner/Dates.md" --project Atlas    # preview, then repeat with --apply
+python brain.py doctor                                     # notes, links and hooks that did not finish
 ```
 
-## One notebook, many projects
-
-[Link a folder](docs/WORKSPACES.md) where you already work. Approve a project guide, and check the cited file before acting.
-
-| Memory | What travels |
-| --- | --- |
-| [Global](docs/GLOBAL.md) | Set concise replies once. Override that choice for a project that needs detail. |
-| [Project](docs/PROJECT-MEMORY.md) | Decisions and handoffs stay with their project. |
-| [You](docs/GUIDE.md#what-memory-knows-about-you) | Notes about you and your corrections reach every project, marked with who said them. |
-
-![Two projects use separate guides. One agent hands off work and another checks the source before approval.](assets/handoff.svg)
-
-## What happens automatically?
-
-| When connected | Default |
-| --- | --- |
-| A session starts | Project context and open work, subject to the client and its permissions |
-| A search finds nothing | Balanced may ask your assistant for an English lookup. No extra model required. |
-| History import and a local query translator | Optional |
-
-Try *Que se passe-t-il quand le réseau tombe ?* against the English note. [Inspect the lookup](docs/AUTOMATION.md#verify-an-english-lookup) to see whether the agent actually searched. [See measured limits](docs/VALIDATION.md)
+- Add `[no-memory]` to a request to keep it out of memory. Mark a note `private: true` to keep it from hooks, lookups and MCP.
+- Sezenu makes no network request unless you turn on release notices. Your agent does send the notes it receives to its own provider. Review [local exclusions](SECURITY.md#local-exclusions) and [what the labels can and cannot prove](SECURITY.md#who-said-a-note) first.
+- Notes are unencrypted local files. `forget` does not reach Git history, backups or provider transcripts.
 
 ## Connect an agent
 
-- **Claude Code and Codex** have [project hooks](docs/HOOKS.md) and [seven skills](skills/README.md). Try `brain-recall` for a decision or `brain-doctor` for a connection check.
-- **Other harnesses** can use [MCP](docs/MCP.md) (read-only unless you allow writes), [client adapters](docs/CONNECTIONS.md), the [CLI](docs/GUIDE.md) or [reviewed exports](docs/WORKFLOWS.md#bring-your-history). Automatic delivery varies by client.
-- **You** can open the Markdown in any editor or in [Obsidian](docs/OBSIDIAN.md).
+| Agent | How |
+| --- | --- |
+| Claude Code, Codex | [Hooks](docs/HOOKS.md) deliver and save automatically, with [seven skills](skills/README.md). Claude Code 2.1.139 or later. |
+| Any MCP client | [Local MCP server](docs/MCP.md), read-only unless you start it with `--write`. |
+| OpenCode, Hermes, Kiro, Antigravity, OpenBot, Pi | [Generated configuration](docs/CONNECTIONS.md#additional-assistants) for reading on request. |
+| Anything that can run a command | [Command line](docs/GUIDE.md) |
 
-![A workday moves from an open task to a recorded handoff.](assets/workday.gif)
+Work in several repositories? [Link each folder](docs/WORKSPACES.md) to its project. Already have history? [Import it](docs/WORKFLOWS.md#bring-your-history) or copy [Claude's own memory](docs/BUILT-IN-MEMORY.md).
 
-Your assistant may send retrieved notes and paths to its provider. Review [local exclusions](SECURITY.md#local-exclusions) before connecting.
+## What is tested
+
+| Part | State in 3.0 |
+| --- | --- |
+| Commands, hooks, update from 2.5.1 on Windows | Tested with real processes |
+| macOS and Linux | Supported by the code, not run natively |
+| Live sessions | A few in Claude Code on Windows. Codex and MCP clients not yet |
+
+[Details and limits](docs/VALIDATION.md) for this and earlier releases.
+
+Looking for the Explorer, the graph or the dashboard? They stay in [v2.5.1](https://github.com/Sezenu/sezenu-brain/releases/tag/v2.5.1). [Tell us](https://github.com/Sezenu/sezenu-brain/discussions) what you used them for.
 
 ## Bring a case
 
-Recreate a situation with fictional data. Share a [missed note](https://github.com/Sezenu/sezenu-brain/issues/1), a [project boundary](https://github.com/Sezenu/sezenu-brain/issues/2) or a [handoff](https://github.com/Sezenu/sezenu-brain/issues/3). [Send a pull request](CONTRIBUTING.md#your-first-case). Keep real prompts and logs local.
+Recreate a situation with fictional data and share a [missed note](https://github.com/Sezenu/sezenu-brain/issues/1), a [project boundary](https://github.com/Sezenu/sezenu-brain/issues/2) or a [handoff](https://github.com/Sezenu/sezenu-brain/issues/3), or [send a pull request](CONTRIBUTING.md#your-first-case). Keep real prompts and logs local.
 
 [Guides](docs/README.md) · [Discussions](https://github.com/Sezenu/sezenu-brain/discussions) · [Report a bug](https://github.com/Sezenu/sezenu-brain/issues/new?template=bug.yml) · [Changes](CHANGELOG.md)
