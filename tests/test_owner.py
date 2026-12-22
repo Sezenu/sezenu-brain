@@ -214,3 +214,47 @@ class PrivateFromAgents(Owned):
         self.assertIn("Left out 1 private note.", refused.stderr)
         self.assertIn("heron", self.cli("read", source, "--project", "Harbor").stdout)
         self.assertIn("Lantern", self.cli("recent", "--project", "Harbor").stdout)
+
+
+class BuiltinImport(Owned):
+    def memory(self, name, kind, body, more=""):
+        folder = self.users / "claude" / "projects" / re.sub("[^A-Za-z0-9]", "-", str(self.target)) / "memory"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(f"---\nname: {name[:-3]}\n{more}metadata:\n  type: {kind}\n---\n\n{body}\n",
+                                   encoding="utf-8")
+        return folder / name
+
+    def switch(self, value="import"):
+        subprocess.check_call([sys.executable, "-I", "-B", str(Path(brain.__file__).parents[1] / "start.py"), "policy",
+                               str(self.home), "--project", "Harbor", "--builtin-memory", value], stdout=subprocess.DEVNULL)
+
+    def copies(self):
+        return sorted(p.relative_to(self.vault).as_posix() for p in self.vault.rglob("*.md")
+                      if "Origin: Claude auto memory" in p.read_text(encoding="utf-8"))
+
+    def test_copies_feedback_and_user_files_only_when_switched_on(self):
+        feedback = self.memory("pier-style.md", "feedback", "Paint piers violet. See [[tides]].")
+        self.memory("about-me.md", "user", "Prefers short answers.")
+        self.memory("tides.md", "project", "Tide work is ongoing.")
+        self.memory("hidden.md", "user", "Keeps a diary.", "private: true\n")
+        before = {p.name: p.read_bytes() for p in feedback.parent.iterdir()}
+        self.hook()
+        self.assertEqual(self.copies(), [])
+        self.switch()
+        self.hook(session="two", client="codex")
+        self.assertEqual(self.copies(), [])
+        text = self.hook(session="three")
+        self.assertEqual(self.copies(), ["Owner/about-me.md", "Projects/Harbor/pier-style.md"])
+        self.assertIn("Prefers short answers. Origin: Claude auto memory, about-me.md (agent's summary)", text)
+        self.assertIn('"preference · agent\'s summary", "pier-style"', text)
+        self.assertEqual(before, {p.name: p.read_bytes() for p in feedback.parent.iterdir()})
+        self.cli("doctor")
+        # A changed file updates an untouched copy. An edited copy is left alone.
+        self.memory("pier-style.md", "feedback", "Paint piers green.")
+        self.memory("about-me.md", "user", "Prefers long answers.")
+        mine = self.vault / "Owner" / "about-me.md"
+        mine.write_text(mine.read_text(encoding="utf-8") + "\nMy own addition.\n", encoding="utf-8")
+        self.hook(session="four")
+        self.assertIn("green", (self.vault / "Projects/Harbor/pier-style.md").read_text(encoding="utf-8"))
+        self.assertIn("short answers", mine.read_text(encoding="utf-8"))
+        self.assertEqual(len(self.copies()), 2)
