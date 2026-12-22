@@ -312,7 +312,7 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
         tags.append(tag)
         volatile |= row[0] in ("task", "handoff", "decision")
     context = "\n".join(lines)
-    info = dict(mode=mode, semantic=stats.get("semantic", 0), translated=stats.get("translated", 0),
+    info = dict(mode=mode, translated=stats.get("translated", 0),
                 original=stats.get("original", 0), conflicts=stats.get("conflicts", 0),
                 related=stats.get("related", 0), diverse=stats.get("diverse", 0), duplicates=duplicates,
                 dropped=dropped, delivered=len(tags), bytes=len(context.encode()), budget=limit,

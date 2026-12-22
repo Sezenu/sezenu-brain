@@ -1,8 +1,6 @@
 """Single retrieval contract for direct queries, optional rewrites and hook evidence."""
 from pathlib import Path
 import json
-import re
-import sqlite3
 
 import brain
 import lexical
@@ -38,44 +36,12 @@ def rewrite(text, model):
     return ""
 
 
-def dense(pool, queries, model, root, project, hook):
-    import semantic
-    import vector_index
-    # A populated cache is matched only against the current eligible pool.
-    indexed = vector_index.lookup(root, project, model, pool, queries, hook=hook)
-    if indexed is not None:
-        return indexed
-    if not pool:
-        return []
-    _, profile, _ = vector_index.identity(model)
-    documents = []
-    for n in pool:
-        for _, piece, text in vector_index.windows(n):
-            documents.append((n, piece, text))
-            if hook and len(documents) >= 64:
-                break
-        if hook and len(documents) >= 64:
-            break
-    if not documents:
-        return []
-    texts = [("passage: " if profile == "e5" else "") + text for _, _, text in documents]
-    texts.extend(("query: " if profile == "e5" else "") + q for q in queries)
-    vectors = semantic._encode(model, texts)
-    best = {}
-    for i, (n, piece, _) in enumerate(documents):
-        score = max(semantic._similarity(vectors, i, len(documents) + j) for j in range(len(queries)))
-        if n.source not in best or score > best[n.source][0]:
-            best[n.source] = score, n, piece
-    return sorted(best.values(), key=lambda row: -row[0])
-
-
 def archived(note):
     """Imported library material. Live project notes come before it."""
     return note.source.startswith("Library/")
 
 
-def search(pool, query, *, root, project=None, english="", translator=None, model=None,
-           strict=False, limit=5):
+def search(pool, query, *, root, english="", translator=None, strict=False, limit=5):
     """Return (score, note, winning excerpt, evidence) tuples, with source deduplication."""
     import recall
     if not pool or not query.strip() or (strict and recall.suppressed(query)):
@@ -115,33 +81,8 @@ def search(pool, query, *, root, project=None, english="", translator=None, mode
         matches = lexical.rank(pool, variant, strict=strict, root=root, limit=wide)
         for i, (score, note, passage) in enumerate(matches):
             strength = score / max(matches[0][0], .001)
-            if model or len(variants) > 1:
+            if len(variants) > 1:
                 strength /= 1 + .25 * i  # Rank fusion. A single list keeps its real gaps.
             add(note, passage, strength, "English" if j else "Original")
-    if model and not identifiers and (not strict or len(query) <= 1500):
-        from vector_index import identity
-        try:
-            profile = identity(model)[1]
-            ranked = dense(pool, variants, model, root, project, strict)
-            for i, (score, note, passage) in enumerate(ranked[:max(5, limit)]):
-                score = float(score)
-                baseline = .78 if profile == "e5" else .60
-                gap = .012 if profile == "e5" else .04
-                runner = ranked[1][0] if len(ranked) > 1 else 0
-                if note.source not in scores:
-                    if strict:
-                        if i or score < baseline or score - runner < gap:
-                            continue
-                        if len(ranked) == 1 and score < baseline + .05:
-                            continue
-                    elif score < (.74 if profile == "e5" else .35):
-                        continue
-                elif score < (.74 if profile == "e5" else .35):
-                    continue
-                add(note, passage, (1.05 if i == 0 else .60) * score / (1 + .3*i),
-                    f"Vector {score:.3f}")
-        except (ValueError, OSError, RuntimeError, ImportError, sqlite3.Error):
-            if not strict:
-                raise
     ordered = sorted(scores.values(), key=lambda row: (archived(row[1]), -row[0]))
     return [(score, n, piece, " + ".join(why)) for score, n, piece, why, _ in ordered[:limit]]

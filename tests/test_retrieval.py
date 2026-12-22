@@ -10,13 +10,6 @@ from unittest.mock import patch, Mock
 import brain
 import recall
 import retrieval
-import semantic
-import vector_index
-
-try:
-    import numpy as np
-except ImportError:
-    np = None
 
 
 class RetrievalContracts(unittest.TestCase):
@@ -25,8 +18,6 @@ class RetrievalContracts(unittest.TestCase):
         self.root = brain.open_vault(self.home / "Brain", True)
         self.folder = self.root / "Projects" / "Study"
         self.folder.mkdir()
-        self.model = self.home / "encoder"
-        self.model.mkdir()
 
     def save(self, name, body):
         (self.folder / (name + ".md")).write_text("# " + name + "\n\n" + body, encoding="utf8")
@@ -61,33 +52,6 @@ class RetrievalContracts(unittest.TestCase):
             self.assertNotIn("Monday", raw)
             module.Llama.return_value.create_chat_completion.return_value = {"choices":[]}
             self.assertIn("Monday", query("clinic opens"))
-
-    @unittest.skipUnless(np is not None, "Vector cache tests need optional NumPy")
-    def test_cache_invalidation_and_late_passage(self):
-        def encode(model, texts):
-            return np.array([[1, 0] if "orchid" in t or "蘭" in t else [0, 1] for t in texts], dtype="<f4")
-        self.save("Garden", "Rainfall patterns. " * 300 + "\n\nThe orchid needs indirect light.")
-        self.save("Other", "Field work")
-        self.save("Private", "password: do not index")
-        with patch.object(semantic, "_encode", side_effect=encode):
-            def build():
-                return vector_index.build(self.root, "Study", self.model)
-            def ask():
-                return recall.build(brain, "Study", "UserPromptSubmit", {"prompt": "蘭の世話"},
-                                    workspace=self.home, model=self.model)
-            self.assertEqual(build()["notes"], 2)
-            self.assertEqual(build()["encoded"], 0)
-            self.assertIn("indirect light", ask())
-            self.save("Garden", "The orchid needs shade.")
-            self.assertIn("needs shade", ask())
-            self.assertNotIn("indirect light", ask())
-            self.assertEqual(build()["encoded"], 1)
-            (self.model / "config.json").write_text("{}")
-            self.assertIn("needs shade", ask())
-            self.assertGreater(build()["encoded"], 0)
-            (self.folder / "Garden.md").unlink()
-            self.assertFalse(ask())
-            self.assertGreater(build()["removed"], 0)
 
     def test_parallel_language_aliases(self):
         # The same file format supports either direction without a bundled translation table.

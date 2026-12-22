@@ -1,12 +1,31 @@
-"""Local workspaces. Folder routes, approved engine guides and library scope are independent."""
+"""Local workspaces. Folder routes, approved project guides and library scope are independent."""
+import hashlib
 import json
 import os
 from pathlib import Path
+import stat
 
 import automation
 import brain
-import engines
 import vault_library
+from vault_library import _name, _relative, _root
+
+GUIDE_BYTES = 64 * 1024
+
+
+def _read(base, relative, pin=None):
+    """A reviewed guide and its digest. A changed file is not delivered."""
+    path = base / _relative(relative)
+    _root(path.parent)
+    info = brain.check(path).lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > GUIDE_BYTES:
+        raise ValueError("Expected a single regular file up to 64 KiB.")
+    with path.open("rb") as stream:
+        data = stream.read(GUIDE_BYTES + 1)
+    digest = hashlib.sha256(data).hexdigest()
+    if len(data) != info.st_size or (pin is not None and digest != pin):
+        raise ValueError("Content changed. Review the guide again.")
+    return data.decode("utf-8-sig"), digest
 
 
 def path(home):
@@ -30,27 +49,21 @@ def rules(home,project):
     source=entry.get("rules")
     if not source or not enabled(home,project):
         raise ValueError("No active rules for this project.")
-    base=engines._root(Path(source["root"]))
-    current = automation.identify(home,engines._root((base/source["file"]).parent))
+    base=_root(Path(source["root"]))
+    current = automation.identify(home,_root((base/source["file"]).parent))
     if base not in roots(home,project) or not current or current[0]!=base or current[1].casefold()!=project.casefold():
         raise ValueError("Rules no longer belong to a linked folder.")
-    return engines._read(base,source["file"],source["pin"])[0]
+    return _read(base,source["file"],source["pin"])[0]
 
 
 def catalog(home,project):
-    _,entries=engines._registry(home)
-    names=sorted(name for name,entry in entries.items() if project.casefold() in entry["projects"])
-    row=settings(home,project)
-    messages=[]
-    if row.get("rules"):
-        try:
-            rules(home,project)
-            messages.append("Project guide available. Read workspace rules --project="+json.dumps(project))
-        except (OSError,ValueError):
-            messages.append("Project guide changed or unavailable. Review before use.")
-    if names:
-        messages.append("Bound engines: "+", ".join(names[:8])+". Select with @engine:name.")
-    return messages
+    if not settings(home,project).get("rules"):
+        return []
+    try:
+        rules(home,project)
+    except (OSError,ValueError):
+        return ["Project guide changed or unavailable. Review before use."]
+    return ["Project guide available. Read workspace rules --project="+json.dumps(project)]
 
 
 def register(commands):
@@ -61,10 +74,9 @@ def register(commands):
     p.add_argument("--status",choices=("active","paused","archived"))
     p.add_argument("--rules",type=Path)
     p.add_argument("--clear-rules",action="store_true")
-    p.add_argument("--library",type=engines._name)
+    p.add_argument("--library",type=_name)
     p.add_argument("--path",help="Explicit relative folder in the snapshot, or . for the entire collection.")
     p.add_argument("--cwd",type=Path,default=Path.cwd())
-    p.add_argument("--prompt",default="")
     p.add_argument("--approve",action="store_true")
 
 
@@ -77,7 +89,7 @@ def run(root,args):
         print(json.dumps(dict(workspaces=registry,routes=automation.routes(home)),indent=2))
         return
     if args.action=="explain":
-        mapping=automation.identify(home,engines._root(args.cwd.absolute()))
+        mapping=automation.identify(home,_root(args.cwd.absolute()))
         if not mapping:
             print("No mapped project.")
             return
@@ -104,16 +116,16 @@ def run(root,args):
             if not args.approve or args.rules.suffix.lower()!=".md":
                 raise ValueError("Review and approve a Markdown guide with --approve.")
             file=args.rules.absolute()
-            link=automation.identify(home,engines._root(file.parent))
+            link=automation.identify(home,_root(file.parent))
             if not link or link[1]!=project:
                 raise ValueError("Link the project containing the guide first.")
             relative=file.relative_to(link[0]).as_posix()
-            _,pin=engines._read(link[0],relative)
+            _,pin=_read(link[0],relative)
             row["rules"]=dict(root=str(link[0]),file=relative,pin=pin)
     if args.action in ("mount","unmount"):
         if not args.library or not args.path:
             raise ValueError("Specify --library and an explicit --path.")
-        target="" if args.path=="." else engines._relative(args.path)
+        target="" if args.path=="." else _relative(args.path)
         entries=[e for e in row["libraries"] if (e["name"],e["section"])!=(args.library,target)]
         if args.action=="unmount" and len(entries)==len(row["libraries"]):
             raise ValueError("Unknown mount. Use the exact name and path from workspace show.")
@@ -131,6 +143,4 @@ def run(root,args):
     result=dict(row,folders=[str(r) for r in roots(home,project)])
     if enabled(home,project):
         result["catalog"]=catalog(home,project)
-        if args.action=="explain":
-            result["route"]=engines.context(home,project,args.cwd.absolute(),args.prompt,1024)
     print(json.dumps(result,indent=2))

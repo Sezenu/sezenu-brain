@@ -98,8 +98,7 @@ def lookup(project, name, args):
             sys.path.insert(0, str(SCRIPT.parent))
             try:
                 import retrieval
-                results = retrieval.search(pool, args["query"], root=root, project=project,
-                                           limit=args.get("limit", 5))
+                results = retrieval.search(pool, args["query"], root=root, limit=args.get("limit", 5))
                 pool = [n for _, n, _, _ in results]
                 excerpts = {n.source: part for _, n, part, _ in results}
             finally:

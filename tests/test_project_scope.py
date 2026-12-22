@@ -18,7 +18,6 @@ class ProjectScopeTests(unittest.TestCase):
         self.home = Path(self.enterContext(TemporaryDirectory()))
         with redirect_stdout(StringIO()):
             self.root = brain.open_vault(self.home / "Brain", True)
-        (self.home / "extensions.py").touch()
 
     def save(self, title, body, project="Atlas", kind="preference"):
         return brain.save_note(self.root, project=project, title=title, body=body, kind=kind)["source"]
@@ -48,21 +47,6 @@ class ProjectScopeTests(unittest.TestCase):
         self.assertIn("Never allow amber release", text)
         self.assertTrue(stats["conflicts"])
         self.assertFalse(stats["strong"])
-
-    def test_profile_approval_is_exact_and_startup_only(self):
-        data = {"projects": ["Atlas"], "entries": [
-            {"section": "Style", "text": "Use compact legends"},
-            {"section": "People", "text": "Excluded entry"},
-            {"section": "Style", "text": "[no-memory] Hidden entry"}]}
-        (self.root / ".personal.json").write_text(json.dumps(data), encoding="utf8")
-        startup = self.build()
-        self.assertIn("Use compact legends", startup)
-        self.assertNotIn("Excluded entry", startup)
-        self.assertNotIn("Hidden entry", startup)
-        child = recall.build(brain, "Atlas", "SessionStart", {"agent_id": "child"}, workspace=self.home)
-        for text in (child, self.build(project="Atlas Beta"), self.build("SubagentStart", "compact legends"),
-                     self.build("UserPromptSubmit", "compact legends")):
-            self.assertNotIn("Use compact legends", text)
 
     def test_archive_query_uses_project_and_opt_out_precedes_lookup(self):
         note = brain.Note("Library/Manual/entry.md", "Archive", "note", 1, "Amber palette reference")

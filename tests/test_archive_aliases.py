@@ -17,7 +17,7 @@ class ArchiveAliases(unittest.TestCase):
             pin = lib.write_index(stage, [["decision.md", "Lighting", body, 1]],
                                   {"decision.md": ["lumière secours", "secret=hidden", "do not remember"]})
             mount = {"name": "atlas", "section": "", "index": pin}
-            with patch.object(lib, "mounts", return_value=[mount]), patch.object(lib.engines, "_root", return_value=stage):
+            with patch.object(lib, "mounts", return_value=[mount]), patch.object(lib, "_root", return_value=stage):
                 rows = lib.records(stage / "Brain", "Atlas", "lumière secours")
                 self.assertEqual(len(rows), 1)
                 self.assertEqual(rows[0].search_aliases, ("lumière secours",))

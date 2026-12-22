@@ -15,7 +15,6 @@ import automation
 import brain
 import connections
 import continuity
-import devices
 import evidence
 import recall
 import safe_write
@@ -31,36 +30,6 @@ class ReleaseTests(unittest.TestCase):
         self.enterContext(redirect_stdout(io.StringIO()))
         start.install(self.home)
         self.folder, _ = brain.ensure_project(self.root, "Atlas")
-
-    def test_exchange_and_conflict(self):
-        shared = self.tmp/"Shared"
-        shared.mkdir()
-        path = self.folder/"item.md"
-        path.write_text("First")
-        def exchange(token=None):
-            return devices.exchange(self.root, "Atlas", shared, token)
-        preview = exchange()
-        self.assertFalse(list(shared.iterdir()))
-        exchange(preview["preview"])
-        remote = shared/"Sezenu-Atlas"/"item.md"
-        self.assertEqual(remote.read_text(), "First")
-        remote.write_text("Second")
-        exchange(exchange()["preview"])
-        self.assertEqual(path.read_text(), "Second")
-        path.write_text("Three")
-        plan = exchange()
-        remote.write_text("Four")
-        with self.assertRaises(ValueError):
-            exchange(plan["preview"])
-        self.assertEqual(exchange()["changes"][0]["action"], "conflict")
-        with self.assertRaises(ValueError):
-            exchange(exchange()["preview"])
-        self.assertEqual(remote.read_text(), "Four")
-        remote.unlink()
-        self.assertEqual(exchange()["changes"][0]["action"], "missing")
-        path.write_text("[no-memory] private")
-        with self.assertRaises(ValueError):
-            exchange()
 
     def test_racing_edit_preserved(self):
         path = self.tmp / "prior"

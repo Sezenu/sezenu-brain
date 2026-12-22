@@ -13,16 +13,45 @@ import tempfile
 
 import automation
 import brain
-import engines
 import lexical
 import recall
 
 MAX_FILES = 5000
 MAX_BYTES = 64 * 1024**2
 LIMIT = 65536
+NAME = re.compile(r"[a-z][a-z0-9_-]{0,47}")
 OPAQUE = re.compile(r"[a-zA-Z0-9_+/=-]{32,}")
 CONTACT = re.compile(r"https?://\S+|[\w.+-]+@[\w.-]+|(?:[A-Za-z]:[\\/]|/(?:Users|home)/)\S+|(?:\+?\d[ .()\-]*){10,}", re.I)
 PRIVATE = re.compile(r'(?im)^[ "\x27]*(?:visibility|status|private)["\x27]*\s*:\s*["\x27]?(?:private|true|secret|excluded|rejected|archived|superseded)\b')
+
+
+def _name(value):
+    if not isinstance(value, str) or not NAME.fullmatch(value):
+        raise ValueError("Use a lowercase collection ID, e.g. editorial-notes.")
+    return brain.component(value)
+
+
+def _root(path):
+    if not path.is_absolute() or ".." in path.parts or str(path).startswith(("//", "\\\\")):
+        raise ValueError("Use an absolute local directory without traversal.")
+    for part in reversed([path, *path.parents]):
+        info = part.lstat()
+        if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError("Directories must be real directories without links.")
+    return path
+
+
+def _relative(value):
+    if not isinstance(value, str) or len(value) > 240:
+        raise ValueError("Invalid archive path.")
+    # Only known project skill directories may have a hidden first segment.
+    parts = value.split("/")
+    if len(parts) >= 4 and parts[0] in (".agents", ".claude") and parts[1] == "skills":
+        parts = parts[1:]
+    for part in parts:
+        if brain.component(part) != part or "~" in part or not part.isprintable():
+            raise ValueError("Use visible, portable path segments.")
+    return value
 
 
 def sha(data):
@@ -254,8 +283,8 @@ def project_text(raw, rel, mtime, *, labels=None):
 
 
 def inventory(home, label, folder, approval=None):
-    label = engines._name(label)
-    source = engines._root(folder.expanduser().absolute())
+    label = _name(label)
+    source = _root(folder.expanduser().absolute())
     if source.is_relative_to(home) or home.is_relative_to(source) or source in (Path.home(),Path(source.anchor)):
         raise ValueError("Choose a dedicated, separate local Markdown folder.")
     parent = brain.check(home/"Libraries")
@@ -278,7 +307,7 @@ def inventory(home, label, folder, approval=None):
         aliases = {}
         for rel,(digest,mtime) in items.items():
             path = source/rel
-            engines._root(path.parent)
+            _root(path.parent)
             data = read(path,brain.MAX_BYTES)
             if sha(data)!=digest:
                 raise ValueError("Changed Markdown. Preview again.")
@@ -302,9 +331,9 @@ def inventory(home, label, folder, approval=None):
 
 
 def verify(home,label):
-    base=engines._root(brain.check(home/"Libraries")/engines._name(label))
+    base=_root(brain.check(home/"Libraries")/_name(label))
     data=json.loads(read(base/"manifest.json",16*1024**2))
-    copies=manifest(engines._root(base/"originals"))
+    copies=manifest(_root(base/"originals"))
     index=index_hash(base/"lookup.sqlite3")
     return dict(files=len(copies), exact=(set(copies)==set(data["files"]) and
                 all(copies[k][0]==data["files"][k][0] for k in copies)), index=index==data["index"],
@@ -312,13 +341,13 @@ def verify(home,label):
 
 
 def binding(home,label,path):
-    base=engines._root(brain.check(home/"Libraries")/engines._name(label))
-    section=engines._relative(path) if path!="." else ""
-    folder=engines._root(base/"originals")
+    base=_root(brain.check(home/"Libraries")/_name(label))
+    section=_relative(path) if path!="." else ""
+    folder=_root(base/"originals")
     for part in section.split("/") if section else ():
         if part not in {p.name for p in folder.iterdir()}:
             raise ValueError("Use the exact folder spelling from the archive.")
-        folder=engines._root(folder/part)
+        folder=_root(folder/part)
     checked=verify(home,label)
     if not checked["exact"] or not checked["index"]:
         raise ValueError("Collection changed. Take a fresh snapshot.")
@@ -394,7 +423,7 @@ def records(root,project,query="",source=None,*,exact=False):
         if source and not source.startswith("Library/"+label+"/"):
             continue
         try:
-            base=engines._root(brain.check(home/"Libraries")/engines._name(label))
+            base=_root(brain.check(home/"Libraries")/_name(label))
             path=base/"lookup.sqlite3"
             pin=index_hash(path)
         except (ValueError, OSError):
@@ -459,7 +488,7 @@ def records(root,project,query="",source=None,*,exact=False):
 def register(commands):
     p=commands.add_parser("library",help="Preview, copy or verify an offline Markdown library.")
     p.add_argument("action",choices=("import","verify"))
-    p.add_argument("name",type=engines._name)
+    p.add_argument("name",type=_name)
     p.add_argument("--source",type=Path)
     p.add_argument("--apply",metavar="PREVIEW_ID")
 
