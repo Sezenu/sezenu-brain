@@ -264,6 +264,22 @@ def _similarity(a, b):
 
 
 def select(pool, query, ranked, limit=3):
+    """Select from live notes first. The archive fills only the places they leave empty."""
+    pool = list(pool)
+    old = [n for n in pool if n.source.startswith("Library/")]
+    if not old or len(old) == len(pool):
+        return _select(pool, query, ranked, limit)
+    chosen, stats = _select([n for n in pool if not n.source.startswith("Library/")], query,
+                            [r for r in ranked if not r[1].source.startswith("Library/")], limit)
+    rest, more = _select(old, query, [r for r in ranked if r[1].source.startswith("Library/")], limit - len(chosen))
+    if not chosen:
+        return rest, more
+    for key in ("conflicts", "related", "diverse"):
+        stats[key] += more[key]
+    return chosen + rest, stats
+
+
+def _select(pool, query, ranked, limit=3):
     """Return original triples in selection order plus confidence and selection counts.
 
     Input scores need only be positive and comparable within this query. The

@@ -69,6 +69,11 @@ def dense(pool, queries, model, root, project, hook):
     return sorted(best.values(), key=lambda row: -row[0])
 
 
+def archived(note):
+    """Imported library material. Live project notes come before it."""
+    return note.source.startswith("Library/")
+
+
 def search(pool, query, *, root, project=None, english="", translator=None, model=None,
            strict=False, limit=5):
     """Return (score, note, winning excerpt, evidence) tuples, with source deduplication."""
@@ -96,6 +101,8 @@ def search(pool, query, *, root, project=None, english="", translator=None, mode
     if (english and not recall.suppressed(english) and english.casefold() != query.casefold()
             and not lexical.topicless(english) and not (lexical.identifiers(english) - lexical.identifiers(query))):
         variants.append(english)
+    # Rank everything, so that archive matches cannot push a live note out of the list.
+    wide = len(pool) if any(map(archived, pool)) else max(limit, 12)
     scores = {}
     def add(note, passage, strength, channel):
         row = scores.setdefault(note.source, [0., note, passage, [], 0.])
@@ -105,7 +112,7 @@ def search(pool, query, *, root, project=None, english="", translator=None, mode
             row[4] = strength
             row[2] = passage
     for j, variant in enumerate(variants):
-        matches = lexical.rank(pool, variant, strict=strict, root=root, limit=max(limit, 12))
+        matches = lexical.rank(pool, variant, strict=strict, root=root, limit=wide)
         for i, (score, note, passage) in enumerate(matches):
             strength = score / max(matches[0][0], .001)
             if model or len(variants) > 1:
@@ -136,5 +143,5 @@ def search(pool, query, *, root, project=None, english="", translator=None, mode
         except (ValueError, OSError, RuntimeError, ImportError, sqlite3.Error):
             if not strict:
                 raise
-    ordered = sorted(scores.values(), key=lambda row: -row[0])
+    ordered = sorted(scores.values(), key=lambda row: (archived(row[1]), -row[0]))
     return [(score, n, piece, " + ".join(why)) for score, n, piece, why, _ in ordered[:limit]]
