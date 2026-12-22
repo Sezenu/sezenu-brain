@@ -181,25 +181,7 @@ def save(root, args):
         body += f"## Next\n\n{args.next}"
     else:
         title, kind, body, links = args.title, args.kind, args.body, args.link
-    similar = []
-    if kind == "decision" and args.project:
-        folder = project_folder(root, args.project)
-        current = current_decisions(root, folder) if folder.is_dir() else {}
-        replaced = getattr(args, "replaces", None)
-        if replaced:
-            if replaced not in current:
-                raise ValueError("Select a current decision in this project.")
-            body = f"Supersedes: [[{replaced[:-3]}]]\n\n" + body
-        elif not body.startswith("Supersedes: [["):
-            similar = related_decisions(list(current.values()), title, body)
-    elif getattr(args, "replaces", None):
-        raise ValueError("Only a project decision can replace another one.")
-    if getattr(args, "alias", []):
-        aliases = list(dict.fromkeys(args.alias))
-        if len(aliases) > 12 or any(len(a) > 80 or "|" in a for a in aliases):
-            raise ValueError("Use at most twelve short aliases without the pipe character.")
-        body += "\n\nAliases: " + " | ".join(aliases)
-    work = getattr(args, "work_id", None)
+    said, quote, work = "agent", getattr(args, "quote", None), getattr(args, "work_id", None)
     if work:
         import worklog
         if not args.project:
@@ -207,9 +189,42 @@ def save(root, args):
         worklog.validate(args.project, work)
         if root.resolve() != Path(__file__).resolve().parent / "Brain" or worklog.muted(root.parent, work):
             raise ValueError("Use an active installation with memory enabled.")
+    chain = re.match(r"Supersedes: \[\[[^\]\n]*\]\]\n+", body)
+    supersedes, body = (chain[0], body[chain.end():]) if chain else ("", body)
+    if quote:
+        if work:
+            import owner
+            said = "owner" if owner.verify(root.parent, work, quote) else "agent"
+        marked = "Owner's words" if said == "owner" else "Reported words, not verified"
+        body = f'{marked}: "{quote}"\n\n{body}'
+    similar, kept = [], None
+    replaced = getattr(args, "replaces", None)
+    if replaced:
+        current = current_in(root, args.project)
+        if replaced not in current or not may_replace(kind, current[replaced].kind):
+            raise ValueError("Select a current decision, preference or choice in the same folder. "
+                             "A plain note replaces only a plain note.")
+        if current[replaced].said == "owner" and said != "owner":
+            kept = replaced
+        else:
+            supersedes = f"Supersedes: [[{replaced[:-3]}]]\n\n"
+    elif kind == "decision" and args.project and not supersedes:
+        folder = project_folder(root, args.project)
+        current = current_decisions(root, folder) if folder.is_dir() else {}
+        similar = related_decisions(list(current.values()), title, body)
+    body = supersedes + body
+    if getattr(args, "alias", []):
+        aliases = list(dict.fromkeys(args.alias))
+        if len(aliases) > 12 or any(len(a) > 80 or "|" in a for a in aliases):
+            raise ValueError("Use at most twelve short aliases without the pipe character.")
+        body += "\n\nAliases: " + " | ".join(aliases)
     result = save_note(root, project=args.project, title=title, kind=kind,
-                       body=body, links=links, now=now)
+                       body=body, links=links, now=now, said=said)
     print(f"Saved: {result['source']}")
+    if quote and said != "owner":
+        print("The quote is not in a prompt typed in this session, so this is saved as an agent's summary.")
+    if kept:
+        print(f"The owner's words stay current: {kept}. This note is kept beside them as an agent's summary.")
     for note in similar:
         print(f"Still current on a similar topic: {note.source} ({(timestamp(note) or '')[:10]}). If the new decision "
               f"replaces it, run: supersede --project {json.dumps(args.project, ensure_ascii=False)} "
@@ -230,6 +245,13 @@ def save(root, args):
                     if last:
                         print(f"Warning: saved, but this session still counts as unsaved ({error}). "
                               "Do not save it again.", file=sys.stderr)
+
+
+def current_in(root, project):
+    """Current notes that a new note may replace."""
+    folder = project_folder(root, project)
+    pool = current_notes(list(notes(root, folder))) if folder.is_dir() else []
+    return {n.source: n for n in pool if n.kind in REPLACEABLE}
 
 
 def current_decisions(root, folder):
@@ -257,6 +279,8 @@ def supersede(root, args):
     new, old = current.get(args.new), current.get(args.old)
     if not new or not old or new is old or old.created > new.created or new.body.startswith("Supersedes: "):
         raise ValueError("Name two current decisions of this project, the later one as --new.")
+    if old.said == "owner" and new.said != "owner":
+        raise ValueError("The older decision holds the owner's words. An agent's summary cannot replace it.")
     path = check(root / new.source)
     original = path.read_bytes()
     text = decode(original).replace("\r\n", "\n")
@@ -268,10 +292,10 @@ def supersede(root, args):
     print(f"Current: {new.source}\nReplaced, kept as history: {old.source}")
 
 
-def save_note(root, *, project, title, kind, body, links=(), now=None):
+def save_note(root, *, project, title, kind, body, links=(), now=None, said="agent"):
     """Save one note and return its vault-relative source."""
     now = now or datetime.now(timezone.utc)
-    header = f"# {title}\n\nKind: {kind}  \nCreated: {now.isoformat()}  \n"
+    header = f"# {title}\n\nKind: {kind}  \nCreated: {now.isoformat()}  \nSaid: {said}  \n"
     if project:
         folder, link = ensure_project(root, project)
         header += link
@@ -349,6 +373,16 @@ class Note:
     search_aliases: tuple[str, ...] = ()
     properties: str = ""
     private: str = ""
+    said: str = ""
+
+
+def voice(note):
+    return "owner's words" if note.said == "owner" else "agent's summary"
+
+
+def label(note):
+    """The kind field of a delivered row: what it is and who said it."""
+    return f"{note.kind} · {voice(note)}"
 
 
 def private_mark(text):
@@ -365,7 +399,7 @@ def private_mark(text):
     return ""
 
 
-_META = re.compile(r"# [^\n]+\n\nKind: (\w+) *\nCreated: (\S+) *\n(?:(?:Project|Home): \[\[.*?\]\]\n)?")
+_META = re.compile(r"# [^\n]+\n\nKind: (\w+) *\nCreated: (\S+) *\n(?:Said: (\w+) *\n)?(?:(?:Project|Home): \[\[.*?\]\]\n)?")
 
 
 def _property_aliases(block):
@@ -395,7 +429,7 @@ def read_note(root, path, audit=None):
         audit.record(path.relative_to(root).as_posix(), text)
     heading = re.search(r"^# +(.+)$", text, re.M)
     title = heading[1].strip() if heading else path.stem
-    kind, created = "note", info.st_mtime
+    kind, created, said = "note", info.st_mtime, ""
     meta = _META.match(text)
     task_id, labels, properties = None, (), ""
     private = private_mark(text)
@@ -410,6 +444,7 @@ def read_note(root, path, audit=None):
         text = text[meta.end():].strip()
     elif meta:
         kind = meta[1] if meta[1] in KINDS else "note"
+        said = "owner" if meta[3] == "owner" else ""
         body_start = meta.end()
         if meta[1] in ("task", "completion") and path.parent.parent == root / "Projects":
             identity = re.match(r"Task ID: ([a-f0-9]{12})(?:\n|$)", text[meta.end():])
@@ -430,8 +465,12 @@ def read_note(root, path, audit=None):
             labels = (path.stem[:200],)
         if heading and not heading.start():
             text = text[heading.end():].strip()
+        # The owner may write or edit their own files. A line near the top says so.
+        claim = re.search(r"(?im)^said:[ \t]*owner[ \t]*(?:\n|$)", text[:400])
+        if claim and path.relative_to(root).parts[0] == "Owner":
+            said, text = "owner", (text[:claim.start()] + text[claim.end():]).strip()
     return Note(path.relative_to(root).as_posix(), title, kind, created, text, task_id,
-                search_aliases=labels, properties=properties, private=private or private_mark(text))
+                search_aliases=labels, properties=properties, private=private or private_mark(text), said=said)
 
 
 class Audit:
@@ -556,16 +595,31 @@ def projects(root):
         print("No projects.")
 
 
+REPLACEABLE = ("decision", "preference", "choice", "note")
+
+
+def scope(source):
+    """The folder within which one note can replace another."""
+    return source.split("/")[:1 if source.startswith("Owner/") else 2]
+
+
+def may_replace(newer, older):
+    """A plain note replaces only a plain note. A decision, preference or choice replaces any of them."""
+    return newer in REPLACEABLE and (newer != "note" or older == "note")
+
+
 def current_notes(pool):
-    """Only explicit, same-project decision replacements suppress prior results."""
-    by_path = {n.source: n for n in pool if n.kind == "decision"}
+    """Only explicit replacements suppress prior results, and never an agent's over the owner's words."""
+    by_path = {n.source: n for n in pool if n.kind in REPLACEABLE}
     old = set()
     for note in by_path.values():
         link = re.match(r"\ASupersedes: \[\[([^\]\n]+)\]\]\n", note.body)
         previous = by_path.get(link[1] + ".md") if link else None
-        if (previous and previous.source.startswith("Projects/") and
-                previous.source.split("/")[:2] == note.source.split("/")[:2]
-                and previous.created <= note.created and previous is not note):
+        if (previous and previous.source.startswith(("Projects/", "Owner/")) and
+                scope(previous.source) == scope(note.source)
+                and previous.created <= note.created and previous is not note
+                and may_replace(note.kind, previous.kind) and note.source.split("/")[2:3] != ["Imported"]
+                and (previous.said != "owner" or note.said == "owner")):
             old.add(previous.source)
     return [n for n in pool if n.source not in old]
 
@@ -628,7 +682,7 @@ def excerpt(note, query, exact=False):
 
 
 def display(note, query, full=False):
-    print(f"\n{clipped(note.title, 200)} [{note.kind}]\n  {note.source}")
+    print(f"\n{clipped(note.title, 200)} [{label(note)}]\n  {note.source}")
     print(clipped(note.body, 2000) if full else excerpt(note, query))
 
 
@@ -658,7 +712,7 @@ def read_one(root, args):
         if not items:
             raise ValueError("Unbound or unavailable library note.")
         item = items[0]
-        print(json.dumps(dict(source=item.source,title=item.title,kind=item.kind,
+        print(json.dumps(dict(source=item.source,title=item.title,kind=item.kind,said=voice(item),
                               created=timestamp(item),text=item.body),ensure_ascii=False)
               if args.json else f"{item.title} [{item.source}]\n{item.body}")
         return
@@ -679,10 +733,10 @@ def read_one(root, args):
     if note is None:
         raise ValueError("Unsafe, oversized or unreadable note.")
     if args.json:
-        print(json.dumps(dict(source=note.source, title=note.title, kind=note.kind,
+        print(json.dumps(dict(source=note.source, title=note.title, kind=note.kind, said=voice(note),
                               created=timestamp(note), text=note.body), ensure_ascii=False))
     else:
-        print(f"{note.title} [{note.kind}]\n  {note.source}\n{note.body}")
+        print(f"{note.title} [{label(note)}]\n  {note.source}\n{note.body}")
 
 
 def tasks(pool):
@@ -847,7 +901,7 @@ def retrieve(root, args):
     rows = []
     for note in pins + [n for _, n in ranked[:limit]]:
         pinned = note.source in selected
-        rows.append(dict(source=note.source, title=clipped(note.title, 200), kind=note.kind,
+        rows.append(dict(source=note.source, title=clipped(note.title, 200), kind=note.kind, said=voice(note),
                          created=timestamp(note), pinned=pinned,
                          text=clipped(note.body, 2000) if pinned else (passages.get(note.source) or excerpt(note, query, exact))))
         if note.task_id:
@@ -864,7 +918,7 @@ def retrieve(root, args):
             date = f" {row['created']}" if args.command == "recent" else ""
             if "id" in row:
                 date += f" {row['id']} ({row['status']})"
-            print(f"\n{row['title']} [{row['kind']}]{date}\n  {row['source']}")
+            print(f"\n{row['title']} [{row['kind']} · {row['said']}]{date}\n  {row['source']}")
             # Indent every line. Text inside a note cannot start a new entry.
             print("\n".join("  " + line for line in row["text"].splitlines()))
 
@@ -895,6 +949,7 @@ def main():
     add.add_argument("--link", type=line, action="append", default=[])
     add.add_argument("--project", type=line)
     add.add_argument("--replaces", type=line, help="Exact source path of the current decision this one replaces.")
+    add.add_argument("--quote", type=line, help="The owner's exact words, typed in this session.")
     add.add_argument("--work-id", help="Opaque session reference supplied by the hook.")
     swap = commands.add_parser("supersede", help="Mark a saved decision as the replacement of an older one.")
     for flag in ("project", "new", "old"):

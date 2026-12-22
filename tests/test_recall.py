@@ -110,7 +110,7 @@ class RecallTests(unittest.TestCase):
             brain.task_rows(self.root, "add", project="Map", title=title, body="Later")
         brain.task_rows(self.root, "move", project="Map", selected_id=first, status="doing")
         rows = [json.loads(line) for line in self.build().splitlines()[1:]]
-        self.assertEqual([r[1] for r in rows if r[0] == "task"][0], "Paint the pier")
+        self.assertEqual([r[1] for r in rows if r[0].startswith("task ")][0], "Paint the pier")
 
     def test_records_carry_a_date_and_no_link_text(self):
         old = self.save("Zoom", "Limit is 14", "decision")

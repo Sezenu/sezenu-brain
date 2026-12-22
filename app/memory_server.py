@@ -60,7 +60,7 @@ def valid(schema, args):
 
 def summary(note):
     return dict(source=note.source, title=brain.clipped(note.title, 200),
-                created=brain.timestamp(note), kind=note.kind)
+                created=brain.timestamp(note), kind=brain.label(note))
 
 
 def lookup(project, name, args):

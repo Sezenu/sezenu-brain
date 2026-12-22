@@ -308,7 +308,7 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
             continue
         lines = candidate
         tags.append(tag)
-        volatile |= row[0] in ("task", "handoff", "decision")
+        volatile |= row[0].split()[0] in ("task", "handoff", "decision")
     context = "\n".join(lines)
     info = dict(mode=mode, translated=stats.get("translated", 0),
                 original=stats.get("original", 0), conflicts=stats.get("conflicts", 0),
@@ -458,7 +458,7 @@ def execute(home, root, args):
             if info["delivered"] >= info["slots"]:
                 info["dropped"] += 1
                 continue
-            entry = dict(source=n.source, title=("Historical · " if n.kind == "handoff" else "") + n.title[:70],
+            entry = dict(source=n.source, kind=brain.label(n), title=("Historical · " if n.kind == "handoff" else "") + n.title[:70],
                          date=(brain.timestamp(n) or "")[:10], passage=brain.clipped(part, PREVIEW))
             results.append(entry)
             over = len(encoded().encode()) + info["bytes"] - info["budget"]
@@ -518,7 +518,7 @@ def detail(root, args):
     for note in pool:
         if note.source == args.source:
             end = args.offset + 1200
-            print(json.dumps(dict(source=note.source, title=note.title[:100],
+            print(json.dumps(dict(source=note.source, kind=brain.label(note), title=note.title[:100],
                                   passage=note.body[args.offset:end],
                                   next_offset=end if end < len(note.body) else None), ensure_ascii=False))
             return

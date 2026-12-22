@@ -314,6 +314,13 @@ def handle(args, payload, event, root, project, mode, work, client):
         return
     vault = brain.open_vault(HERE / "Brain", False)
     settings = automation.preferences(HERE, project)
+    if (event == "UserPromptSubmit" and not payload.get("agent_id")
+            and not prompt.startswith((agent_lookup.RETRY, "Sezenu save retry "))):
+        try:
+            import owner
+            owner.remember(HERE, work, prompt)  # Lets a later save show that a quote is the owner's.
+        except (ValueError, OSError):
+            pass
     primary_prompt = args.client and event == "UserPromptSubmit" and not payload.get("agent_id")
     if primary_prompt and mode != "economy" and not args.lexical:
         try:

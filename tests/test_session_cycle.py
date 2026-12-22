@@ -103,7 +103,7 @@ class Cycle(unittest.TestCase):
         self.assertTrue(rows[0][1].startswith("This session"))
         self.assertIn("south crane", rows[1][2])
         self.assertTrue(rows[1][1].startswith("Another session"))
-        rows = [line for line in self.text("SessionStart", "three").splitlines() if "handoff\"" in line]
+        rows = [line for line in self.text("SessionStart", "three").splitlines() if line.startswith("[\"handoff ")]
         self.assertEqual(len(rows), 1)
         self.assertIn("south crane", rows[0])
 
