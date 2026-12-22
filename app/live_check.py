@@ -39,7 +39,6 @@ def prepare(root, client, lang, *, inherit_access=False):
     target.mkdir()
     setup("install", home, *(["--inherit-access"] if inherit_access else []))
     setup("connect", home, "--target", target, "--project", PROJECT, "--client", client)
-    setup("policy", home, "--project", PROJECT, "--learning", "off")
     state = dict(client=client, lang=lang, phase="fresh", since=time.time())
     for key, project, title in [("current", PROJECT, "Light"), ("private", PROJECT, "Draft"),
                                 ("other", "Harbor", "Light")]:

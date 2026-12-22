@@ -219,7 +219,6 @@ def save(root, args):
         print(f"Hooks will not show this note. Privacy screening matched {reason}. If the note holds a secret, "
               "remove it from the file. Otherwise save a version without it.")
     if work:
-        import autonomy
         import sqlite3
         if args.command == "handoff":
             # The note is on disk. A busy ledger must not make the caller save it twice.
@@ -231,17 +230,6 @@ def save(root, args):
                     if last:
                         print(f"Warning: saved, but this session still counts as unsaved ({error}). "
                               "Do not save it again.", file=sys.stderr)
-        try:
-            item = autonomy.enqueue(root, args.project, work, result["source"])
-            if item:
-                print("Queued for independent memory review:", item)
-            if kind in ("note", "decision") and autonomy.active(root.parent, args.project):
-                import lesson_review
-                if lesson_review.enabled(root):
-                    print("Reusable finding? Propose a short, anonymous observation with lesson-review "
-                          "propose using this source and work ID. A separate session must check it.")
-        except (OSError, ValueError, sqlite3.Error):
-            print("Saved, but review queue unavailable.", file=sys.stderr)
 
 
 def current_decisions(root, folder):
@@ -908,7 +896,7 @@ def main():
     add.add_argument("--link", type=line, action="append", default=[])
     add.add_argument("--project", type=line)
     add.add_argument("--replaces", type=line, help="Exact source path of the current decision this one replaces.")
-    add.add_argument("--work-id", help="Attribute and queue a scoped result for independent review.")
+    add.add_argument("--work-id", help="Opaque session reference supplied by the hook.")
     swap = commands.add_parser("supersede", help="Mark a saved decision as the replacement of an older one.")
     for flag in ("project", "new", "old"):
         swap.add_argument("--" + flag, type=line, required=True)
@@ -963,16 +951,14 @@ def main():
             sys.path.insert(0, str(Path(__file__).resolve().parent))
         import agent_lookup
         agent_lookup.register(commands)
-        import continuity, learning, devices, autonomy, maintenance, memory_review
+        import continuity, devices
         import engines, workspaces, vault_library
-        import distill, coverage_report, wiki_bridge, shared_lessons, global_memory, lesson_review
+        import coverage_report, wiki_bridge, global_memory
         scoped_commands = {
             "workspace": workspaces, "engine": engines, "library": vault_library,
-            "continuity": continuity, "learning": learning, "devices": devices,
-            "memory-review": memory_review, "nightly": maintenance, "autonomy": autonomy,
-            "coverage": coverage_report, "recover": coverage_report, "distill": distill,
-            "wiki": wiki_bridge, "lesson": shared_lessons,
-            "global-memory": global_memory, "lesson-review": lesson_review,
+            "continuity": continuity, "devices": devices,
+            "coverage": coverage_report, "recover": coverage_report,
+            "wiki": wiki_bridge, "global-memory": global_memory,
         }
         for module in dict.fromkeys(scoped_commands.values()):
             module.register(commands)

@@ -17,7 +17,6 @@ import connections
 import continuity
 import devices
 import evidence
-import learning
 import recall
 import safe_write
 import start
@@ -32,27 +31,6 @@ class ReleaseTests(unittest.TestCase):
         self.enterContext(redirect_stdout(io.StringIO()))
         start.install(self.home)
         self.folder, _ = brain.ensure_project(self.root, "Atlas")
-
-    def test_learning_is_opt_in(self):
-        text = "I prefer compact monochrome dashboards."
-        config = automation.state(self.home) / ("policy-" + automation.key("Atlas") + ".json")
-        for value in (False, "off", "false"):
-            automation.write(config, {"learning": value})
-            learning.observe(self.home, "Atlas", "demo", text)
-            self.assertFalse(learning.review(self.root, "Atlas")["proposals"])
-        automation.write(config, {"learning": True, "autonomy": "assisted"})
-        for q in [text, text, "I prefer password: red", "[no-memory] I prefer red"]:
-            learning.observe(self.home, "Atlas", "demo", q)
-        row, = learning.review(self.root, "Atlas")["proposals"]
-        self.assertEqual(row["count"], 2)
-        self.assertFalse(list(brain.notes(self.root, self.folder)))
-        learning.decide(self.root, "Atlas", row["id"], "approve")
-        self.assertEqual(next(brain.notes(self.root, self.folder)).kind, "preference")
-        with self.assertRaises(ValueError):
-            learning.decide(self.root, "Atlas", row["id"], "approve")
-        sibling = brain.open_vault(self.home/"Sibling", True)
-        with self.assertRaises(ValueError):
-            learning.run(sibling, argparse.Namespace(project="Atlas", approve=None, dismiss=None))
 
     def test_exchange_and_conflict(self):
         shared = self.tmp/"Shared"

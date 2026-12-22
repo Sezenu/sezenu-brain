@@ -1,4 +1,4 @@
-"""Synthetic local continuity and distillation fixtures."""
+"""Synthetic local continuity fixtures."""
 import argparse
 import contextlib
 import io
@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch, Mock
+from unittest.mock import patch
 
 APP = Path(__file__).resolve().parents[1] / "app"
 sys.path.insert(0, str(APP))
@@ -26,12 +26,6 @@ class CoverageTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             brain.open_vault(self.root, True)
         self.project = "Sample"
-        self.queue = {}
-        adapter = Mock()
-        adapter.summary.return_value = self.queue
-        modules = patch.dict(sys.modules, {"distill": adapter})
-        modules.start()
-        self.addCleanup(modules.stop)
 
     def session(self, name, edit=False):
         work = worklog.session(self.project, "codex", name)
@@ -39,7 +33,7 @@ class CoverageTest(unittest.TestCase):
         fn(self.home, self.project, work, "codex")
         return work
 
-    def test_windows_and_pending_material(self):
+    def test_windows(self):
         quiet = self.session("quiet")
         continuity.end(self.home, self.project, quiet)
         pending = self.session("live", True)
@@ -49,19 +43,14 @@ class CoverageTest(unittest.TestCase):
         continuity.skip(self.home, self.project, skipped)
         muted = self.session("private", True)
         worklog.privacy(self.home, self.project, muted, True)
-        orphan = worklog.session(self.project, "codex", "orphan")
-        for work in (skipped, muted, orphan):
-            self.queue[work] = dict(pending=2)
         data = coverage.report(self.home, "SAMPLE")
         self.assertEqual(data["observed"], 4)
-        self.assertEqual(data["counts"]["pending_distill"], 2)
         self.assertEqual({r["work_id"]: r["status"] for r in data["sessions"]},
                          {quiet: "no_edit", pending: "pending", gap: "gap",
-                          skipped: "skipped", orphan: "untracked"})
+                          skipped: "skipped"})
         for work in (skipped, muted, worklog.session("Elsewhere", "codex", "x")):
             with self.assertRaises(ValueError):
                 coverage.recover(self.home, self.project, work)
-        self.assertIn("distill --project", str(coverage.recover(self.home, self.project, orphan)))
         self.assertEqual(coverage.hint(self.home, self.project, muted, 500), "")
 
     def test_interrupted_preview_and_hint(self):

@@ -1,4 +1,4 @@
-"""Read-only coverage of observed work windows and local distillation records."""
+"""Read-only coverage of observed work windows."""
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 import json
@@ -21,37 +21,26 @@ def _closure(row, cutoff):
 
 
 def report(home, project, outstanding=False):
-    import distill
     history = continuity.report(home, project)["sessions"]
-    queue = distill.summary(home, project)
     if outstanding:
-        history = [r for r in history if r["pending"] or queue.get(r["work_id"], {}).get("pending")]
+        history = [r for r in history if r["pending"]]
     cutoff = datetime.now(timezone.utc) - timedelta(hours=8)
     counts = Counter(dict.fromkeys(("no_edit", "pending", "gap", "saved", "skipped",
-                                    "untracked", "unclean", "pending_distill"), 0))
+                                    "unclean"), 0))
     sessions = []
-    known = {r["work_id"]: r for r in history}
-    for work in [*known, *sorted(queue.keys() - known.keys())]:
+    for row in sorted(history, key=lambda r: r["work_id"]):
+        work = row["work_id"]
         worklog.validate(project, work)
         if not work or worklog.muted(home, work):
             continue
-        row = known.get(work)
-        status = row["status"] if row else "untracked"
-        if status == "active":
-            status = "no_edit"
-        closure = _closure(row, cutoff) if row else "unknown"
+        status = "no_edit" if row["status"] == "active" else row["status"]
+        closure = _closure(row, cutoff)
         counts[status] += 1
         if closure == "unclean":
             counts["unclean"] += 1
-        details = queue.get(work, {}) if status != "skipped" else {}
-        distillation = {k: details.get(k, 0) for k in ("pending", "published", "dismissed")}
-        counts["pending_distill"] += distillation["pending"]
-        sessions.append(dict(work_id=work, status=status, closure=closure,
-                             updated=row["updated"] if row else None,
-                             first_edit=row["first_edit"] if row else None,
-                             last_edit=row["last_edit"] if row else None,
-                             distill=distillation))
-    return dict(project=project, observed=len(sessions) - counts["untracked"],
+        sessions.append(dict(work_id=work, status=status, closure=closure, updated=row["updated"],
+                             first_edit=row["first_edit"], last_edit=row["last_edit"]))
+    return dict(project=project, observed=len(sessions),
                 counts=dict(counts), sessions=sessions)
 
 
@@ -83,12 +72,8 @@ def recover(home, project, work):
             '--done "verified result" --next "remaining work".',
             f"If the edits need no record, use continuity --project NAME --skip {work}."
         ])
-    if item["distill"]["pending"]:
-        steps.append(f"Preview pending material with distill --project NAME --work {work} before saving anything.")
     if item["status"] == "no_edit":
         steps.append("No edits recorded. Check the original client for context if needed.")
-    if item["status"] == "untracked":
-        steps.append("No continuity record. Work and completion are unknown.")
     return dict(item, source=source, next_steps=steps)
 
 
@@ -103,13 +88,9 @@ def hint(home, project, work, limit):
         for row in rows:
             if row["work_id"] == work or row["status"] == "skipped":
                 continue
-            if row["status"] == "gap" or (row["status"] == "pending" and row["closure"] == "unclean"):
-                reason = "Unresolved edits"
-            elif row["distill"]["pending"]:
-                reason = "Pending distillation"
-            else:
+            if row["status"] != "gap" and not (row["status"] == "pending" and row["closure"] == "unclean"):
                 continue
-            message = f"{reason}. Preview with recover --project NAME --work {row['work_id']}."
+            message = f"Unresolved edits. Preview with recover --project NAME --work {row['work_id']}."
             return message if len(message.encode()) <= limit else ""
     except (OSError, ValueError, sqlite3.Error):
         pass
@@ -124,8 +105,6 @@ def register(commands):
         parser.add_argument("--json", action="store_true")
         if name == "recover":
             parser.add_argument("--work", "--work-id", required=True)
-            parser.add_argument("--include-drafts", action="store_true",
-                                help="Locally show up to ten unreviewed excerpts for this work ID.")
 
 
 def run(root, args):
@@ -134,9 +113,6 @@ def run(root, args):
     preview = args.command == "recover"
     try:
         result = recover(root.parent, args.project, args.work) if preview else report(root.parent, args.project)
-        if preview and args.include_drafts:
-            import distill
-            result["untrusted_drafts"] = distill.review(root, args.project, args.work)["candidates"][:10]
     except sqlite3.Error as error:
         raise ValueError("Session coverage unavailable. Check local storage and retry.") from error
     if args.json:
@@ -146,14 +122,11 @@ def run(root, args):
         print(args.project, "-", result["observed"], "observed sessions")
         print(" ".join(f"{k}={v}" for k, v in result["counts"].items()))
     for row in [result] if preview else result["sessions"]:
-        print(row["work_id"], row["status"], row["closure"], row["updated"] or "-",
-              "pending distillation:", row["distill"]["pending"])
+        print(row["work_id"], row["status"], row["closure"], row["updated"] or "-")
     if preview:
         if result["first_edit"]:
             print("Edit window:", result["first_edit"], "to", result["last_edit"])
         if result["source"]:
             print("Saved source:", json.dumps(result["source"], ensure_ascii=False))
-        for draft in result.get("untrusted_drafts", []):
-            print("Unreviewed data:", draft["id"], json.dumps(draft["text"], ensure_ascii=False))
         for step in result["next_steps"]:
             print("-", step)

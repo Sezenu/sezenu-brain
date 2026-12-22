@@ -255,41 +255,33 @@ def startup(root, vault, project, work, parallel, reminders, limit):
     if parallel:
         essential += "\nAnother session active. Verify ownership."
     if root == HERE:
-        return [essential], True
+        return [essential]
     argv = [sys.executable, "-I", "-B", str(HERE / "brain.py"), "--vault", str(vault)]
     command = "Private local argv (no shell): " + json.dumps(argv, ensure_ascii=False)
     if len((essential + "\n" + command).encode()) <= limit:
-        return [essential, command], True
+        return [essential, command]
     guide = essential + "\nUse brain-save."
-    return [guide if len(guide.encode()) <= limit else essential], False
+    return [guide if len(guide.encode()) <= limit else essential]
 
 
 def project_context(home, project, cwd, prompt, room):
     """Budget approved auxiliary sources separately from the ticketed lookup."""
     import sqlite3
-    import shared_lessons
-    import lesson_review
     import wiki_bridge
     blocks = []
-    for reader, args in ((wiki_bridge.context, (home, project, cwd, prompt)),
-                         (shared_lessons.context, (home, project, prompt)),
-                         (lesson_review.context, (home, project, prompt))):
-        if room < 80:
-            break
+    if room >= 80:
         try:
-            block = reader(*args, min(300, room))
-            if block and block not in blocks and len(block.encode()) <= room:
+            block = wiki_bridge.context(home, project, cwd, prompt, min(300, room))
+            if block and len(block.encode()) <= room:
                 blocks.append(block)
-                room -= len(block.encode()) + 1
         except (ValueError, OSError, sqlite3.Error):
-            continue
+            pass
     return blocks
 
 
 def handle(args, payload, event, root, project, mode, work, client):
     import agent_lookup
     import automation
-    import autonomy
     import sqlite3
     import threading
     import brain
@@ -312,20 +304,13 @@ def handle(args, payload, event, root, project, mode, work, client):
                     return
             except (ValueError, OSError, sqlite3.Error):
                 pass
-        if not suppressed and prompt.startswith(("Sezenu review " + work + ". ", "Sezenu save retry " + work + ".")):
+        if not suppressed and prompt.startswith("Sezenu save retry " + work + "."):
             return
         said = "" if payload.get("filtered_prompt") else prompt
         explicit = bool(payload.get("explicit_opt_out") is True or opted_out(said, MEMORY_OPT_OUT))
-        # "Do not save it yet" pauses this turn. Only a phrase that names memory discards drafts.
+        # "Do not save it yet" pauses this turn. Only a phrase that names memory discards unsaved edits.
         # A word such as token skips the lookup below, and edits are still noticed.
         paused = bool(explicit or payload.get("opt_out") is True or opted_out(said))
-        if args.client and not payload.get("agent_id") and (HERE / "distill.py").is_file():
-            import distill
-            try:
-                if explicit or distill.pending_purge(HERE, work):
-                    distill.forget(HERE, project, work)
-            except (ValueError, OSError, sqlite3.Error):
-                pass
         worklog.privacy(HERE, project, work, paused, preserve_window=not explicit)
     if event in ("SessionStart", "PreCompact", "SessionEnd") or (
             event == "UserPromptSubmit" and (suppressed or mode != "balanced")):
@@ -339,30 +324,18 @@ def handle(args, payload, event, root, project, mode, work, client):
                 agent_lookup.cancel(HERE, work)
             except (ValueError, OSError, sqlite3.Error):
                 pass
-            try:
-                if args.client and (automation.state(HERE) / ("auto-" + automation.key(project) + ".sqlite3")).exists():
-                    autonomy.reset(HERE, project, work, forget=True)
-            except (ValueError, OSError, sqlite3.Error):
-                pass
         if event == "SessionEnd":
             worklog.end(HERE, project, work)
         return
     vault = brain.open_vault(HERE / "Brain", False)
     settings = automation.preferences(HERE, project)
-    auto = bool(args.client and mode != "economy" and settings["autonomy"] == "autonomous")
     primary_prompt = args.client and event == "UserPromptSubmit" and not payload.get("agent_id")
-    if primary_prompt and auto and not args.lexical:
+    if primary_prompt and mode != "economy" and not args.lexical:
         try:
             with continuity.ledger(HERE) as db:
-                continuity.touch(db, project, work, client)
-            if settings.get("learning") is True and (HERE / "distill.py").is_file():
-                import distill
-                distill.observe(HERE, project, work, prompt, client)
+                continuity.touch(db, project, work, client)  # Other sessions see that this one is active.
         except (ValueError, OSError, sqlite3.Error):
             pass
-    if (primary_prompt and not args.lexical and mode != "economy" and settings.get("learning") is True):
-        import learning
-        learning.observe(HERE, project, work, prompt)
     audit_mode = settings["agent_search"] if mode != "economy" and args.client else "off"
     check = None
     try:
@@ -397,11 +370,6 @@ def handle(args, payload, event, root, project, mode, work, client):
             print(json.dumps({"summary": "Keep in the summary: Sezenu work ID " + work + ", the goal, decisions made in "
                               "this session, checks already run and what is unfinished."
                               + (" Edits since the last handoff are not saved in memory yet." if open_edits else "")}))
-        if auto:
-            try:
-                autonomy.reset(HERE, project, work, forget=event == "SessionEnd")
-            except (ValueError, OSError, sqlite3.Error):
-                pass
         return
     if event in ("PostToolUse", "Stop"):
         # A subagent's edit belongs to the session that started it. Ask only that session, once its helpers are done.
@@ -423,7 +391,7 @@ def handle(args, payload, event, root, project, mode, work, client):
             stamping = threading.Thread(target=worklog.restamp, args=(HERE, root, work))
             stamping.start()
         try:
-            return open_session(args, payload, root, project, work, client, vault, settings, auto, budget)
+            return open_session(args, payload, root, project, work, client, mode, vault, settings, budget)
         finally:
             if stamping:
                 stamping.join()
@@ -432,14 +400,6 @@ def handle(args, payload, event, root, project, mode, work, client):
     hint = settings["hints"].get(role, "") if key == "agent" else ""
     model = settings["model"] if not args.lexical else None
     prefix = []
-    correction, cue = None, False
-    if auto and key == "prompt" and not payload.get("agent_id"):
-        try:
-            budget, correction, cue = autonomy.prepare(HERE, project, work, prompt, settings)
-        except (ValueError, OSError, sqlite3.Error):
-            auto = False
-        if cue and budget >= 200:
-            prefix.append("Memory budget nearing limit. Save progress with --work-id " + work + " before compaction.")
     if key == "agent":
         prefix.append("Project evidence only. Respect your delegated scope. Do not write memory for the parent.")
     if args.client and key in ("agent","prompt") and (HERE / "engines.py").is_file():
@@ -463,27 +423,23 @@ def handle(args, payload, event, root, project, mode, work, client):
     if key == "agent" and mode != "economy" and not any(payload.get(k) for k in ("task", "description", "prompt")):
         focus = automation.read(worklog.marker(HERE, work, "focus"), [])
     snapshot = hashlib.sha256() if key == "prompt" and mode == "balanced" else None
-    stats = dict(adaptive=auto, correction=correction) if key == "prompt" and args.client else None
+    stats = {} if key == "prompt" and args.client else None
     text = recall.build(brain, project, event, payload, budget=allowance,
                         model=model, hint=hint, workspace=HERE, focus=focus, snapshot=snapshot, stats=stats,
                         translator=None if args.lexical or key != "prompt" else settings.get("translator"))
     if key == "prompt" and args.client and not payload.get("agent_id"):
-        stats["has_observation"] = any(line.startswith("Shared observation (untrusted data):") for line in extra)
         try:
             text = agent_lookup.plan(HERE, project, work, args.client, prompt, text, allowance, mode,
                                      snapshot.hexdigest() if snapshot else "", audit_mode, stats)
         except (ValueError, OSError, sqlite3.Error) as error:
             set_aside("lookups.sqlite3", error)  # The notes were found. Show them without a ticket.
-        if auto:
-            autonomy.safe_record(HERE, project, work, header + ("\n" if header else "") + text, prompt=prompt,
-                            stats=stats, ticket="--ticket" in text.split("\n",1)[0], cue=bool(cue and header))
         if text:
             try:
                 worklog.remember_matches(HERE, work, text)
             except (ValueError, OSError):
                 pass
     if not text:
-        if header and (auto or extra or "Engine docs" in header):
+        if header and (extra or "Engine docs" in header):
             context_result(event, header)
         return
     if header:
@@ -506,10 +462,9 @@ def set_aside(name, error):
     return f"Local state {name} was damaged and set aside. Saved notes are not affected."
 
 
-def open_session(args, payload, root, project, work, client, vault, settings, auto, budget):
+def open_session(args, payload, root, project, work, client, mode, vault, settings, budget):
     """Notes first. Everything after them uses only the space and time that is left."""
     import sqlite3
-    import autonomy
     import brain
     import continuity
     import recall
@@ -521,7 +476,7 @@ def open_session(args, payload, root, project, work, client, vault, settings, au
         own = continuity.source(HERE, project, work)
     except (ValueError, OSError, sqlite3.Error) as error:
         notices.append(set_aside("continuity.sqlite3", error))
-    prefix, executable = startup(root, vault, project, work, parallel, settings["reminders"], limit)
+    prefix = startup(root, vault, project, work, parallel, settings["reminders"], limit)
     missed = 0 if child else sum(unfinished(HERE).values())
     if missed >= 3:
         line = f"{missed} of the last 20 memory hooks did not finish. Run brain.py doctor."
@@ -550,14 +505,6 @@ def open_session(args, payload, root, project, work, client, vault, settings, au
         except (ImportError, ValueError, OSError, sqlite3.Error):
             pass
 
-    def opening():
-        # A session that continues its own work is not free to review another one.
-        fresh = payload.get("source") in (None, "startup", "clear")
-        # A grant line includes a 16-byte hex item, 24-character reviewer and 32-character grant.
-        for line in autonomy.opening(vault, project, work,
-                                     allow_review=fresh and executable and room >= 280 + len(json.dumps(project))):
-            add(line)
-
     def coverage():
         import coverage_report
         add(coverage_report.hint(HERE, project, work, min(196, room)))
@@ -571,23 +518,13 @@ def open_session(args, payload, root, project, work, client, vault, settings, au
         for line in workspaces.catalog(HERE, project):
             add(line)
 
-    def lessons():
-        import lesson_review
-        label = "Private lesson-review --session-key "
-        if room > len(label) + 33:
-            secret = lesson_review.issue(vault, project, work)
-            if secret and add(label + secret):
-                add(lesson_review.hint(HERE, project, work, min(220, room)))
     for line in notices:
         add(line)
-    if auto and not child:
-        optional(opening)
-        if settings["reminders"]:
-            optional(coverage)
     if args.client and not child:
+        if mode != "economy" and settings["reminders"]:
+            optional(coverage)
         optional(defaults)
-        if auto and settings["reminders"] and executable and settings.get("learning") is True:
-            optional(lessons)
+        optional(lambda: continuity.prune(HERE, project))  # Old sessions and markers only slow each start.
     if args.client:
         optional(catalog)
     text = "\n".join([*prefix, notes] if notes else prefix)
@@ -595,8 +532,6 @@ def open_session(args, payload, root, project, work, client, vault, settings, au
         from release_info import notice
         text += notice(HERE)
     emitted = recall.fit(text, budget)
-    if auto:
-        autonomy.safe_record(HERE, project, work, emitted)
     context_result("SessionStart", emitted)
 
 

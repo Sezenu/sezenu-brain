@@ -57,37 +57,3 @@ class MemoryLayers(unittest.TestCase):
         self.assertNotIn("response-style", self.event("Amber", "child", agent_id="child"))
         self.cli("global-memory", "opt-out", "--project", "Indigo")
         self.assertNotIn("response-style", self.event("Indigo", "later"))
-
-    def test_reviewed_lesson_from_another_session(self):
-        path = self.home / "Brain/Projects/Amber/Experiment.md"
-        path.write_text("# Experiment\n\nThe sample used smaller batches to reduce latency.")
-        text = "Small batches reduce latency."
-        self.assertTrue(self.cli("lesson-review", "status")["all_active_projects"])
-        first = self.event("Amber", "a")
-        author = re.search(r"--work-id ([0-9a-f]+)", first)[1]
-        key = re.search(r"--session-key ([0-9a-f]+)", first)[1]
-        self.cli("lesson-review", "propose", "--project", "Amber", "--work", author, "--session-key", key,
-                 "--source", "Projects/Amber/Experiment.md", "--text", text)
-        self.assertNotIn(text, self.event("Indigo", "before", "How can we reduce latency?"))
-        startup = self.event("Amber", "b")
-        self.assertIn("lesson-review pending", startup)
-        reviewer = re.search(r"--work-id ([0-9a-f]+)", startup)[1]
-        scope = ["--project", "Amber", "--work", reviewer, "--session-key",
-                 re.search(r"--session-key ([0-9a-f]+)", startup)[1]]
-        item, = self.cli("lesson-review", "pending", *scope)["proposals"]
-        self.cli("lesson-review", "approve", *scope, "--id", item["id"], "--digest", item["digest"])
-        result = self.event("Indigo", "reader", "How can we reduce latency?")
-        self.assertIn(text, result)
-        self.assertLessEqual(len(result.encode()), 1050)
-        self.assertNotIn("Experiment.md", result)
-        self.assertNotIn("The sample used", result)
-        self.assertNotIn("Amber", result)
-        self.assertNotIn(text, self.event("Indigo", "child", "latency", agent_id="child"))
-        self.assertFalse(self.event("Indigo", "quiet", "[no-memory] latency"))
-        lookup = self.event("Indigo", "other", "Wie verkürzen wir die Wartezeit?")
-        ticket = re.search(r'"--ticket", "([0-9a-f]{24})"', lookup)[1]
-        follow = self.cli("agent-search", "--project", "Indigo", "--ticket", ticket,
-                          "--english", "reduce latency")
-        self.assertIn(text, follow["shared_observations"])
-        path.write_text("# Experiment\n\nThe result has changed.")
-        self.assertNotIn(text, self.event("Indigo", "updated", "How can we reduce latency?"))

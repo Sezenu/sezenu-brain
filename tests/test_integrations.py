@@ -19,7 +19,7 @@ class AdapterTests(unittest.TestCase):
         self.root = self.home / "Connected folder"
         self.cwd = self.root / "nested"
         self.cwd.mkdir(parents=True)
-        for name in ("integrations.py", "brain.py", "recall.py", "worklog.py", "continuity.py", "autonomy.py", "automation.py", "lexical.py", "retrieval.py", "agent_lookup.py", "evidence.py"):
+        for name in ("integrations.py", "brain.py", "recall.py", "worklog.py", "continuity.py", "automation.py", "lexical.py", "retrieval.py", "agent_lookup.py", "evidence.py"):
             shutil.copyfile((Path(__file__).parents[1] / "app" / name), self.home / name)
         self.cli("init")
 

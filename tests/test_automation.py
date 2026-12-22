@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+import automation
 import clients
 import start
 
@@ -64,9 +65,16 @@ class AutomationTests(unittest.TestCase):
         self.setup("unlink", "--target", self.repo)
         self.assertFalse(self.hook("SessionStart", self.repo))
 
+    def test_settings_from_an_earlier_release_are_ignored(self):
+        automation.write(automation.state(self.home) / ("policy-" + automation.key("Atlas") + ".json"),
+                         {"autonomy": "assisted", "review_limit": 99, "context_budget": 0, "model": "x", "start": 500})
+        settings = automation.preferences(self.home, "Atlas")
+        self.assertEqual((settings["start"], settings["save_retry"]), (500, True))
+        self.setup("policy", "--project", "Atlas")
+
     def test_missing_receipts_isolated_per_session(self):
         self.setup("link", "--target", self.repo)
-        self.setup("policy", "--project", "Atlas", "--autonomy", "assisted")
+        self.setup("policy", "--project", "Atlas", "--save-retry", "off")
         self.assertFalse(self.hook("Stop"))
         self.assertFalse(self.hook("PostToolUse", tool_name="Read"))
         hint = self.hook("PostToolUse", tool_name="apply_patch", tool_input={"command":"private edit"})
