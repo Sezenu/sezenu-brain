@@ -14,7 +14,6 @@ import vault_library
 
 class LocalTerms(unittest.TestCase):
     def test_commands_and_phone_questions_honor_the_list(self):
-        from connectors import receive
         with tempfile.TemporaryDirectory() as folder:
             home = Path(folder).resolve()
             with redirect_stdout(StringIO()):
@@ -32,9 +31,6 @@ class LocalTerms(unittest.TestCase):
                         brain.main()
                     self.assertNotIn("ledger", out.getvalue())
                     self.assertIn("private terms: 1", err.getvalue())
-                answer = receive.reader(root, "Harbor")("crane")
-                self.assertIn("Yellow", answer)
-                self.assertNotIn("ledger", answer)
 
     def test_local_policy(self):
         with tempfile.TemporaryDirectory() as folder:

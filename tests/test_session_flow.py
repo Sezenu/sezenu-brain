@@ -66,25 +66,3 @@ class SessionFlow(unittest.TestCase):
         self.event("UserPromptSubmit", prompt="[no-memory] local draft")
         self.event("SessionEnd")
         self.assertEqual(self.cli("coverage", "--project", "Atlas", "--json")["observed"], 0)
-
-    def test_wiki_routes_are_revocable(self):
-        docs = self.repo / "docs"
-        docs.mkdir()
-        (docs/"index.md").write_text("# Decisions\nCache warmup uses a lease.", encoding="utf8")
-        setup = Path(start.__file__)
-        def route(action, *more):
-            subprocess.check_output([sys.executable, "-B", setup, action, self.home,
-                                     "--target", self.repo, *more], cwd=self.repo)
-        route("link", "--project", "Atlas")
-        wiki = ("wiki", "--root", str(self.repo), "--project", "Atlas")
-        self.assertFalse(self.cli(*wiki)["enabled"])
-        self.cli(*wiki, "--enable")
-        result = self.event("UserPromptSubmit", prompt="Cache warmup and response latency?")
-        self.assertIn("docs/index.md:2", result)
-        self.assertLessEqual(len(result.encode()), 1050)
-        self.assertFalse(self.event("UserPromptSubmit", prompt="[no-memory] Cache warmup and response latency?"))
-        route("unlink")
-        route("link", "--project", "Atlas")
-        self.assertFalse(self.cli(*wiki)["enabled"])
-        after = self.event("UserPromptSubmit", session="other", prompt="Cache warmup and response latency?")
-        self.assertNotIn("lease.", after)

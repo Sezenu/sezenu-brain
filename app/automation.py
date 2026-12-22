@@ -9,7 +9,7 @@ import re
 import brain
 
 DEFAULTS = dict(start=900, prompt=350, agent=450, hints={}, reminders=True, save_retry=True,
-                agent_search="retry", model=None, translator=None)
+                agent_search="retry", translator=None)
 
 
 def state(home):
@@ -85,7 +85,7 @@ def register_parsers(actions):
             "link": "Map an existing folder to a project for the global bridge.",
             "unlink": "Forget one global bridge mapping.",
             "routes": "List registered folders and project names.",
-            "policy": "Set per-event budgets, role hints, local model or reminders.",
+            "policy": "Set per-event budgets, role hints or reminders.",
             "global-hooks": "Preview, enable or remove one client-wide bridge.",
         }[action])
         p.add_argument("workspace", type=Path)
@@ -102,7 +102,6 @@ def register_parsers(actions):
             p.add_argument("--reminders", choices=("on", "off"))
             p.add_argument("--hint", action="append", metavar="ROLE=TOPIC")
             p.add_argument("--translator", help="Trusted local GGUF file for query rewriting, or off.")
-            p.add_argument("--model", help="Local model folder, or off.")
         if action == "global-hooks":
             p.add_argument("--client", choices=("claude", "codex"), required=True)
             p.add_argument("--config-home", type=Path, help="Explicit client config directory.")
@@ -135,15 +134,6 @@ def configure(home, args):
             if not source.is_file() or source.suffix.lower() != ".gguf" or str(source).startswith(("//", chr(92))):
                 raise ValueError("Select a trusted local GGUF file.")
             settings["translator"] = str(source)
-    if args.model:
-        if args.model == "off":
-            settings["model"] = None
-        else:
-            from start import location
-            model = location(Path(args.model))
-            if not model.is_dir():
-                raise ValueError("Choose an existing local model folder.")
-            settings["model"] = str(model)
     for hint in args.hint or []:
         from recall import suppressed
         role, sep, topic = hint.partition("=")
@@ -153,7 +143,7 @@ def configure(home, args):
             settings["hints"][role.casefold()] = topic.strip()
         else:
             settings["hints"].pop(role.casefold(), None)
-    if any(getattr(args, k, None) is not None for k in ("start", "prompt", "agent", "reminders", "agent_search", "model", "translator", "hint", "save_retry")):
+    if any(getattr(args, k, None) is not None for k in ("start", "prompt", "agent", "reminders", "agent_search", "translator", "hint", "save_retry")):
         write(state(home) / ("policy-" + key(project) + ".json"), settings)
     print(json.dumps(settings, ensure_ascii=False, indent=2))
 
@@ -237,8 +227,6 @@ def manage(args):
     if args.action == "unlink":
         if name not in mapping:
             raise ValueError("This folder is not registered.")
-        import wiki_bridge
-        wiki_bridge.revoke(home, mapping[name], target)
         del mapping[name]
     else:
         if (not target.is_dir() or target == Path.home().resolve() or target == Path(target.anchor)

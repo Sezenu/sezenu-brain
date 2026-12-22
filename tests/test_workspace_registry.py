@@ -32,40 +32,12 @@ class ProjectScope(unittest.TestCase):
         self.assertEqual(proc.returncode==0,ok,proc.stderr)
         return proc.stdout
 
-    def hook(self, prompt, folder=None, event="UserPromptSubmit"):
-        payload=dict(hook_event_name=event,session_id="session",cwd=str(folder or self.repo),prompt=prompt)
-        output=subprocess.check_output([sys.executable,"-B",self.home/"integrations.py","--global-bridge","--client","codex"],
-                   input=json.dumps(payload),cwd=self.home,encoding="utf8")
-        return json.loads(output or "{}").get("hookSpecificOutput",{}).get("additionalContext","")
-
-    def test_guides_and_routes(self):
+    def test_installed_skills(self):
         self.assertEqual(len(clients.SKILLS),7)
         for folder in clients.CLIENTS.values():
             base=self.home/folder[0]/"skills"
             self.assertEqual(len(list(base.rglob("SKILL.md"))),7)
-            self.assertEqual(len(list(base.glob("*/references/*.md"))),20)
-        automation.write(automation.state(self.home)/"routes.json",{str(self.repo).lower() if sys.platform=="win32" else str(self.repo):"Channel"})
-        self.cli("workspace","set","--project","Channel","--kind","channel")
-        self.cli("engine","init","video")
-        engine=self.home/"Engines/video"
-        (engine/"engine.json").write_text(json.dumps(dict(version=1,items=[
-            dict(path="script.md",kind="skill",keywords=["scénario","storyboard"]),
-            dict(path="cover.md",kind="workflow",keywords=["thumbnail"])])),encoding="utf8")
-        for doc in ("script","cover"):
-            (engine/(doc+".md")).write_text("Pinned material "+doc,encoding="utf8")
-        for args in (("register","video","--approve"),("bind","video","--project","Channel")):
-            self.cli("engine",*args)
-        a=self.hook("Préparons un scénario")
-        self.assertIn("script.md",a)
-        self.assertNotIn("cover.md",a)
-        self.assertNotIn("Pinned material",a)
-        self.assertNotIn("script.md",self.hook("thumbnail"))
-        self.assertIn("cover.md",self.hook("thumbnail"))
-        self.assertFalse(self.hook("[no-memory] scénario"))
-        (engine/"cover.md").write_text("Changed material")
-        self.assertNotIn("cover.md",self.hook("thumbnail"))
-        self.cli("workspace","set","--project","Channel","--status","paused")
-        self.assertFalse(self.hook("storyboard"))
+            self.assertEqual(len(list(base.glob("*/references/*.md"))),13)
 
     def test_rules_are_rechecked(self):
         from os.path import normcase
@@ -163,7 +135,8 @@ class ProjectScope(unittest.TestCase):
             self.assertIsNone(vault_library.project_text((label+"\n   samplevalue123").encode(),"item.md",0))
 
     def test_backup_keeps_authority_inactive(self):
-        self.cli("engine","init","demo")
+        (self.home/"Engines"/"demo").mkdir(parents=True)  # An earlier release kept user files here.
+        (self.home/"Engines"/"demo"/"engine.json").write_text("{}")
         self.cli("workspace","set","--project","Atlas")
         archive=self.home/"Libraries"/"snapshot"
         archive.mkdir(parents=True)

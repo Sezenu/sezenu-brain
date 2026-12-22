@@ -393,7 +393,7 @@ def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None
     return result
 
 
-def _records(brain, root, project, event, query, model, focus, translator, excerpts, snapshot, stats, own=None):
+def _records(brain, root, project, event, query, focus, translator, excerpts, snapshot, stats, own=None):
     pool = eligible_notes(brain, root, project, history=bool(query), own=own, wanted=None if query else set(focus))
     if query:
         try:
@@ -409,8 +409,8 @@ def _records(brain, root, project, event, query, model, focus, translator, excer
         if stats is not None and not pool:
             from vault_library import mounts
             stats["empty"] = not mounts(root.parent, project)
-        matches = retrieval.search(pool, query, root=root, project=project, model=model,
-                                   strict=True, limit=2 if event == "SubagentStart" else 12,
+        matches = retrieval.search(pool, query, root=root, strict=True,
+                                   limit=2 if event == "SubagentStart" else 12,
                                    translator=translator)
         ranked = [item[:3] for item in matches]
         if stats is not None and event == "UserPromptSubmit":
@@ -418,7 +418,6 @@ def _records(brain, root, project, event, query, model, focus, translator, excer
             ranked, info = evidence.select(pool, query, ranked)
             stats.update(info, original=sum("Original" in m[3] for m in matches),
                          translated=sum("English" in m[3] for m in matches),
-                         semantic=sum("Vector" in m[3] for m in matches),
                          passages={_clean(n.source): _clean(part) for _, n, part in ranked})
         for _, note, passage in ranked:
             excerpts[note.source] = passage
@@ -433,10 +432,10 @@ def _records(brain, root, project, event, query, model, focus, translator, excer
         yield from [n for n in pool if n.kind == "note"][:SHOWN["note"]]
 
 
-def _lines(brain, root, project, event, query, model, focus, translator, snapshot, stats, *, child=False, own=None):
+def _lines(brain, root, project, event, query, focus, translator, snapshot, stats, *, own=None):
     excerpts = {}
     seen = set()
-    for note in _records(brain, root, project, event, query, model, focus, translator, excerpts, snapshot, stats, own):
+    for note in _records(brain, root, project, event, query, focus, translator, excerpts, snapshot, stats, own):
         body = _clean(_REPLACES.sub("", excerpts.get(note.source, note.body)))
         if note.kind == "task":
             body = f"Open task {note.task_id}: {body}"
@@ -451,15 +450,8 @@ def _lines(brain, root, project, event, query, model, focus, translator, snapsho
         if query and note.kind == "handoff":
             label = "Historical · " + label
         yield [note.kind, label, body, (brain.timestamp(note) or "")[:10], _clean(note.source)]
-    if event == "SessionStart" and not child and (root.parent / "extensions.py").is_file():
-        from extensions import shared
-        for entry in shared(root, project)[:5]:
-            section, text = _clean(entry["section"]), _clean(entry["text"])
-            if section.casefold() != "people" and not suppressed(section + " " + text):
-                yield ["personal", section, text[:180]]
 
-
-def build(brain, project, event, payload, *, budget=900, model=None, hint="", workspace=None, focus=(), translator=None, snapshot=None, stats=None, own=None):
+def build(brain, project, event, payload, *, budget=900, hint="", workspace=None, focus=(), translator=None, snapshot=None, stats=None, own=None):
     """Use only event text and an explicit hint. Never follow transcript paths."""
     limits = {"SessionStart": 11, "UserPromptSubmit": 3, "SubagentStart": 4}
     if event not in limits or not isinstance(payload, dict):
@@ -478,8 +470,7 @@ def build(brain, project, event, payload, *, budget=900, model=None, hint="", wo
     root = brain.open_vault(workspace / "Brain", False)
     lines = [HEADER]
     remaining = budget * 3 - len(HEADER.encode())
-    for row in _lines(brain, root, project, event, query, model, focus, translator, snapshot, stats,
-                      child=bool(payload.get("agent_id")), own=own):
+    for row in _lines(brain, root, project, event, query, focus, translator, snapshot, stats, own=own):
         line = json.dumps(row, ensure_ascii=False)
         cost = len(line.encode()) + 1
         if cost <= remaining:

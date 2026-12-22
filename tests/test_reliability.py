@@ -11,7 +11,6 @@ import unittest
 from unittest.mock import patch
 
 import brain
-import extensions
 import start
 
 
@@ -22,47 +21,6 @@ class ReliabilityTests(unittest.TestCase):
         self.saved.mkdir()
         self.output = self.enterContext(redirect_stdout(StringIO()))
         self.root = brain.open_vault(self.base / "Brain", True)
-
-    def test_profile_writers_in_separate_processes(self):
-        # Hold both writers at the same starting line. Slow the read to expose
-        # lost updates if the lock ever moves below load_profile.
-        worker = """
-from argparse import Namespace
-from pathlib import Path
-import sys, time
-import extensions
-read = extensions.load_profile
-def slow_read(root):
-    data = read(root)
-    time.sleep(.15)
-    return data
-extensions.load_profile = slow_read
-print("ready", flush=True)
-sys.stdin.readline()
-extensions.profile(Path(sys.argv[1]), Namespace(action="allow", project=sys.argv[2]))
-"""
-        workers = []
-        for project in ("Alpha", "Beta"):
-            proc = self.enterContext(subprocess.Popen(
-                [sys.executable, "-B", "-c", worker, str(self.root), project],
-                cwd=Path(__file__).parents[1] / "app", stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                text=True))
-            self.addCleanup(proc.kill)
-            workers.append(proc)
-        for proc in workers:
-            self.assertEqual(proc.stdout.readline().strip(), "ready")
-        for proc in workers:
-            proc.stdin.write("go\n")
-            proc.stdin.flush()
-        for proc in workers:
-            self.assertEqual(proc.wait(timeout=20), 0)
-        self.assertCountEqual(extensions.load_profile(self.root)["projects"], ["Alpha", "Beta"])
-
-    def test_profile_releases_lock_after_error(self):
-        with self.assertRaises(ValueError):
-            extensions.profile(self.root, Namespace(action="forget", id="unknown"))
-        extensions.profile(self.root, Namespace(action="allow", project="Alpha"))
-        self.assertEqual(extensions.load_profile(self.root)["projects"], ["Alpha"])
 
     def test_interrupted_publish_restores_replacements_and_removes_new_files(self):
         old = self.base / "old"

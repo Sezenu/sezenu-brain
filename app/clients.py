@@ -11,7 +11,7 @@ from brain import component
 from integrations import checkpoint_name
 
 HERE = Path(__file__).resolve().parent
-SKILL_GUIDES = {'brain': ('resume', 'brief', 'welcome'), 'brain-recall': ('search', 'discover', 'history'), 'brain-save': ('save', 'handoff', 'receipt', 'organize', 'profile'), 'brain-tasks': ('tasks',), 'brain-audit': ('audit', 'weekly', 'synthesis'), 'brain-import': ('import', 'capture', 'inbox'), 'brain-doctor': ('diagnose', 'maintenance')}
+SKILL_GUIDES = {'brain': ('resume', 'welcome'), 'brain-recall': ('search', 'history'), 'brain-save': ('save', 'handoff', 'receipt'), 'brain-tasks': ('tasks',), 'brain-audit': ('audit',), 'brain-import': ('import', 'inbox'), 'brain-doctor': ('diagnose', 'maintenance')}
 SKILLS = tuple(SKILL_GUIDES)
 RETIRED = ('brain-brief', 'brain-welcome', 'brain-discover', 'brain-history', 'brain-handoff', 'brain-receipt', 'brain-dump', 'brain-profile', 'brain-review', 'brain-synthesis', 'brain-capture', 'brain-inbox', 'brain-update')
 # Installed by an earlier release and no longer used. An update removes unchanged copies only.
@@ -20,6 +20,12 @@ RETIRED_FILES = (
     'Explorer.html', 'capture.py', 'dashboard.py', 'desk.py', 'sezenu.ico',
     'autonomy.py', 'distill.py', 'learning.py', 'lesson_review.py', 'maintenance.py', 'memory_review.py',
     'shared_lessons.py',
+    'collect.py', 'devices.py', 'engines.py', 'extensions.py', 'insights.py', 'semantic.py', 'vector_index.py',
+    'warm_encoder.py', 'wiki_bridge.py',
+    'skills/brain/references/brief.md', 'skills/brain-audit/references/synthesis.md',
+    'skills/brain-audit/references/weekly.md', 'skills/brain-import/references/capture.md',
+    'skills/brain-recall/references/discover.md', 'skills/brain-save/references/organize.md',
+    'skills/brain-save/references/profile.md',
 )
 CLIENTS = {
     "claude": (".claude", ".claude/settings.local.json"),
@@ -59,10 +65,10 @@ def checked(root, relative):
 
 def runtime_files():
     yield "bootstrap.py", (HERE.parent / "bootstrap.py").read_bytes()
-    for filename in ("update.py", "global_memory.py", "coverage_report.py", "wiki_bridge.py", "integrations.py", "welcome.py", "memory_server.py", "engines.py", "workspaces.py", "vault_library.py", "workspace_tools.py", "index_store.py",
-                     "release_info.py", "insights.py",
-                     "automation.py", "worklog.py", "continuity.py", "devices.py", "safe_write.py", "agent_lookup.py", "session_import.py", "session_sources.py", "evidence.py", "recall.py",
-                     "lexical.py", "retrieval.py", "vector_index.py", "warm_encoder.py", "languages.json", "collect.py", "semantic.py", "extensions.py"):
+    for filename in ("update.py", "global_memory.py", "coverage_report.py", "integrations.py", "welcome.py", "memory_server.py", "workspaces.py", "vault_library.py", "workspace_tools.py", "index_store.py",
+                     "release_info.py", 
+                     "automation.py", "worklog.py", "continuity.py", "safe_write.py", "agent_lookup.py", "session_import.py", "session_sources.py", "evidence.py", "recall.py",
+                     "lexical.py", "retrieval.py", "languages.json"):
         yield filename, (HERE / filename).read_bytes()
     for name, guides in SKILL_GUIDES.items():
         for relative in ("SKILL.md", *(f"references/{guide}.md" for guide in guides)):

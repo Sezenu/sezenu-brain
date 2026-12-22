@@ -799,10 +799,10 @@ def retrieve(root, args):
     if (args.query or exact) and not query and (exact or not normalize(args.query)):
         raise ValueError("Try a more specific query.")
     include = None
-    model, english = getattr(args, "model", None), getattr(args, "english", None)
-    if exact and (model or english):
-        raise ValueError("Exact search cannot be combined with an encoder or a paraphrase.")
-    if args.command == "search" and not exact and not model and not english and (
+    english = getattr(args, "english", None)
+    if exact and english:
+        raise ValueError("Exact search cannot be combined with a paraphrase.")
+    if args.command == "search" and not exact and not english and (
             root / ".sezenu-index.sqlite3").is_file():
         import index_store
         include = index_store.candidates(root, query, raw=args.query)
@@ -832,14 +832,13 @@ def retrieve(root, args):
     passages = {}
     if not exact and args.query and (Path(__file__).parent / "retrieval.py").is_file():
         import retrieval
-        results = retrieval.search(remaining, args.query, root=root, project=args.project,
-                                   model=model, english=english, limit=limit)
+        results = retrieval.search(remaining, args.query, root=root, english=english, limit=limit)
         ranked = [(score, n) for score, n, _, _ in results]
         for _, n, part, _ in results:
-            if not model and not english and len(query) == 1 and query[0] in terms(n.body):
+            if not english and len(query) == 1 and query[0] in terms(n.body):
                 continue
             passages[n.source] = part
-        if not results and query and not model and not english:
+        if not results and query and not english:
             import lexical
             if not lexical.identifiers(args.query):
                 ranked = sorted(rank(remaining, query), key=lambda row: retrieval.archived(row[1]))
@@ -934,7 +933,6 @@ def main():
         if command != "recent":
             read.add_argument("query", type=required, **({"nargs": "?"} if command == "context" else {}))
             read.add_argument("--english", type=line, help="Supplement the original with an English paraphrase.")
-            read.add_argument("--model", type=Path, help="Optional local encoder folder.")
             read.add_argument("--exact", action="store_true", help="Match consecutive normalized words.")
         read.add_argument("--project", type=line)
         read.add_argument("--kind", choices=KINDS + ("task", "completion"))
@@ -943,22 +941,14 @@ def main():
                           help="Maximum ranked results, excluding pins (context caps this at 20).")
     scoped_commands = {}
     if (Path(__file__).parent / "workspace_tools.py").is_file():
-        vectors = commands.add_parser("vector-index", help="Build or update private project passage embeddings.")
-        vectors.add_argument("--project", type=component, required=True)
-        vectors.add_argument("--model", type=Path, required=True)
-        vectors.add_argument("--refresh", action="store_true")
         if str(Path(__file__).resolve().parent) not in sys.path:
             sys.path.insert(0, str(Path(__file__).resolve().parent))
         import agent_lookup
         agent_lookup.register(commands)
-        import continuity, devices
-        import engines, workspaces, vault_library
-        import coverage_report, wiki_bridge, global_memory
+        import continuity, workspaces, vault_library, coverage_report, global_memory
         scoped_commands = {
-            "workspace": workspaces, "engine": engines, "library": vault_library,
-            "continuity": continuity, "devices": devices,
-            "coverage": coverage_report, "recover": coverage_report,
-            "wiki": wiki_bridge, "global-memory": global_memory,
+            "workspace": workspaces, "library": vault_library, "continuity": continuity,
+            "coverage": coverage_report, "recover": coverage_report, "global-memory": global_memory,
         }
         for module in dict.fromkeys(scoped_commands.values()):
             module.register(commands)
@@ -966,10 +956,6 @@ def main():
         session_import.register(commands)
         import workspace_tools
         workspace_tools.register(commands)
-        import insights
-        insights.register(commands)
-        import extensions
-        extensions.register(commands)
     args = parser.parse_args()
     if getattr(args, "limit", 1) < 1:
         parser.error("--limit must be positive")
@@ -979,8 +965,6 @@ def main():
             save(root, args)
         elif args.command == "supersede":
             supersede(root, args)
-        elif args.command in ("brief", "weekly", "health", "timeline", "suggest", "ask", "dump", "decide", "activity"):
-            insights.run(root, args)
         elif args.command in scoped_commands:
             import sqlite3
             try:
@@ -993,13 +977,6 @@ def main():
             session_import.run(root, args)
         elif args.command in ("agent-search", "recall-audit", "recall-detail"):
             agent_lookup.run(root, args)
-        elif args.command == "vector-index":
-            import sqlite3
-            import vector_index
-            try:
-                print(json.dumps(vector_index.build(root, args.project, args.model, refresh=args.refresh)))
-            except (ImportError, sqlite3.Error) as exc:
-                raise ValueError("Cannot build vector cache. Check permissions and model dependencies.") from exc
         elif args.command == "index":
             import index_store
             import sqlite3
@@ -1018,8 +995,6 @@ def main():
                 raise SystemExit(1)
         elif args.command == "projects":
             projects(root)
-        elif args.command not in ("init", "search", "recent", "context"):
-            extensions.run(root, args)
         elif args.command != "init":
             args.query = getattr(args, "query", None) or ""
             retrieve(root, args)

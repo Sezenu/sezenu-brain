@@ -264,21 +264,6 @@ def startup(root, vault, project, work, parallel, reminders, limit):
     return [guide if len(guide.encode()) <= limit else essential]
 
 
-def project_context(home, project, cwd, prompt, room):
-    """Budget approved auxiliary sources separately from the ticketed lookup."""
-    import sqlite3
-    import wiki_bridge
-    blocks = []
-    if room >= 80:
-        try:
-            block = wiki_bridge.context(home, project, cwd, prompt, min(300, room))
-            if block and len(block.encode()) <= room:
-                blocks.append(block)
-        except (ValueError, OSError, sqlite3.Error):
-            pass
-    return blocks
-
-
 def handle(args, payload, event, root, project, mode, work, client):
     import agent_lookup
     import automation
@@ -398,26 +383,9 @@ def handle(args, payload, event, root, project, mode, work, client):
     role = str(payload.get("agent_type", ""))[:96].casefold()
     # A role name alone is not a topic. Searching for it returned the same few notes to every helper.
     hint = settings["hints"].get(role, "") if key == "agent" else ""
-    model = settings["model"] if not args.lexical else None
-    prefix = []
+    header = ""
     if key == "agent":
-        prefix.append("Project evidence only. Respect your delegated scope. Do not write memory for the parent.")
-    if args.client and key in ("agent","prompt") and (HERE / "engines.py").is_file():
-        import engines
-        topic = " ".join(str(payload.get(k, "")) for k in ("prompt","task","description")).strip()
-        if topic and not recall.suppressed(topic):
-            room = budget*3 - sum(len(s.encode())+1 for s in prefix) - (384 if key=="prompt" else 225)
-            route = engines.context(HERE,project,Path(payload["cwd"]).resolve(),topic,min(room,400))
-            if route:
-                prefix.append(route)
-    extra = []
-    if primary_prompt and not args.lexical and (HERE / "wiki_bridge.py").is_file():
-        # Preserve enough space for a complete lookup request and result.
-        available = budget * 3 - sum(len(s.encode()) + 1 for s in prefix) - 560
-        if available >= 80:
-            extra = project_context(HERE, project, Path(payload["cwd"]), prompt, available)
-            prefix.extend(extra)
-    header = pack(prefix, budget * 3 if key != "prompt" else budget * 3 - 220)
+        header = pack(["Project evidence only. Respect your delegated scope. Do not write memory for the parent."], budget * 3)
     allowance = budget - ((len(header.encode()) + 3) // 3 if header else 0)
     focus = ()
     if key == "agent" and mode != "economy" and not any(payload.get(k) for k in ("task", "description", "prompt")):
@@ -425,7 +393,7 @@ def handle(args, payload, event, root, project, mode, work, client):
     snapshot = hashlib.sha256() if key == "prompt" and mode == "balanced" else None
     stats = {} if key == "prompt" and args.client else None
     text = recall.build(brain, project, event, payload, budget=allowance,
-                        model=model, hint=hint, workspace=HERE, focus=focus, snapshot=snapshot, stats=stats,
+                        hint=hint, workspace=HERE, focus=focus, snapshot=snapshot, stats=stats,
                         translator=None if args.lexical or key != "prompt" else settings.get("translator"))
     if key == "prompt" and args.client and not payload.get("agent_id"):
         try:
@@ -439,8 +407,6 @@ def handle(args, payload, event, root, project, mode, work, client):
             except (ValueError, OSError):
                 pass
     if not text:
-        if header and (extra or "Engine docs" in header):
-            context_result(event, header)
         return
     if header:
         text = header + "\n" + text
@@ -643,7 +609,7 @@ def main():
     if event not in ("UserPromptSubmit", "SubagentStart"):
         # Stop may spend two seconds on the project stamp before it has anything to say.
         return here(event, json.loads(data), {"SessionEnd": 2.2, "Stop": 8}.get(event, 3.5), stamp)
-    # Optional models can hang or print noise, so ranking keeps its own process.
+    # An optional local model can hang or print noise, so ranking keeps its own process.
     try:
         child = invoke(command, 10)
     except subprocess.TimeoutExpired:
