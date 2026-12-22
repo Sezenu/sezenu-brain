@@ -4,7 +4,7 @@ Each entry describes its own release. 3.0 removed several features that older en
 
 ## 3.0.0
 
-Windows checks with Python 3.12 ran the developer suite twice, the second time with real processes: each run had 297 tests, 2 skipped, none failed. The release package installed a fresh disposable workspace and updated one built from the 2.5.1 tag. In both, local hook events and commands saved a quoted choice about the owner, marked as cut from inside its sentence, showed it at the next start as a note that quotes the owner, listed it with `known` and removed it with `forget`.
+Windows checks with Python 3.12 ran the developer suite twice, the second time with real processes: each run had 304 tests, 2 skipped, none failed. The release package installed a fresh disposable workspace and updated one built from the 2.5.1 tag. In both, local hook events and commands saved a quoted choice about the owner, marked as cut from inside its sentence, showed it at the next start as a note that quotes the owner, listed it with `known` and removed it with `forget`.
 
 Five live Claude Code 2.1.354 sessions on one Windows computer used an updated copy of a real workspace. One session saved a correction with the exact words for every project. Later sessions in other projects answered from notes about the owner and named their source, and one previewed and removed the correction on request. One person and one model took part, so this shows that the parts work together, not how often an assistant remembers to save.
 
