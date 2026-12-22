@@ -17,7 +17,7 @@ python start.py status "My workspace" --project "Print Studio"
 
 To start from scratch, `python start.py install "My workspace" --project "Print Studio"` combines installation and connection. To select only one client, append `--client claude` or `--client codex`. The default is both.
 
-1. Inspect the generated settings and the program they call. Hook commands use the Python executable that ran setup. Keep it available.
+1. Inspect the generated settings and the program they call. Hook commands use the Python executable that ran setup. Keep it available. Claude Code starts it directly, without a shell (`command` plus `args`), which needs [Claude Code 2.1.139](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) or later. `verify-setup` reports the version of a `claude` command on PATH. Codex keeps one command line.
 2. Open the workspace as a trusted local project only if you trust its files. In Codex review the commands in `/hooks`. In Claude Code check the project's hook settings. Organization policies may disable hooks.
 3. Start a **new** session. Check a known decision with its source path. A “configured” status only confirms the settings on disk. The client controls execution.
 
@@ -36,7 +36,7 @@ If an unrelated or edited configuration already exists at a managed path, the co
 | UserPromptSubmit | Share up to two records and one byte budget across both searches. Balanced requests an English lookup when the first search found nothing. |
 | SubagentStart | Supply up to four project records using available task text, a configured role hint and session hints. Never directly inject the shared personal profile here. |
 | PostToolUse | On recognized edit tools, mark the session pending and return a short save reminder. A subagent's edit counts for the session that started it. No reminder within 20 minutes of a handoff. |
-| Stop | Check the English lookup ticket. Allow one retry for a missed question or an explicit recall cue. Other missed tickets warn only. Autonomous requests one continuation for missing saves. The save hint can share the lookup retry. No save request while a subagent, workflow, teammate or cloud session still runs, or within 20 minutes of a handoff. Later edits stay pending in continuity. |
+| Stop | Compare the project's files with the last [stamp](#changes-without-an-edit-tool). Check the English lookup ticket. Allow one retry for a missed question or an explicit recall cue. Other missed tickets warn only. Autonomous requests one continuation for missing saves. The save hint can share the lookup retry. No save request while a subagent, workflow, teammate or cloud session still runs, or within 20 minutes of a handoff. Later edits stay pending in continuity. |
 | PreCompact / SessionEnd | Refresh a checkpoint with event time, the current work ID, its saved handoff if available and up to twenty open task IDs. Outstanding edits remain visible as gaps after exit. In Claude Code, PreCompact also adds one line to the compaction instructions when reminders are on. |
 
 The runner ignores transcript paths. With learning disabled it keeps no prompt excerpts. [Learning on fresh Autonomous projects](AUTONOMOUS.md) retains reviewable excerpts locally. The runner stores session history, timestamps, health counters, opaque session markers, hashes of up to three matched source paths and relative checkpoint references under .sezenu-state. Shared text may still be sent to your assistant provider. A child may inherit messages from its parent independently of these hooks.
@@ -47,9 +47,11 @@ The runner tracks suppression using an empty local marker. This cannot undo star
 
 Some clients write prompts themselves. A prompt that is entirely one Claude Code background-task notice, or a Codex prompt starting with `This is an app-generated request for a suggested next user message.` without an opt-out, changes no memory state and requests no lookup. Any text before or after a notice receives the normal checks.
 
-The edit signal recognizes Write, Edit, MultiEdit, NotebookEdit and apply_patch. Shell commands, external editors, missed events and unsupported tools can change files without a reminder. A reminder does not verify the edit, record its result or inspect your Git history. Only the assistant or user can write the actual handoff. The separate [English lookup check](AUTOMATION.md#verify-an-english-lookup) can continue a turn once. Set --agent-search warn to request a warning only.
+The edit signal recognizes Write, Edit, MultiEdit, NotebookEdit and apply_patch. Other changes are noticed once per turn, at Stop. A reminder does not verify the edit, record its result or inspect your Git history. Only the assistant or user can write the actual handoff. The separate [English lookup check](AUTOMATION.md#verify-an-english-lookup) can continue a turn once. Set --agent-search warn to request a warning only.
 
-Prompt and subagent handlers allow 15 seconds for the worker and fallback. SessionEnd is capped at three seconds. Closing a tab may not end a session. Check [Claude Code hooks](https://code.claude.com/docs/en/hooks) and [Codex hooks](https://developers.openai.com/codex/hooks/) for client-specific trust, scope and event delivery. This package targets local command hooks.
+The client allows 20 seconds for SessionStart, UserPromptSubmit, SubagentStart, Stop and PreCompact, 10 for PostToolUse and 3 for SessionEnd. These are limits, not the usual duration. A hook leaves a start stamp that it clears when it ends, so one the client cut off stays visible: `python brain.py doctor` counts unfinished hooks by event among the last 20, and a session start says so when there are three or more. Closing a tab may not end a session. Check [Claude Code hooks](https://code.claude.com/docs/en/hooks) and [Codex hooks](https://developers.openai.com/codex/hooks/) for client-specific trust, scope and event delivery. This package targets local command hooks.
+
+A note whose front matter or properties mark it private (`visibility: private`, `private: true`, `exclude: true` or a `status` such as `private` or `archived`) is never sent by a hook, a lookup, `recall-detail` or MCP. `read` run by hand still shows it, and `doctor --names` lists it. Live project notes come before imported archive notes.
 
 See [global registration, role hints and budgets](AUTOMATION.md).
 
@@ -74,7 +76,11 @@ python start.py disconnect "My workspace" --project "Print Studio"
 python start.py disconnect "My workspace" --project "Print Studio" --target "My design project" --client codex
 ```
 
-Only unchanged settings written in the expected format can be removed. For the older four-event definition, disconnect first and reconnect to install the new events. Recheck trust. If you moved the workspace, changed Python or edited the file, review it manually and remove only the matching Sezenu entries. Other settings and notes stay in place. Start a fresh session after a change. To switch projects, disconnect the old one before connecting the new one.
+Only unchanged settings written by a Sezenu release can be removed this way. For merged files use `merge-hooks --remove`. If you edited a Sezenu entry, review it manually and remove only the matching entries. Other settings and notes stay in place. Start a fresh session after a change. To switch projects, disconnect the old one before connecting the new one.
+
+## Connections from earlier releases
+
+Updating a workspace replaces the Sezenu entries of 2.x, and earlier, in the workspace, in linked folders and in the user settings of both clients (`CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME` or `~/.codex`). Other hooks and settings stay. The earlier file is kept beside it in a `.sezenu-recovery-*` folder. An entry you edited is reported and left as it is. The update does not search for other project folders: run `connect` or `merge-hooks` for each, and until then the old entries keep their old limits. Codex asks you to approve changed definitions again.
 
 See [Codex hooks](https://developers.openai.com/codex/hooks/), [Claude Code hooks](https://code.claude.com/docs/en/hooks), the [configuration writer](../app/clients.py) and the [local runtime](../app/integrations.py).
 
@@ -111,9 +117,9 @@ For a separate repository append `--target "PROJECT_FOLDER"`. Keep the output pr
 
 If the shell works, review and run the exact `codex.runtime_check_argv` from the report inside the client. This reads the installed version without reading notes. Python under a restricted user directory may work in a terminal yet be inaccessible in the sandbox. Choose a trusted interpreter the client can execute. Use it for setup and verification. For existing connections, back up first and compare the original and proposed handlers. Follow [the connection guide](CONNECTIONS.md) to replace only previously generated entries you own. Review changed definitions again. For a separate workspace, grant only the required local access. Never disable sandboxing, broaden access to a user profile or scan files to work around a denial.
 
-## Shell changes
+## Changes without an edit tool
 
-Fresh connections can pair shell events by tool ID. The observer compares file metadata before and after a command, including failed commands when the client reports them. It keeps no command, tool output, file body or diff. Changes are evidence of activity in a window, not proof of authorship. Missing IDs, incomplete scans, ignored folders and unchanged metadata can hide edits. Common build and cache folders such as target, build, dist and .next do not count. A folder with more than 4,000 entries, or one that takes over a second to read, is not compared. Nested repositories and linked folders are skipped. Review the [merge preview](CONNECTIONS.md) to update older event definitions.
+No hook runs around shell commands. Instead the start of a session records a stamp of the project's files, and each Stop compares and renews it. In a Git checkout the stamp covers HEAD, `git status` and the size and time of each listed file, with a 2 second limit. Elsewhere it covers file metadata: common build and cache folders such as target, build, dist and .next do not count, and a folder with more than 4,000 entries, or one that takes over a second to read, is not compared. The workspace's own notes and state do not count. When a stamp is unknown, nothing is said. A change without a recorded edit counts as an edit for the save reminder, which asks to verify ownership, because another session or program may have made it. Ignored files are not seen. A handoff with a work ID covers what changed before it.
 
 ## Discussion and recovery events
 

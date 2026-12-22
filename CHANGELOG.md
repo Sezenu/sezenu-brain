@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+**Delivery**
+
+- Claude Code starts the hook's Python program directly, without PowerShell or another shell. Needs Claude Code 2.1.139 or later.
+- Give hooks 20 seconds (10 after an edit) instead of 5, so a busy computer no longer discards finished output.
+- Remove the hooks around every shell command. Compare the project's files once per turn instead.
+- Updating, `connect` and `merge-hooks` replace the entries of earlier releases and keep other hooks. An edited entry is reported and left.
+- Show hooks that did not finish in `doctor` and, from three of the last twenty, at session start.
+- Never send a note marked private in its front matter to hooks, lookups, `recall-detail` or MCP.
+- Do not report a failure after the note was written because a ledger was locked.
+- Put live notes before archive notes. An archive-only match still asks for a lookup.
+
 ## 2.5.1
 
 - Fix updates on Windows that stopped with "Runtime permissions differ from the folder" although the permissions were the same. No file was changed when this happened. Repeat the update command.
