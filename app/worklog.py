@@ -11,6 +11,7 @@ from pathlib import Path
 import automation
 import brain
 import continuity
+import owner
 
 WRITERS = {"edit", "write", "multiedit", "notebookedit", "apply_patch"}
 OWNERSHIP = "Project files changed without a recorded edit. Verify ownership before claiming any changes."
@@ -210,6 +211,7 @@ def privacy(home, project, work, suppressed, *, preserve_window=False):
     toggle(marker(home, work, "muted"), suppressed)
     if suppressed:
         drop_stamp(home, work)  # Changes made now are never brought up later.
+        owner.drop(home, work)
     clear_focus(home, work)
     if suppressed and not preserve_window:
         continuity.suppress(home, project, work)
@@ -223,6 +225,7 @@ def muted(home, work):
 def end(home, project, work):
     if work:
         drop_stamp(home, work)
+        owner.drop(home, work)
         clear_focus(home, work)
         continuity.end(home, project, work)
         clear(home, work)

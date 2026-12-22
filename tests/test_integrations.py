@@ -19,7 +19,7 @@ class AdapterTests(unittest.TestCase):
         self.root = self.home / "Connected folder"
         self.cwd = self.root / "nested"
         self.cwd.mkdir(parents=True)
-        for name in ("integrations.py", "brain.py", "recall.py", "worklog.py", "continuity.py", "automation.py", "lexical.py", "retrieval.py", "agent_lookup.py", "evidence.py"):
+        for name in ("integrations.py", "brain.py", "recall.py", "worklog.py", "continuity.py", "automation.py", "lexical.py", "retrieval.py", "agent_lookup.py", "evidence.py", "owner.py"):
             shutil.copyfile((Path(__file__).parents[1] / "app" / name), self.home / name)
         self.cli("init")
 
@@ -78,7 +78,8 @@ class AdapterTests(unittest.TestCase):
         self.cli("add", "Ocean palette", "--kind", "preference", "--body", "Also hidden")
         def snapshot():  # Start stamps of hook runs are the one thing a prompt leaves behind.
             return {p: p.stat().st_mtime_ns for p in self.home.rglob("*")
-                    if "hook-runs" not in p.parts and p.name != ".sezenu-state"}
+                    if "hook-runs" not in p.parts and p.name != ".sezenu-state"
+                    and p.suffix != ".quotes" and p.name != "quote.key"}  # Keyed hashes, no text.
         before = snapshot()
         event = "UserPromptSubmit"
         result = self.hook(event, prompt="What did we choose for the ocean palette?")
@@ -91,7 +92,8 @@ class AdapterTests(unittest.TestCase):
         self.assertFalse(self.hook(event, prompt="[NO-MEMORY] ocean palette"))
         self.assertFalse(self.hook("SubagentStart", agent_type="reviewer"))
         self.assertFalse(self.hook("PreCompact"))
-        self.assertTrue(all(f.stat().st_size == 0 for f in (self.home / ".sezenu-state").rglob("*") if f.is_file()))
+        self.assertTrue(all(f.stat().st_size == 0 for f in (self.home / ".sezenu-state").rglob("*")
+                            if f.is_file() and f.name != "quote.key"))
 
     def test_fail_open(self):
         self.assertFalse(self.hook("Stop"))
