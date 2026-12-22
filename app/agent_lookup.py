@@ -72,8 +72,6 @@ def ledger(home, create=False):
             db.execute("ALTER TABLE lookups ADD COLUMN cache_key TEXT")
         if "can_retry" not in {col[1] for col in db.execute("PRAGMA table_info(lookups)")}:
             db.execute("ALTER TABLE lookups ADD COLUMN can_retry INTEGER DEFAULT 1")
-        db.execute("""CREATE TABLE IF NOT EXISTS local_summary(
-            project TEXT PRIMARY KEY, issued INTEGER, status TEXT, metrics TEXT)""")
         columns = {col[1] for col in db.execute("PRAGMA table_info(lookups)")}
         for name in ("constraints_hash", "metrics"):
             if name not in columns:
@@ -326,11 +324,6 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
     if balanced and tags and not info["conflicts"]:
         with ledger(home, True) as db:
             remember(db, session, tags, 120 if volatile else CACHE_SECONDS)
-    if not ask and (rows or repeat) and policy != "off":
-        with ledger(home, True) as db:
-            db.execute("DELETE FROM local_summary WHERE issued < ?", (int(time.time()) - 7*86400,))
-            db.execute("""INSERT OR REPLACE INTO local_summary VALUES (?,?,?,?)""",
-                       (scope(project), time.time(), "reused" if repeat else "local", json.dumps(info)))
     return context
 
 
@@ -497,14 +490,12 @@ def execute(home, root, args):
         print(output, flush=True)
 
 
-def audit(home, project, limit=10, include_local=False):
+def audit(home, project, limit=10):
     with ledger(home) as db:
         if db is None:
             return []
         rows = list(db.execute("""SELECT substr(ticket,1,8) AS ticket,client,issued,status,finished,hits,words,metrics
                      FROM lookups WHERE project=? ORDER BY rowid DESC LIMIT ?""", (scope(project), min(500, limit))))
-        if include_local:
-            rows.extend(db.execute("SELECT issued,status,metrics FROM local_summary WHERE project=?", (scope(project),)))
     records = []
     for row in rows:
         record = dict(row)

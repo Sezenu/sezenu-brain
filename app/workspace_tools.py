@@ -6,7 +6,7 @@ import stat
 from urllib.parse import urlsplit
 
 from brain import (MAX_BYTES, blocked, check, component, create, ensure_project, publish,
-                   filename, project_folder, read_note, save)
+                   filename, project_folder, save)
 from integrations import MODES, SENSITIVE, checkpoint_name
 
 

@@ -1,7 +1,6 @@
 """Opt-in version notices. The only request is for public release metadata."""
 from datetime import date
 import json
-from pathlib import Path
 import urllib.request
 
 from brain import VERSION, check, publish

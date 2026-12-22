@@ -1,6 +1,6 @@
 """Local Markdown snapshots with explicitly scoped, redacted search projections."""
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime
 import hashlib
 from contextlib import closing
 import sqlite3
