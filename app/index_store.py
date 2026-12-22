@@ -31,7 +31,7 @@ def build(root, brain):
         with closing(sqlite3.connect(path)) as db:
             db.executescript("""
                 PRAGMA application_id=1398427202;
-                PRAGMA user_version=4;
+                PRAGMA user_version=5;
                 CREATE TABLE files (source TEXT PRIMARY KEY, stamp TEXT);
                 CREATE TABLE words (term TEXT, source TEXT, PRIMARY KEY(term,source)) WITHOUT ROWID;
             """)
@@ -43,7 +43,8 @@ def build(root, brain):
                 if not note or before != stamp(item.lstat()):
                     raise ValueError("Notes changed during indexing. Try again.")
                 db.execute("INSERT INTO files VALUES (?,?)", (source, before))
-                if note.kind in ("task", "completion", "decision"):
+                # A replacement must always be read, or the note it replaced comes back as current.
+                if note.kind in ("task", "completion", "decision") or note.body.startswith("Supersedes: [["):
                     db.execute("DELETE FROM files WHERE source=?", (source,))
                     continue
                 import lexical
@@ -72,7 +73,7 @@ def candidates(root, query, raw=None):
             return None
         with closing(connect(path)) as db:
             if (db.execute("pragma application_id").fetchone()[0] != 1398427202 or
-                    db.execute("pragma user_version").fetchone()[0] != 4):
+                    db.execute("pragma user_version").fetchone()[0] != 5):
                 return None
             known = dict(db.execute("SELECT source,stamp FROM files"))
             terms = set(query)
