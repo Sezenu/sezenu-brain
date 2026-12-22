@@ -67,8 +67,6 @@ class ImportReview(unittest.TestCase):
         another = next(r["id"] for r in review["rows"] if r["id"] != pick["id"])
         with self.assertRaises(ValueError):
             sessions.apply(self.root, review, [another, pick["id"]])
-        with self.assertRaises(ValueError):
-            sessions.apply(self.root, review, [another], viewer=(brain.VIEW_FILES, 100))
         self.assertEqual(len(list(brain.notes(self.root, note.parent))), 1)
         self.assertEqual(note.read_text(), "Edited locally")
 

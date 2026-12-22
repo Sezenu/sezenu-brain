@@ -6,7 +6,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC = {"CHANGELOG.md", "Explorer.html", "GET-STARTED.md", "INSTALL.md", "Install.cmd",
+PUBLIC = {"CHANGELOG.md", "GET-STARTED.md", "INSTALL.md", "Install.cmd",
           "Install.command", "LICENSE", "README.md", "SECURITY.md", "SUPPORT.md",
           "Start Here.html", "VERSION", "bootstrap.py", "brain.py", "sezenu.sh", "start.py"}
 FOLDERS = {"app", "assets", "connectors", "docs", "skills"}
@@ -61,7 +61,6 @@ def package(destination, revision):
             bundle.writestr(info, content, compress_type=zipfile.ZIP_DEFLATED)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     archive.with_suffix(".zip.sha256").write_text(digest + "  " + archive.name + "\n", encoding="ascii", newline="\n")
-    (destination / "Explorer.html").write_bytes(files["Explorer.html"])
     print(tree, len(files), digest)
 
 

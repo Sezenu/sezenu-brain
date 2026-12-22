@@ -15,7 +15,10 @@ SKILL_GUIDES = {'brain': ('resume', 'brief', 'welcome'), 'brain-recall': ('searc
 SKILLS = tuple(SKILL_GUIDES)
 RETIRED = ('brain-brief', 'brain-welcome', 'brain-discover', 'brain-history', 'brain-handoff', 'brain-receipt', 'brain-dump', 'brain-profile', 'brain-review', 'brain-synthesis', 'brain-capture', 'brain-inbox', 'brain-update')
 # Installed by an earlier release and no longer used. An update removes unchanged copies only.
-RETIRED_FILES = ('evaluate.py', 'evaluate_languages.py', 'evaluate_recall.py')
+RETIRED_FILES = (
+    'evaluate.py', 'evaluate_languages.py', 'evaluate_recall.py',
+    'Explorer.html', 'capture.py', 'dashboard.py', 'desk.py', 'sezenu.ico',
+)
 CLIENTS = {
     "claude": (".claude", ".claude/settings.local.json"),
     "codex": (".agents", ".codex/hooks.json"),
@@ -56,10 +59,10 @@ def runtime_files():
     yield "bootstrap.py", (HERE.parent / "bootstrap.py").read_bytes()
     for filename in ("update.py", "global_memory.py", "lesson_review.py", "distill.py", "coverage_report.py", "wiki_bridge.py", "shared_lessons.py",
                      "integrations.py", "welcome.py", "memory_server.py", "engines.py", "workspaces.py", "vault_library.py", "workspace_tools.py", "index_store.py",
-                     "Explorer.html", "capture.py", "release_info.py", "insights.py",
-                     "dashboard.py", "automation.py", "worklog.py", "continuity.py", "learning.py", "autonomy.py", "maintenance.py", "memory_review.py", "devices.py", "safe_write.py", "agent_lookup.py", "session_import.py", "session_sources.py", "evidence.py", "recall.py",
-                     "lexical.py", "retrieval.py", "vector_index.py", "warm_encoder.py", "languages.json", "sezenu.ico", "collect.py", "semantic.py", "extensions.py", "desk.py"):
-        yield filename, ((HERE.parent if filename == "Explorer.html" else HERE) / filename).read_bytes()
+                     "release_info.py", "insights.py",
+                     "automation.py", "worklog.py", "continuity.py", "learning.py", "autonomy.py", "maintenance.py", "memory_review.py", "devices.py", "safe_write.py", "agent_lookup.py", "session_import.py", "session_sources.py", "evidence.py", "recall.py",
+                     "lexical.py", "retrieval.py", "vector_index.py", "warm_encoder.py", "languages.json", "collect.py", "semantic.py", "extensions.py"):
+        yield filename, (HERE / filename).read_bytes()
     for name, guides in SKILL_GUIDES.items():
         for relative in ("SKILL.md", *(f"references/{guide}.md" for guide in guides)):
             raw = checked(HERE.parent, f"skills/{name}/{relative}").read_bytes()

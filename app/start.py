@@ -343,6 +343,8 @@ def update(target):
     _apply_update(target, changes, saved)
     compile_runtime(target)
     print(f"Updated {len(changes)} managed files. Kept customized instructions and project settings.")
+    if any(path.name == "dashboard.py" and data is None for path, _, data in changes):
+        print("This release has no dashboard. If you made a desktop shortcut for it, delete the shortcut.")
     migrate(target)
     from clients import codex_review
     codex_review()
@@ -552,7 +554,6 @@ def main():
     setup.add_argument("destination", type=Path, nargs="?", default=Path.home() / "Sezenu Brain")
     setup.add_argument("--inherit-access", action="store_true",
                        help="Windows only. Let a new workspace inherit permissions from its private parent for sandbox access.")
-    setup.add_argument("--shortcut", action="store_true", help="Create a desktop shortcut for this new workspace.")
     setup.add_argument("--project", help="Also enable local hooks scoped to this project.")
     setup.add_argument("--client", choices=("both", "claude", "codex"), default="both")
     demo = actions.add_parser("demo", help="Create the fictional Harbor demo vault.")
@@ -582,7 +583,7 @@ def main():
             connections.onboard(args)
         elif args.action in ("adapter", "verify-setup", "merge-hooks"):
             connections.run(args)
-        elif args.action in ("link", "unlink", "routes", "policy", "global-hooks", "shortcut"):
+        elif args.action in ("link", "unlink", "routes", "policy", "global-hooks"):
             automation.manage(args)
         elif args.action == "adopt":
             adopt(args.source, args.apply)
@@ -616,9 +617,6 @@ def main():
                                           project=args.project, client=args.client, target=None))
             else:
                 print("Hooks are off until you connect an explicit project.")
-            if args.shortcut:
-                from desktop import create as shortcut
-                shortcut(args.destination)
         elif args.action == "update":
             update(args.workspace)
         elif args.action == "backup":
