@@ -880,6 +880,11 @@ def retrieve(root, args):
         if args.query and args.project:
             pool.extend(library_notes(root,args.project,args.query+" "+(english or ""),exact=exact))
     pool, withheld = without_private_terms(pool)
+    private = 0
+    if args.command in ("search", "context") and not getattr(args, "include_private", False):
+        # Agents run these. A note marked private is for its owner: list or read it by hand.
+        private = sum(1 for n in pool if n.private)
+        pool = [n for n in pool if not n.private]
     open_tasks = [n for n in tasks(pool) if n.status == "open"]
     if kind:
         pool = [n for n in pool if n.kind == kind]
@@ -922,6 +927,8 @@ def retrieve(root, args):
             rows[-1].update(id=note.task_id, status=note.status or "done")
     if withheld:
         print(f"Withheld by your private terms: {withheld}.", file=sys.stderr)
+    if private:
+        print(f"Left out {private} private note{'s' * (private > 1)}.", file=sys.stderr)
     if getattr(args, "json", False):
         print(json.dumps(rows, ensure_ascii=False))
     elif not rows:
@@ -1013,6 +1020,8 @@ def main():
             read.add_argument("query", type=required, **({"nargs": "?"} if command == "context" else {}))
             read.add_argument("--english", type=line, help="Supplement the original with an English paraphrase.")
             read.add_argument("--exact", action="store_true", help="Match consecutive normalized words.")
+        if command == "search":
+            read.add_argument("--include-private", action="store_true", help="Also show notes marked private.")
         read.add_argument("--project", type=line)
         read.add_argument("--kind", choices=KINDS + ("task", "completion"))
         read.add_argument("--json", action="store_true", help="Print a JSON array.")

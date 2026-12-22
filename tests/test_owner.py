@@ -195,3 +195,22 @@ class OwnerNotes(Owned):
         self.assertIn("choice --situation", text)
         self.hook("PostToolUse", tool_name="Edit")
         self.assertIn("save a choice", self.hook("Stop"))
+
+
+class PrivateFromAgents(Owned):
+    def test_search_context_and_recall_detail_leave_private_notes_out(self):
+        folder = self.vault / "Projects" / "Harbor"
+        folder.mkdir(parents=True)
+        (folder / "Lantern.md").write_text("---\nprivate: true\n---\n\nThe harbor lantern code is heron.\n", encoding="utf-8")
+        self.cli("add", "Tide", "--project", "Harbor", "--body", "The harbor tide is high.")
+        for command in (("search", "harbor"), ("context",)):
+            result = self.cli(*command, "--project", "Harbor")
+            self.assertNotIn("heron", result.stdout)
+            self.assertIn("Left out 1 private note.", result.stderr)
+        self.assertIn("heron", self.cli("search", "harbor", "--project", "Harbor", "--include-private").stdout)
+        source = "Projects/Harbor/Lantern.md"
+        refused = self.cli("recall-detail", "--project", "Harbor", "--source", source, code=2)
+        self.assertNotIn("heron", refused.stdout + refused.stderr)
+        self.assertIn("Left out 1 private note.", refused.stderr)
+        self.assertIn("heron", self.cli("read", source, "--project", "Harbor").stdout)
+        self.assertIn("Lantern", self.cli("recent", "--project", "Harbor").stdout)
