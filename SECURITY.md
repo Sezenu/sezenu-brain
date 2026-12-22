@@ -38,7 +38,7 @@ Saved notes follow a narrower rule. This is deliberate, so that ordinary sentenc
 - A title that names secrets, for example "Passwords", or a heading such as "Credentials".
 - A memory opt-out phrase or one of your private terms.
 
-A sentence such as "the token is rotated weekly" passes. These are not recognized: a bare "password swordfish" without a digit or colon, "use swordfish as the password", "the password was changed to swordfish" and a table row without a header. To restore the stricter behavior, add a word such as "token" to `SEZENU_PRIVATE_TERMS`. That also hides matching notes from `context`, `search` and `recent`. Saving a note prints why hooks will leave it out. `python brain.py doctor` counts such notes and `doctor --names` lists them. An installation that carried filters over from 2.0.1 keeps the stricter rule.
+A sentence such as "the token is rotated weekly" passes. These are not recognized: a bare "password swordfish" without a digit or colon, "use swordfish as the password", "the password is set to swordfish", "the password was changed to swordfish" and a table row without a header. To restore the stricter behavior, add a word such as "token" to `SEZENU_PRIVATE_TERMS`. That also hides matching notes from `context`, `search` and `recent`. Saving a note prints why hooks will leave it out. `python brain.py doctor` counts such notes and `doctor --names` lists them. An installation that carried filters over from 2.0.1 keeps the stricter rule.
 
 For long runs and other languages these limits apply.
 

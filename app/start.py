@@ -51,6 +51,7 @@ ENGINE = Path(__file__).with_name("brain.py")
 # Add each released engine's LF-normalized digest when preparing its successor.
 PRIOR_INSTRUCTIONS = {"fbd2fadb81e49700e65b4ec1c6ba1ed9048f7c207639520b068d462bcd360a8b", "5af2eed9cf12876b0c35ca12096a0c87c3764266680f03225e157a47e2b99920", "85b579b28476c3e3d017abd50bbfc1278e77650f2efff6ded2210a77ae89dcef", "74f0a23798ba7141616fe96ccfc4daf260f6a00e25f07222328b2424ba64357d"}
 PREVIOUS_ENGINES = {
+    "cf77ac22f2ccfe3743dde0525c240b8311255b4112843f36b8d8f25f8f0d6bcb",  # 2.5.0
     "b30ad4438cd4af3749c2679e16612a9eaa58745c542af26f62262e4a77bc8307",  # 2.4.1
     "cc45fa18e325612ba07663e7817706b1633279c1ef96bff99965dc412da48bb1",  # 2.4.0
     "9812187f8325124b3f6f39ae0f26f9dec26f2aba6dfc7cd599caed8e0a5cbcad",  # 2.3.0
@@ -371,7 +372,7 @@ def _rollback_file(target, path, info, data, original, displaced):
 
 
 def _windows_dacl(path):
-    """Read the file's discretionary permissions, including inheritance flags."""
+    """The file's permission entries, and whether it is protected from its folder's permissions."""
     import ctypes
     from ctypes import wintypes
     get = ctypes.WinDLL("advapi32", use_last_error=True).GetFileSecurityW
@@ -385,7 +386,18 @@ def _windows_dacl(path):
     data = ctypes.create_string_buffer(size.value)
     if not get(str(path), 4, data, size, ctypes.byref(size)):
         raise ctypes.WinError(ctypes.get_last_error())
-    return data.raw[:size.value]
+    # Windows also marks entries that it propagated from the folder. That mark grants nothing and
+    # differs between files with the same permissions, so leave it out of the comparison.
+    raw = data.raw[:size.value]
+    at = int.from_bytes(raw[16:20], "little")
+    entries = []
+    if at:
+        count, at = int.from_bytes(raw[at + 4:at + 6], "little"), at + 8
+        for _ in range(count):
+            length = int.from_bytes(raw[at + 2:at + 4], "little")
+            entries.append((raw[at], raw[at + 1] & ~0x10, raw[at + 4:at + length]))
+            at += length
+    return int.from_bytes(raw[2:4], "little") & 0x1004, tuple(entries)  # Protected, and present at all.
 
 
 def _prepare_runtime_file(staged, path, existing):
