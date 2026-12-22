@@ -369,7 +369,15 @@ def _first(pool, wanted):
             yield note
 
 
-def owner_block(brain, root, limit):
+def with_owner(start, block):
+    """The owner block goes first, under the header."""
+    if not block:
+        return start
+    first, _, rest = start.partition("\n")
+    return "\n".join(filter(None, (first or HEADER, block, rest)))
+
+
+def owner_block(brain, root, limit, sources=None):
     """One line for each note about the person, the owner's own words first, within a byte limit."""
     pool = brain.current_notes(list(brain.owner_notes(root)))
     lines = ["About the owner, from Brain/Owner/ (one record per line):"]
@@ -384,6 +392,8 @@ def owner_block(brain, root, limit):
         if len(line.encode()) < room:
             lines.append(line)
             room -= len(line.encode()) + 1
+            if sources is not None:
+                sources.append(note.source)
     return "\n".join(lines) if len(lines) > 1 else ""
 
 

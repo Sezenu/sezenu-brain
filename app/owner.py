@@ -1,12 +1,15 @@
 """The owner's memory: quote checks, the owner block, built-in memory import, forget and known."""
+from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
 import hmac
+from html import escape
 import json
 import os
 from pathlib import Path
 import re
 import secrets
+import sqlite3
 import stat
 import time
 
@@ -194,3 +197,180 @@ def _copy(home, folder, project):
         automation.write(_marks(home, project), marks)
         copied += 1
     return copied
+
+
+# What memory sent recently: dates and source paths only.
+def _log(home, project):
+    return automation.state(home) / ("delivered-" + automation.key(project) + ".json")
+
+
+def delivered(home, project, event, sources):
+    if sources:
+        rows = automation.read(_log(home, project), [])
+        rows.append([datetime.now(timezone.utc).isoformat(timespec="seconds"), event, list(dict.fromkeys(sources))])
+        automation.write(_log(home, project), rows[-20:])
+
+
+def rows_sources(text):
+    return [json.loads(line)[-1] for line in text.splitlines() if line.startswith("[\"")]
+
+
+def register(commands):
+    forget = commands.add_parser("forget", help="Remove one note and what was recorded about it. Preview by default.")
+    forget.add_argument("source")
+    forget.add_argument("--apply", action="store_true")
+    known = commands.add_parser("known", help="Show what memory would send now and what it sent lately.")
+    known.add_argument("--html", type=Path, help="Also write one static page.")
+    for action in (forget, known):
+        action.add_argument("--project", type=brain.component, required=True)
+
+
+def _note_path(root, project, source):
+    parts = source.replace("\\", "/").split("/")
+    folder = brain.project_folder(root, project)
+    if len(parts) == 2 and parts[0] == "Owner":
+        path = root
+    elif len(parts) > 2 and parts[:2] == ["Projects", folder.name]:
+        path, parts = folder, parts[2:]
+    else:
+        raise ValueError("Name a note in this project or in Owner/.")
+    for part in parts:
+        if brain.component(part) != part or not path.is_dir() or not any(p.name == part for p in path.iterdir()):
+            raise ValueError("Invalid or missing note path.")
+        path = brain.check(path / part)
+    if (path.suffix.lower() != ".md" or not path.is_file() or path.stat().st_nlink != 1
+            or path == folder / f"{folder.name}.md"):
+        raise ValueError("Name an ordinary note.")
+    return path
+
+
+def _linking(root, source):
+    names = {source[:-3].casefold(), source[:-3].rsplit("/", 1)[-1].casefold()}
+    for note in brain.notes(root, root):
+        if note.source != source:
+            targets = (re.split(r"[|#]", raw)[0].strip().casefold().removesuffix(".md")
+                       for raw in re.findall(r"\[\[([^\[\]\n]+)\]\]", note.body))
+            if names.intersection(targets):
+                yield note.source
+
+
+def _records(home, root, source):
+    """Every index or ledger entry that names the note, each with the step that removes it."""
+    import continuity
+    import index_store
+    import recall
+    state = automation.state(home)
+    index = brain.check(index_store.path_for(root))
+    if index.is_file():
+        with closing(sqlite3.connect(index, timeout=2)) as db:
+            found = db.execute("SELECT count(*) FROM files WHERE source=?", (source,)).fetchone()[0]
+            found += db.execute("SELECT count(*) FROM words WHERE source=?", (source,)).fetchone()[0]
+
+        def unindex():
+            with closing(sqlite3.connect(index, timeout=2)) as db:
+                db.execute("PRAGMA secure_delete=ON")
+                with db:
+                    for table in ("files", "words"):
+                        db.execute(f"DELETE FROM {table} WHERE source=?", (source,))
+                db.execute("VACUUM")  # Leave no copy of the removed words in free pages.
+        # The bytes too: an earlier build leaves the path of a decision in free space.
+        if found or source.encode() in index.read_bytes():
+            yield f"search index: {found} rows", unindex
+    with continuity.ledger(home, False) as db:
+        found = db.execute("SELECT count(*) FROM sessions WHERE source=?", (source,)).fetchone()[0] if db else 0
+
+    def unsession():
+        with continuity.ledger(home) as db:
+            db.execute("DELETE FROM sessions WHERE source=?", (source,))
+    if found:
+        yield f"session ledger: {found} rows", unsession
+
+    def rewrite(path, value):
+        return lambda: automation.write(path, value)
+    for path in sorted(state.glob("*.json")) if state.is_dir() else ():
+        if path.name.startswith("delivered-"):
+            rows = automation.read(path, [])
+            if any(source in row[2] for row in rows):
+                yield "delivery log", rewrite(path, [[*row[:2], [s for s in row[2] if s != source]] for row in rows])
+        elif path.name.startswith("imported-"):
+            marks = automation.read(path, {})
+            names = [n for n, mark in marks.items() if mark and mark[1] == source]
+            if names:
+                yield ("built-in import record (the file is not copied again)",
+                       rewrite(path, {**marks, **dict.fromkeys(names)}))
+        elif re.fullmatch("[0-9a-f]{24}", path.stem):
+            record = automation.read(path, {})
+            if isinstance(record, dict) and record.get("handoff") == source:
+                yield "checkpoint pointer", rewrite(path, {**record, "handoff": None})
+    mark = recall.source_id(source)
+    for path in sorted(state.glob("*.focus")) if state.is_dir() else ():
+        ids = automation.read(path, [])
+        if mark in ids:
+            yield "recent match marker", rewrite(path, [i for i in ids if i != mark])
+
+
+def forget(home, root, args):
+    source = args.source.replace("\\", "/")
+    path = _note_path(root, args.project, source)
+    note = brain.read_note(root, path)
+    print(("Removing: " if args.apply else "Would remove: ") + source)
+    if note and note.body.startswith("Supersedes: [["):
+        print("It replaced an older note, which becomes current again.")
+    for other in _linking(root, source):
+        print("Links to it, left unchanged:", other)
+    found = list(_records(home, root, source))
+    for label, step in found:
+        print("Record:", label)
+        if args.apply:
+            step()
+    if args.apply:
+        path.unlink()
+    else:
+        print("Nothing changed. Repeat with --apply when the owner asked for this.")
+    print("Not reached: Git history and synced copies, backups, provider transcripts and a client's own memory files.")
+
+
+def known(home, root, args):
+    import integrations
+    import recall
+    project = args.project
+    folder = brain.project_folder(root, project)
+    settings = automation.preferences(home, project)
+    if integrations.recall_mode(home, project) in ("balanced", "economy", "thorough"):
+        start = recall.build(brain, project, "SessionStart", {}, budget=max(128, min(3166, int(settings["start"]))),
+                             workspace=home)
+        start = recall.with_owner(start, recall.owner_block(brain, root, int(settings["owner"])))
+    else:
+        start = "Automatic recall is off for this project."
+
+    def listed(pool):
+        return [f"{(brain.timestamp(n) or '')[:10]} {brain.voice(n)} | {n.title} | {n.source}"
+                for n in sorted(pool, key=lambda n: -n.created) if recall._safe(n)]
+    decisions = brain.current_decisions(root, folder).values() if folder.is_dir() else ()
+    sections = [
+        ("Sent at the next session start", start.splitlines()),
+        ("Notes about you", listed(brain.current_notes(list(brain.owner_notes(root))))),
+        ("Current decisions", listed(decisions)),
+        ("Recent deliveries", [f"{when} {event}: {', '.join(sources)}"
+                               for when, event, sources in reversed(automation.read(_log(home, project), []))]),
+    ]
+    for title, lines in sections:
+        print(f"\n## {title}\n")
+        print("\n".join(lines) or "Nothing.")
+    if args.html:
+        target = brain.check(args.html.expanduser().absolute())
+        if target.suffix.lower() != ".html" or target.resolve().is_relative_to(home / "Brain") or (
+                target.resolve().is_relative_to(home / ".sezenu-state")):
+            raise ValueError("Write the page to an .html file outside Brain/ and .sezenu-state/.")
+        page = "".join(f"<h2>{escape(title)}</h2>\n<pre>{escape(chr(10).join(lines) or 'Nothing.')}</pre>\n"
+                       for title, lines in sections)
+        page = (f'<!doctype html>\n<meta charset="utf-8">\n<title>Sezenu Brain: {escape(project)}</title>\n'
+                "<style>body{font:15px sans-serif;margin:2rem}pre{white-space:pre-wrap}</style>\n"
+                f"<h1>{escape(project)}</h1>\n{page}")
+        brain.publish(target, page.encode())
+        print("\nPage written:", target)
+
+
+def run(root, args):
+    home = Path(__file__).resolve().parent
+    (forget if args.command == "forget" else known)(home, root, args)

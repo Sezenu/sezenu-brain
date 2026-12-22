@@ -433,6 +433,11 @@ def handle(args, payload, event, root, project, mode, work, client):
     # A lookup request has its own allowance beside the notes.
     emitted = recall.fit(text, budget + ((stats or {}).get("request", 0) + 2) // 3)
     context_result(event, emitted)
+    try:
+        import owner
+        owner.delivered(HERE, project, event, owner.rows_sources(emitted))
+    except (ValueError, OSError):
+        pass
 
 
 def set_aside(name, error):
@@ -484,10 +489,10 @@ def open_session(args, payload, root, project, work, client, mode, vault, settin
                          workspace=HERE, own=own)
     room = limit - used - len(notes.encode()) - 2
     # The notes about the owner have their own allowance, on top of the start budget.
-    about = "" if child else recall.owner_block(brain, vault, min(int(settings["owner"]), START_LIMIT - used - 600))
+    sources = []
+    about = "" if child else recall.owner_block(brain, vault, min(int(settings["owner"]), START_LIMIT - used - 600), sources)
     if about:
-        first, _, rest = notes.partition("\n")
-        notes = "\n".join(filter(None, (first or recall.HEADER, about, rest)))
+        notes = recall.with_owner(notes, about)
         budget += (len(about.encode()) + 3) // 3
     budget = min(budget, START_LIMIT // 3)
     READY[:] = [recall.fit("\n".join([*prefix, notes] if notes else prefix), budget)]
@@ -534,6 +539,8 @@ def open_session(args, payload, root, project, work, client, mode, vault, settin
         text += notice(HERE)
     emitted = recall.fit(text, budget)
     context_result("SessionStart", emitted)
+    import owner
+    optional(lambda: owner.delivered(HERE, project, "SessionStart", sources + owner.rows_sources(emitted)))
 
 
 def options(argv):

@@ -1033,10 +1033,11 @@ def main():
             sys.path.insert(0, str(Path(__file__).resolve().parent))
         import agent_lookup
         agent_lookup.register(commands)
-        import continuity, workspaces, vault_library, coverage_report, global_memory
+        import continuity, workspaces, vault_library, coverage_report, global_memory, owner
         scoped_commands = {
             "workspace": workspaces, "library": vault_library, "continuity": continuity,
             "coverage": coverage_report, "recover": coverage_report, "global-memory": global_memory,
+            "forget": owner, "known": owner,
         }
         for module in dict.fromkeys(scoped_commands.values()):
             module.register(commands)
