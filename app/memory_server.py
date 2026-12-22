@@ -76,7 +76,7 @@ def lookup(project, name, args):
                  if name=="memory_search" or (name=="memory_read" and args["source"].startswith("Library/")) else [])
     finally:
         sys.path.pop(0)
-    notes = [n for n in brain.notes(root, folder) if recall._safe(n)] + extra
+    notes = [n for n in (*brain.notes(root, folder), *brain.owner_notes(root)) if recall._safe(n)] + extra
     if name == "memory_read":
         # Never open a path supplied by the client, even if it looks safe.
         note = next((n for n in notes if n.source == args["source"]), None)

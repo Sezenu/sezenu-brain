@@ -313,7 +313,7 @@ def _safe(note):
     # Slashes are valid in encoded credentials. Split only the vault path
     # for this check, retaining literal privacy rules on the original path.
     source, text = note.source, _HASH.sub(" ", " ".join((note.title, note.body, note.properties)))
-    if source.startswith("Projects/"):
+    if source.startswith(("Projects/", "Owner/")):
         if _PRIVATE_TERMS and private_term(_fold(_clean(source + " " + text))):
             return False
         source = source.replace("/", " ")
@@ -347,11 +347,11 @@ def _progress(note):
     return {"doing": 0, "waiting": 2}[match[1]] if match else 1
 
 
-SHOWN = {"handoff": 2, "task": 3, "decision": 2, "preference": 3, "note": 4}
+SHOWN = {"handoff": 2, "preference": 3, "choice": 3, "decision": 2, "task": 3, "note": 4}
 
 
 def _summary(pool):
-    for kind, count in list(SHOWN.items())[:4]:
+    for kind, count in list(SHOWN.items())[:5]:
         found = [n for n in pool if n.kind == kind]
         yield from (sorted(found, key=_progress) if kind == "task" else found)[:count]
 
@@ -369,11 +369,30 @@ def _first(pool, wanted):
             yield note
 
 
-def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None):
+def owner_block(brain, root, limit):
+    """One line for each note about the person, the owner's own words first, within a byte limit."""
+    pool = brain.current_notes(list(brain.owner_notes(root)))
+    lines = ["About the owner, from Brain/Owner/ (one record per line):"]
+    room = limit - len(lines[0].encode())
+    for note in sorted(pool, key=lambda n: (n.said != "owner", -n.created)):
+        if room < 40:
+            break
+        if not _safe(note):
+            continue
+        body = brain.clipped(_clean(_REPLACES.sub("", note.body)), 260)
+        line = f"- {_clean(note.title)[:70]}: {body} ({brain.voice(note)})"
+        if len(line.encode()) < room:
+            lines.append(line)
+            room -= len(line.encode()) + 1
+    return "\n".join(lines) if len(lines) > 1 else ""
+
+
+def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None, owner=False):
     folder = brain.project_folder(root, project)
-    if not folder.is_dir():
-        return []
-    pool = brain.current_notes(sorted(brain.notes(root, folder), key=lambda n: -n.created))
+    pool = list(brain.notes(root, folder)) if folder.is_dir() else []
+    if owner:
+        pool.extend(brain.owner_notes(root))
+    pool = brain.current_notes(sorted(pool, key=lambda n: -n.created))
     active = {n.source for n in brain.tasks(pool) if n.status == "open"}
     pool = [n for n in pool if n.kind != "completion" and (n.kind != "task" or n.source in active)]
     if history:
@@ -394,7 +413,8 @@ def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None
 
 
 def _records(brain, root, project, event, query, focus, translator, excerpts, snapshot, stats, own=None):
-    pool = eligible_notes(brain, root, project, history=bool(query), own=own, wanted=None if query else set(focus))
+    pool = eligible_notes(brain, root, project, history=bool(query), own=own, wanted=None if query else set(focus),
+                          owner=event == "UserPromptSubmit")
     if query:
         try:
             pool.extend(brain.library_notes(root, project, query))
@@ -453,7 +473,7 @@ def _lines(brain, root, project, event, query, focus, translator, snapshot, stat
 
 def build(brain, project, event, payload, *, budget=900, hint="", workspace=None, focus=(), translator=None, snapshot=None, stats=None, own=None):
     """Use only event text and an explicit hint. Never follow transcript paths."""
-    limits = {"SessionStart": 11, "UserPromptSubmit": 3, "SubagentStart": 4}
+    limits = {"SessionStart": 13, "UserPromptSubmit": 3, "SubagentStart": 4}
     if event not in limits or not isinstance(payload, dict):
         return ""
     fields = ["prompt", "task", "description"] if event == "SubagentStart" else ["prompt"]

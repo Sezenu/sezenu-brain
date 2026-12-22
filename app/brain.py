@@ -15,7 +15,7 @@ from uuid import uuid4
 
 
 VERSION = "2.5.1"
-KINDS = ("note", "decision", "preference", "handoff")
+KINDS = ("note", "decision", "preference", "choice", "handoff")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_CONTEXT_RESULTS = 20
 HUB_BODY = "[[Brain]]\n\nOpen backlinks for this project's notes and handoffs."
@@ -181,6 +181,7 @@ def save(root, args):
         body += f"## Next\n\n{args.next}"
     else:
         title, kind, body, links = args.title, args.kind, args.body, args.link
+    about = bool(getattr(args, "owner", False))  # A note about the person lives in Owner/.
     said, quote, work = "agent", getattr(args, "quote", None), getattr(args, "work_id", None)
     if work:
         import worklog
@@ -200,7 +201,7 @@ def save(root, args):
     similar, kept = [], None
     replaced = getattr(args, "replaces", None)
     if replaced:
-        current = current_in(root, args.project)
+        current = current_in(root, args.project, about)
         if replaced not in current or not may_replace(kind, current[replaced].kind):
             raise ValueError("Select a current decision, preference or choice in the same folder. "
                              "A plain note replaces only a plain note.")
@@ -208,7 +209,7 @@ def save(root, args):
             kept = replaced
         else:
             supersedes = f"Supersedes: [[{replaced[:-3]}]]\n\n"
-    elif kind == "decision" and args.project and not supersedes:
+    elif kind == "decision" and args.project and not about and not supersedes:
         folder = project_folder(root, args.project)
         current = current_decisions(root, folder) if folder.is_dir() else {}
         similar = related_decisions(list(current.values()), title, body)
@@ -219,7 +220,7 @@ def save(root, args):
             raise ValueError("Use at most twelve short aliases without the pipe character.")
         body += "\n\nAliases: " + " | ".join(aliases)
     result = save_note(root, project=args.project, title=title, kind=kind,
-                       body=body, links=links, now=now, said=said)
+                       body=body, links=links, now=now, said=said, owner=about)
     print(f"Saved: {result['source']}")
     if quote and said != "owner":
         print("The quote is not in a prompt typed in this session, so this is saved as an agent's summary.")
@@ -247,11 +248,16 @@ def save(root, args):
                               "Do not save it again.", file=sys.stderr)
 
 
-def current_in(root, project):
+def current_in(root, project, owner=False):
     """Current notes that a new note may replace."""
-    folder = project_folder(root, project)
+    folder = check(root / "Owner") if owner else project_folder(root, project)
     pool = current_notes(list(notes(root, folder))) if folder.is_dir() else []
     return {n.source: n for n in pool if n.kind in REPLACEABLE}
+
+
+def choice_body(proposed, chosen, why=None):
+    """The chosen thing first: a delivered row shows only the start of a note."""
+    return f"Chosen: {chosen}\nProposed: {proposed}" + (f"\nWhy: {why}" if why else "")
 
 
 def current_decisions(root, folder):
@@ -292,15 +298,15 @@ def supersede(root, args):
     print(f"Current: {new.source}\nReplaced, kept as history: {old.source}")
 
 
-def save_note(root, *, project, title, kind, body, links=(), now=None, said="agent"):
+def save_note(root, *, project, title, kind, body, links=(), now=None, said="agent", owner=False):
     """Save one note and return its vault-relative source."""
     now = now or datetime.now(timezone.utc)
     header = f"# {title}\n\nKind: {kind}  \nCreated: {now.isoformat()}  \nSaid: {said}  \n"
-    if project:
+    if project and not owner:
         folder, link = ensure_project(root, project)
         header += link
     else:
-        folder = check(root / "Notes")
+        folder = check(root / ("Owner" if owner else "Notes"))
         folder.mkdir(exist_ok=True)
         header += "Home: [[Brain]]\n"
     text = header + "\n" + body + "\n"
@@ -411,6 +417,11 @@ def _property_aliases(block):
 def decode(data):
     # Windows PowerShell 5.1 writes UTF-16 for "text" > note.md.
     return data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+
+
+def owner_notes(root, include=None):
+    """Notes about the person. Every connected project reads them."""
+    return notes(root, root / "Owner", include=include)
 
 
 def read_note(root, path, audit=None):
@@ -555,7 +566,7 @@ def doctor(root, names=False):
     ambiguous = sum(n for key, n in audit.links.items() if audit.names[key] > 1)
     print(f"Notes: {count}\nProjects: {len(audit.projects)}\nWiki links: {audit.links.total()}")
     print(f"Broken links: {broken}\nAmbiguous links: {ambiguous}\nSkipped entries: {len(audit.skipped)}")
-    hidden = [n for n in pool if n.kind != "completion" and n.source.startswith("Projects/") and withheld(n)]
+    hidden = [n for n in pool if n.kind != "completion" and n.source.startswith(("Projects/", "Owner/")) and withheld(n)]
     print(f"Withheld from hooks by privacy screening: {len(hidden)}")
     installed = Path(__file__).resolve().parent
     if root.resolve() == installed / "Brain" and (installed / "integrations.py").is_file():
@@ -648,7 +659,7 @@ def rank(pool, query):
         if points:
             # Gentle age decay on broad matches. Never suppress a source or unpin active tasks.
             days = max(0, (datetime.now(timezone.utc).timestamp() - note.created) / 86400)
-            if note.kind not in ("task", "preference"):
+            if note.kind not in ("task", "preference", "choice"):
                 points *= .85 + .15 / (1 + days / 180)
             ranked.append((points, note))
     return sorted(ranked, key=lambda pair: pair[0], reverse=True)
@@ -720,7 +731,7 @@ def read_one(root, args):
     if not parts[-1].lower().endswith(".md"):
         raise ValueError("Expected a vault-relative Markdown path.")
     path = root
-    if args.project:
+    if args.project and parts[0] != "Owner":
         path = project_folder(root, args.project)
         if parts[:2] != ["Projects", path.name]:
             raise ValueError("Path outside the selected project.")
@@ -860,7 +871,10 @@ def retrieve(root, args):
             root / ".sezenu-index.sqlite3").is_file():
         import index_store
         include = index_store.candidates(root, query, raw=args.query)
-    pool = sorted(notes(root, project, include=include), key=lambda n: n.created, reverse=True)
+    pool = list(notes(root, project, include=include))
+    if args.project:
+        pool.extend(owner_notes(root, include))
+    pool.sort(key=lambda n: n.created, reverse=True)
     if args.command in ("search", "context"):
         pool = current_notes(pool)
         if args.query and args.project:
@@ -878,7 +892,7 @@ def retrieve(root, args):
             pins.append(latest)
         if kind in (None, "task"):
             pins.extend(open_tasks[:3])
-        preferences = [n for n in pool if n.kind == "preference"]
+        preferences = [n for n in pool if n.kind in ("preference", "choice")]
         preferences.sort(key=lambda n: n.created, reverse=True)
         pins.extend(preferences[:5])
     selected = {n.source for n in pins}
@@ -951,6 +965,16 @@ def main():
     add.add_argument("--replaces", type=line, help="Exact source path of the current decision this one replaces.")
     add.add_argument("--quote", type=line, help="The owner's exact words, typed in this session.")
     add.add_argument("--work-id", help="Opaque session reference supplied by the hook.")
+    add.add_argument("--owner", action="store_true", help="A fact about the person: keep it in Owner/, for every project.")
+    choice = commands.add_parser("choice", help="Record a moment when the owner corrected you or picked something else.")
+    choice.add_argument("--project", type=line, required=True)
+    for field in ("situation", "proposed", "chosen"):
+        choice.add_argument("--" + field, type=required, required=True)
+    choice.add_argument("--why", type=required)
+    choice.add_argument("--quote", type=line, help="The owner's exact words, typed in this session.")
+    choice.add_argument("--owner", action="store_true", help="Holds for every project: keep it in Owner/.")
+    choice.add_argument("--replaces", type=line, help="Exact source path of the note this one replaces.")
+    choice.add_argument("--work-id", required=True, help="Opaque session reference supplied by the hook.")
     swap = commands.add_parser("supersede", help="Mark a saved decision as the replacement of an older one.")
     for flag in ("project", "new", "old"):
         swap.add_argument("--" + flag, type=line, required=True)
@@ -1016,7 +1040,10 @@ def main():
         parser.error("--limit must be positive")
     try:
         root = open_vault(args.vault, args.command == "init")
-        if args.command in ("add", "handoff"):
+        if args.command == "choice":
+            args.title, args.kind = clipped(" ".join(args.situation.split()), 70), "choice"
+            args.body, args.link = choice_body(args.proposed, args.chosen, args.why), []
+        if args.command in ("add", "handoff", "choice"):
             save(root, args)
         elif args.command == "supersede":
             supersede(root, args)
