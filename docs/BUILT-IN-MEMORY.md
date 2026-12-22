@@ -1,15 +1,25 @@
 # Sezenu beside built-in memory
 
-Claude Code has auto memory and Codex has memories. Sezenu can run beside either one. Each holds a different kind of fact.
+Claude Code has auto memory and Codex has memories. Sezenu can run beside either one. Built-in memory stays in its client. Sezenu keeps what both clients should know: project decisions, open work, evidence, and the facts and choices about you in `Brain/Owner/`.
 
-| Store | What belongs there |
-| --- | --- |
-| Built-in memory | How you like to work in that client. |
-| Sezenu | What the project decided, what is open and where the evidence is. It works in both clients. |
+## Copy Claude's auto memory
 
-Do not save the same fact in both. Two copies drift apart, and only one of them gets corrected.
+Off by default. By default Sezenu never reads built-in memory, and it never writes or switches it. To copy one project's Claude memory, run this from the release folder:
 
-Sezenu never reads, writes or switches built-in memory. Manage it in the client's own settings.
+```sh
+python start.py policy "WORKSPACE" --project "Print Studio" --builtin-memory import
+```
+
+From then on a Claude Code session start copies new or changed files from that project's auto memory folder (`projects/<name>/memory` under `CLAUDE_CONFIG_DIR` or `~/.claude`).
+
+- `feedback` files become notes of the project. `user` files become notes in `Owner/`, which every connected project reads. Other types are not read beyond their front matter.
+- Each copy is marked `Said: agent` with an `Origin:` line, because Claude wrote the text.
+- Private marks and [credential screening](../SECURITY.md#credential-screening) apply.
+- A copy you edited is not overwritten. A copy you removed with `forget` is not made again.
+- One start reads at most 40 files of 64 KB for about one second.
+- Nothing is found for a folder inside a larger Git repository or for a Git worktree used as the connected folder, or if you moved auto memory with `autoMemoryDirectory` or `CLAUDE_CODE_PROJECT_DIR_NAME`.
+
+Turn it off with `--builtin-memory off`. Copies already made stay.
 
 ## When they disagree
 

@@ -51,6 +51,7 @@ python brain.py recover --project Atlas --work WORK_ID
 | --- | --- |
 | [Global](docs/GLOBAL.md) | Set concise replies once. Override that choice for a project that needs detail. |
 | [Project](docs/PROJECT-MEMORY.md) | Decisions and handoffs stay with their project. |
+| [You](docs/GUIDE.md#what-memory-knows-about-you) | Notes about you and your corrections reach every project, marked with who said them. |
 
 ![Two projects use separate guides. One agent hands off work and another checks the source before approval.](assets/handoff.svg)
 
@@ -67,7 +68,7 @@ Try *Que se passe-t-il quand le réseau tombe ?* against the English note. [Insp
 ## Connect an agent
 
 - **Claude Code and Codex** have [project hooks](docs/HOOKS.md) and [seven skills](skills/README.md). Try `brain-recall` for a decision or `brain-doctor` for a connection check.
-- **Other harnesses** can use [read-only MCP](docs/MCP.md), [client adapters](docs/CONNECTIONS.md), the [CLI](docs/GUIDE.md) or [reviewed exports](docs/WORKFLOWS.md#bring-your-history). Automatic delivery varies by client.
+- **Other harnesses** can use [MCP](docs/MCP.md) (read-only unless you allow writes), [client adapters](docs/CONNECTIONS.md), the [CLI](docs/GUIDE.md) or [reviewed exports](docs/WORKFLOWS.md#bring-your-history). Automatic delivery varies by client.
 - **You** can open the Markdown in any editor or in [Obsidian](docs/OBSIDIAN.md).
 
 ![A workday moves from an open task to a recorded handoff.](assets/workday.gif)

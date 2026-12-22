@@ -119,6 +119,9 @@ def prune(home, project, days=30):
             db.execute("""DELETE FROM sessions WHERE project=? AND status='active' AND source IS NULL
                           AND updated<?""", (project.casefold(), old))
     folder = automation.state(home)
+    for path in folder.glob("*.quotes"):  # Quote hashes last 48 hours at most.
+        if path.stat().st_mtime < datetime.now(timezone.utc).timestamp() - 48 * 3600:
+            brain.check(path).unlink(missing_ok=True)
     for path in (*folder.glob("*.muted"), *folder.glob("*.focus"), *folder.glob("*.stamp")):
         if path.stat().st_mtime < datetime.now(timezone.utc).timestamp() - days * 86400:
             brain.check(path).unlink(missing_ok=True)

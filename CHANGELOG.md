@@ -1,25 +1,30 @@
 # Changelog
 
-## Unreleased
+## 3.0.0
 
-**Removed.** The memory runs on its own, so the parts that waited for a person or were not used are gone. An update removes the unchanged program and skill files of these, keeps and names the ones you edited, and never touches notes or `.sezenu-state`.
+The memory now runs itself and knows who said what.
 
-- The Explorer, the live dashboard, the desktop shortcut and the desktop inbox window. They remain in [v2.5.1](https://github.com/Sezenu/sezenu-brain/releases/tag/v2.5.1). Delete an old desktop shortcut yourself.
-- Memory reviews, nightly maintenance, learning and discussion drafts, reviewed lessons and lesson grants, with `autonomy`, `nightly`, `memory-review`, `learning`, `distill`, `lesson` and `lesson-review`.
-- Engines, the repository wiki, embedding search, local chat, device exchange, the Chrome and phone connectors, source collectors, insights and the personal profile, with `engine`, `wiki`, `vector-index`, `semantic`, `smart-links`, `duplicates`, `serendipity`, `chat`, `devices`, `collect`, `brief`, `weekly`, `health`, `timeline`, `suggest`, `ask`, `dump`, `decide`, `activity`, `profile`, `maintenance`, `consolidate` and `explain`. Profile lines no longer appear at session start.
-- The developer checks, the cutover tool and the demo vault, with `start.py demo` and `playground`.
-- Settings that 2.x wrote for these are ignored.
+**Your memory**
+
+- Every note and delivered record says `owner's words` or `agent's summary`. Your words count only when a `--quote` matches a prompt you typed in that session. Prompts are kept as keyed hashes, never as text.
+- Notes about you live in `Brain/Owner/`, reach every connected project and open each session.
+- `choice` records a correction or a different pick. An agent's note never replaces your own words.
+- `known` shows what memory would send and what it sent. `forget` removes a note and its records.
+- Optional: copy Claude's `feedback` and `user` memory files into notes with `--builtin-memory import`.
+- `search`, `context` and `recall-detail` leave private notes out and say how many.
+- MCP can save notes when started with `--write`, and speaks protocol 2026-07-28.
 
 **Delivery**
 
-- Claude Code starts the hook's Python program directly, without PowerShell or another shell. Needs Claude Code 2.1.139 or later.
-- Give hooks 20 seconds (10 after an edit) instead of 5, so a busy computer no longer discards finished output.
-- Remove the hooks around every shell command. Compare the project's files once per turn instead.
-- Updating, `connect` and `merge-hooks` replace the entries of earlier releases and keep other hooks. An edited entry is reported and left.
-- Show hooks that did not finish in `doctor` and, from three of the last twenty, at session start.
-- Never send a note marked private in its front matter to hooks, lookups, `recall-detail` or MCP.
-- Do not report a failure after the note was written because a ledger was locked.
-- Put live notes before archive notes. An archive-only match still asks for a lookup.
+- Claude Code starts the hook directly, without a shell. Needs Claude Code 2.1.139 or later.
+- Hooks get 20 seconds (10 after an edit), and `doctor` shows the ones that did not finish.
+- No hook runs around shell commands. Changed files are compared once per turn.
+- A note marked private never reaches hooks, lookups or MCP. Live notes come before archive notes.
+- A locked ledger no longer reports failure after the note was written.
+
+**Removed**, because these waited for a person or went unused: the Explorer, dashboard, desktop shortcut and inbox window (still in [v2.5.1](https://github.com/Sezenu/sezenu-brain/releases/tag/v2.5.1)), memory reviews and nightly maintenance, learning drafts and lessons, the profile, engines, the repository wiki, embeddings and local chat, device exchange, connectors and collectors, and the developer checks and demo. Their commands are gone. Delete an old desktop shortcut yourself.
+
+**Update** with `python -I -B update.py --apply` in your workspace, then open a new session. It removes unchanged retired files, keeps the ones you edited, moves earlier hooks and never touches your notes or `.sezenu-state`. Codex asks you to approve the changed hooks again.
 
 ## 2.5.1
 

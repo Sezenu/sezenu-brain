@@ -9,7 +9,7 @@
 | Work across repositories | [Workspaces](WORKSPACES.md) · [Skills](../skills/README.md) |
 | Use memory | [Daily](DAILY.md) · [Command line](GUIDE.md) · [Workflows](WORKFLOWS.md) · [Continuity](CONTINUITY.md) |
 | Recover a session | [Coverage and recovery](COVERAGE.md) |
-| Choose what travels | [Global defaults](GLOBAL.md) · [Project memory](PROJECT-MEMORY.md) · [Built-in memory](BUILT-IN-MEMORY.md) |
+| Choose what travels | [Notes about you](GUIDE.md#what-memory-knows-about-you) · [Global defaults](GLOBAL.md) · [Project memory](PROJECT-MEMORY.md) · [Built-in memory](BUILT-IN-MEMORY.md) |
 | Configure automation | [Recall policy](AUTOMATION.md) · [Local exclusions](../SECURITY.md#local-exclusions) |
 | Bring your material | [Session import](SESSION-IMPORT.md) · [Bring your history](WORKFLOWS.md#bring-your-history) |
 | Explore notes | [Obsidian](OBSIDIAN.md) |

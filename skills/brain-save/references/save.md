@@ -6,7 +6,15 @@ Run `python brain.py add "TITLE" --project "PROJECT" --kind decision --body "DEC
 
 For a cross-language notebook, add two or three short, accurate alternatives with repeated --alias arguments. Include a plain English description and an alternate name in the original language where useful. Keep IDs unchanged. Never create guesses, full translations of private notes or raw prompts.
 
-If a decision changed, add `--replaces "SOURCE"` with the old decision's exact path. For one already saved, run `python brain.py supersede --project "PROJECT" --new SOURCE --old SOURCE`. A link alone leaves both current. Return the path actually saved and flag any unresolved conflict. A plan is not a completed action.
+## A correction or a different pick
+
+Save it at that moment, not at the end: `python brain.py choice --project "PROJECT" --situation "WHAT WAS BEING DECIDED" --proposed "YOUR PROPOSAL" --chosen "THEIR PICK" --why "REASON IF GIVEN" --quote "THEIR EXACT WORDS" --work-id ID`. Quote three or more consecutive words exactly as typed, never a translation or a paraphrase. A quote that is not found is saved as an agent's summary; do not reword it to make it pass. `add` takes `--quote` and `--owner` too. `--owner` puts the note in `Owner/`, which every project reads.
+
+`forget "SOURCE" --project "PROJECT"` previews removing a note that the person says is wrong; `--apply` removes it. For a note that was right before and has changed, replace it instead.
+
+## A changed decision
+
+If a decision changed, add `--replaces "SOURCE"` with the old decision's exact path. The same works for a preference or a choice. A summary of yours never replaces the person's own words. For a decision already saved, run `python brain.py supersede --project "PROJECT" --new SOURCE --old SOURCE`. A link alone leaves both current. Return the path actually saved and flag any unresolved conflict. A plan is not a completed action.
 
 ## Boundaries
 

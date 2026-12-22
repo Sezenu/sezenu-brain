@@ -30,6 +30,8 @@ Markdown notes in Brain/. Read and write them with `python brain.py` from this f
 - Save a decision: `python brain.py add "Title" --project "PROJECT" --kind decision --body "Decision and reason"`.
   Add `--replaces "SOURCE"` if it changes an earlier one. Use `--kind preference` for a confirmed preference and
   --alias for a search word in another language.
+- When the owner corrects you or picks something else, save a `choice` then, with their exact words in `--quote`.
+  Settle reversible open points yourself. When they say a note is wrong, preview `forget SOURCE`, then `--apply`.
 - Save one handoff for each finished piece of work, unless memory is declined:
   `python brain.py handoff --project "PROJECT" --done "Verified result" --next "One next action"`.
   Add `--work-id` with the exact value the hook gave you. Never report a planned step as done.

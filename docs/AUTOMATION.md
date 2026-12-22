@@ -96,9 +96,11 @@ python start.py policy "WORKSPACE" --project "Field Notes"
 python start.py policy "WORKSPACE" --project "Field Notes" --start 900 --prompt 350 --agent 450
 python start.py policy "WORKSPACE" --project "Field Notes" --hint "reviewer=offline search requirements"
 python start.py policy "WORKSPACE" --project "Field Notes" --reminders off
+python start.py policy "WORKSPACE" --project "Field Notes" --owner 4500
+python start.py policy "WORKSPACE" --project "Field Notes" --builtin-memory import
 ```
 
-The first command only displays settings. Use the actual agent type or profile as the role key. An empty value such as --hint "reviewer=" removes a hint. Use non-sensitive topic words. Budget units approximate tokens by allowing three UTF-8 bytes each, from 128 to 4,000 units per event. Hooks deliver at most 3,300, because clients replace longer text with a file path. This is a byte ceiling, not exact model token accounting. Complete records are selected within the ceiling. A small budget can omit a record or the external workspace command prefix.
+The first command only displays settings. `--owner` is the allowance in bytes for the notes about you at session start, 0 to 8,000, default 4,500, on top of `--start`. The whole start text stays under 9,500 bytes. `--builtin-memory` is described in [built-in memory](BUILT-IN-MEMORY.md). Use the actual agent type or profile as the role key. An empty value such as --hint "reviewer=" removes a hint. Use non-sensitive topic words. Budget units approximate tokens by allowing three UTF-8 bytes each, from 128 to 4,000 units per event. Hooks deliver at most 3,300, because clients replace longer text with a file path. This is a byte ceiling, not exact model token accounting. Complete records are selected within the ceiling. A small budget can omit a record or the external workspace command prefix.
 
 The search skill asks the agent to use a concise English alternative alongside the original when looking up a memory. The standard host-agent lookup needs no installed translation model. Additional translation inside the hook itself needs a trusted local GGUF model and the [--translator policy option](AI.md). It is optional. With no model configured the hook relies on the original wording, aliases, IDs and project-safe passage evidence.
 
