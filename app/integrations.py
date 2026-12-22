@@ -469,6 +469,14 @@ def open_session(args, payload, root, project, work, client, mode, vault, settin
         if len("\n".join([*prefix, line]).encode()) <= limit:
             prefix.append(line)
     READY[:] = ["\n".join(prefix)]
+    if args.client == "claude" and not child:
+        def copy():
+            import owner
+            owner.import_builtin(HERE, args.root.resolve() if args.root else root, project)
+        try:
+            copy()
+        except (ImportError, ValueError, OSError, sqlite3.Error):
+            pass
     used = len("\n".join(prefix).encode()) + 1
     # Leave room for the owner's defaults and one or two notices.
     reserve = min(480, max(0, limit - used - 1200)) if args.client and not child else 0
