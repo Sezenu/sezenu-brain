@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.4.1
+
+- Stop treating ordinary long paths, UUIDs, joined names and tool-call IDs as credentials, so they no longer mute a session or hide a note. Some random strings still pass screening. [What screening misses](SECURITY.md#credential-screening).
+- Screen secret words in more languages when a value follows them.
+- Leave memory state unchanged for a Claude Code background-task notice or a Codex suggestion prompt. A suggestion prompt with an opt-out is still honored.
+- No longer ask Claude Code to delegate a memory review at the end of a turn. Its subagent start does not supply the task text a review grant needs.
+- Around shell commands, compare a folder only if it has at most 4,000 entries and can be read within one second.
+- State the 24-word limit in the lookup request and report ticket and query errors separately.
+- Accept an English lookup for a request in more languages. Where negation and number words are not listed, only identifiers, digits and online or offline conditions are compared.
+- Skip the lookup for short approvals in more languages.
+
 ## 2.4.0
 
 - [Update an installed workspace](docs/UPDATE.md) with a single command from 2.4 onward.

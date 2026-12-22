@@ -58,7 +58,7 @@ Install from the same OS environment that runs your assistant. For Linux clients
 
 Open the installed workspace, then run `python3 brain.py --version` and `python3 brain.py doctor` (Windows: `py -3`). For sample notes instead, run `sh ./sezenu.sh playground` or `py -3 start.py playground` in the release folder. See [what a correct result looks like](SETUP.md#try-the-playground).
 
-See [2.4.0 verification notes](VALIDATION.md) for this version. Earlier results follow for comparison.
+See [2.4.1 verification notes](VALIDATION.md) for this version. Earlier results follow for comparison.
 
 | Environment | Evidence for 0.3.0 |
 | --- | --- |

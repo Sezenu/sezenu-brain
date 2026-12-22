@@ -17,8 +17,117 @@ _ACTION = re.compile(r"\b(?:allow(?:ed)?|enable[ds]?|approve[ds]?|use|require[ds
                      r"must|should|permit(?:ted)?|accept(?:ed)?|always)\b", re.I)
 
 
+def plain(word):
+    """Case and accent folding, so text typed without accents still compares."""
+    text = unicodedata.normalize("NFKD", word.casefold())
+    return "".join(c for c in text if not unicodedata.combining(c)).translate(_UNACCENTED)
+
+
+_UNACCENTED = str.maketrans("łøđı", "lodi")
+# The negation and number words above cover only some languages. A prompt mostly
+# in another one cannot be compared word by word. These are common request words,
+# written without accents, that do not occur in the covered languages.
+_UNLISTED = set("""
+tohle tento tato jak ktery kdo protoze velmi jsem jsme bude muze potrebuji prosim jeste nebo udelej pridej smaz oprav napis soubor
+dette denne hvorfor hvordan hvor hvilken ikke ogsa eller fordi meget skal jeg tilfoj slet skriv fil filen aldrig ingen nej tak
+deze waarom waar welke niet ook maar omdat veel moet ik wij het een voeg verwijder maak schrijf bestand nooit geen nee bedankt graag
+tama miksi miten missa mika kuka myos koska erittain pitaa haluan mina sina meidan lisaa poista korjaa kirjoita tiedosto kylla kiitos
+ez miert hogyan hol melyik vagy mert nagyon kell lehet akarok torold javitsd irj fajl soha igen koszonom
+itu mengapa kenapa bagaimana mana yang tidak jangan juga atau karena sangat harus bisa mau saya kami kita tambah hapus perbaiki tulis berkas terima kasih untuk dengan
+veldig deg legg rett takk
+tego dlaczego gdzie ktory kto tez lub albo poniewaz bardzo musi moze chce dodaj usun popraw napisz plik nigdy tak dziekuje zrob czy
+acesta aceasta asta unde nu sau pentru foarte trebuie poate vreau adauga sterge scrie fisier fisierul niciodata multumesc
+hii hiyo kwa nini vipi wapi gani siyo lazima naomba ongeza rekebisha andika faili kamwe ndiyo asante
+denna varfor vilken inte ocksa eftersom mycket vill behover lagg radera ratta aldrig
+ito iyan bakit paano saan alin huwag rin kasi napaka dapat pwede ako kami tayo idagdag burahin ayusin isulat oo salamat ang mga
+bu bunu neden nasil nerede hangi degil icin ama cunku cok lazim gerekli ekle sil duzelt yaz dosya asla evet hayir tesekkurler
+dau khong cung hoac phai muon chung xoa tep vang
+""".split())
+# Frequent words of English, Spanish, French, German, Portuguese and Italian.
+_LISTED = set("""
+the of and with for from into about before after this that these those is are was were be been
+do does don did should would will can could must we you it its he she they our your my
+please what why how when where which who use keep make add
+el los las una por para con que como pero muy este esta donde cuando porque
+le les des du une pour avec est sur dans pas mais tres cette ce qui quoi
+der die das und ist nicht mit fur auf ein eine den dem wir ich wie warum
+os um uma com nao mas muito esse isso onde quando
+il lo gli che per sono questo questa dove perche anche
+""".split())
+_KNOWN_NEGATION = re.compile(r"\b(?:never|without|cannot|avoid|nicht|kein|jamais|nunca|sin|non|não|нет|не|لا|"
+                             r"(?:do|does|did|must|should|is|are|was) not)\b|n['’]t\b", re.I)
+# Letters that English, Spanish, French, German, Portuguese and Italian use.
+_LATIN = set("abcdefghijklmnopqrstuvwxyzàáâãäçèéêëìíîïñòóôõöùúûüÿœß")
+
+
+def _script(word):
+    """'listed', 'letters' (a covered script with other letters) or 'script' (another script)."""
+    for c in word:
+        code = ord(c)
+        if code < 0x250 or 0x1E00 <= code < 0x1F00:
+            if c not in _LATIN:
+                return "letters"
+        elif 0x400 <= code < 0x530:
+            if not ("а" <= c <= "я" or c == "ё"):
+                return "letters"
+        elif 0x600 <= code < 0x780:
+            if not "ء" <= c <= "ي":
+                return "letters"
+        elif not (0x3040 <= code < 0x3100 or 0x3400 <= code < 0xA000
+                  or 0xF900 <= code < 0xFB00 or 0xFF66 <= code < 0xFFA0):
+            return "script"
+    return "listed"
+
+
+def unlisted(text):
+    """Whether a short text is mostly in a language without negation and number words here.
+
+    Paths and capitalised words in mid-sentence are not evidence, and listed function
+    words, number words and negations weigh against it: a foreign name in an English
+    sentence must not switch off the full comparison. Negations count double.
+    """
+    text = re.sub(r"\S+", lambda m: " " if "/" in m[0] or "\\" in m[0] else m[0],
+                  unicodedata.normalize("NFKC", text))
+    shouting = text.isupper()
+    words = lettered = scripted = latin = known = short = 0
+    for match in re.finditer(r"[^\W\d_]+", text):
+        if match[0][0].isupper() and not shouting and re.search(
+                r"[^\s.!?:;•\n][^\S\n]*\Z", text[max(0, match.start() - 8):match.start()]):
+            continue
+        word = "".join(c for c in match[0].casefold() if not unicodedata.combining(c))
+        folded, script = plain(word), _script(word)
+        known += folded in _LISTED or word in _CARDINALS
+        short += folded in ("no", "not")
+        if folded in _UNLISTED:
+            words += 1
+        elif script == "letters":
+            lettered += 1
+        elif script == "script":
+            scripted += 1
+        elif folded.isascii():
+            latin += 1
+    # Words in another script decide only when they outnumber the Latin ones.
+    scripted = scripted if scripted > latin else 0
+    known += 2 * len(_KNOWN_NEGATION.findall(text))
+    # "no" and "not" are everyday words elsewhere too. They count without other word evidence.
+    if not words and not scripted:
+        known += short
+    return words + lettered + scripted > known
+
+
+def loose(text):
+    """Requirements that survive translation from an unlisted language."""
+    ids, numbers, _, connectivity = constraints(text)
+    if unlisted(text):
+        numbers = [unicodedata.normalize("NFKC", text)]
+    digits = {"".join(str(unicodedata.decimal(c)) for c in run) for run in re.findall(r"\d+", " ".join(numbers))}
+    return sorted(set(ids)), digits, connectivity
+
+
 def negative(text):
     """A conservative polarity flag, not a language or entailment classifier."""
+    if unlisted(text):
+        return False
     # In Portuguese "no" can be a contraction of "em" and "o".
     if re.search(r"\b(?:do|da|dos|das|uma|para|na|ao|em)\b", text, re.I) and re.search(r"[ãõçà]", text, re.I):
         text = re.sub(r"\bno\b", "", text, flags=re.I)
@@ -80,6 +189,9 @@ def constraints(text):
 
 
 def compatible(original, rewrite):
+    if unlisted(original):
+        (ids, numbers, network), after = loose(original), loose(rewrite)
+        return ids == after[0] and not numbers - after[1] and network in ("", after[2])
     before, after = constraints(original), constraints(rewrite)
     return before[:3] == after[:3] and (not before[3] or before[3] == after[3])
 

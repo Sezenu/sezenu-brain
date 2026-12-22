@@ -110,6 +110,7 @@ ENGINE = Path(__file__).with_name("brain.py")
 # Add each released engine's LF-normalized digest when preparing its successor.
 PRIOR_INSTRUCTIONS = {"5af2eed9cf12876b0c35ca12096a0c87c3764266680f03225e157a47e2b99920", "85b579b28476c3e3d017abd50bbfc1278e77650f2efff6ded2210a77ae89dcef", "74f0a23798ba7141616fe96ccfc4daf260f6a00e25f07222328b2424ba64357d"}
 PREVIOUS_ENGINES = {
+    "cc45fa18e325612ba07663e7817706b1633279c1ef96bff99965dc412da48bb1",  # 2.4.0
     "9812187f8325124b3f6f39ae0f26f9dec26f2aba6dfc7cd599caed8e0a5cbcad",  # 2.3.0
     "c044e32f775fe2944edaff62850a3f279695917065467eeaf1790ba665b0c9f3",  # 2.2.0
     "16d6f884c4545973e05b004e5e92fb8da95d7d3a346f9bcb6844df6f3a644c11",  # 2.1.0

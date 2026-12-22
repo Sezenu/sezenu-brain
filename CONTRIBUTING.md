@@ -34,6 +34,16 @@ Use Python 3.11 or newer. No package install is required. Work in a fork and a s
 python -B -m unittest -v tests.test_brain tests.test_setup tests.test_clients tests.test_integrations tests.test_server
 ```
 
+The test runner is quicker than unittest and picks the files for you.
+
+```sh
+python -B -X utf8 tools/run_tests.py
+python -B -X utf8 tools/run_tests.py --all
+python -B -X utf8 tools/run_tests.py --release
+```
+
+While working, the first runs the test files related to your uncommitted changes. That selection matches names, so it can miss one. Run `--all` before a pull request and `--release` once before publishing. Only `--release` starts real processes for every engine command. [fast_engine.py](tools/fast_engine.py) lists what the faster mode does not reproduce.
+
 Use disposable folders for workspace operations. Never run migration experiments against a real notebook. For an Explorer change, open Explorer.html locally, navigate from Blue ink to Map first, switch to Neighbors, and load a small synthetic directory. Check keyboard navigation and a narrow screen.
 
 Keep the installed engine self-contained. Preserve old notes and user-authored instructions. Make new output readable in English, include an example and update the matching guide. Use fictional fixtures. Add a regression case for a bug. Keep a pull request focused on one outcome and state what you actually verified.

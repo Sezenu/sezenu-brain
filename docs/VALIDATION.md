@@ -1,5 +1,11 @@
 # What has been checked
 
+## 2.4.1
+
+Windows checks with Python 3.14 ran the developer suite, generated credentials for each tested shape, fictional requests in several languages and local hook events. A disposable 2.4.0 workspace was updated with the release package and a fresh one was installed. Both ran their installed hooks.
+
+These are local synthetic events. No live assistant client, native Linux or macOS run is claimed for this version. The language and screening rules are heuristics, checked only on the examples in the tests.
+
 ## 2.4.0
 
 Disposable Windows workspaces exercised startup preferences, local overrides, opt-out, project-only context and a reviewed lesson delivered to another project. The check submitted local hook events with different work IDs, verified a pending lesson did not reach a reader, then checked both direct matching and a supplied English follow-up after review. Editing the source suppressed the observation. The graph check exercised returning to All projects.

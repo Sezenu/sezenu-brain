@@ -89,7 +89,7 @@ class ProjectScopeTests(unittest.TestCase):
     def test_path_separators_do_not_merge_safe_components(self):
         project = "long-project-name"
         source = self.save("Handoff", "Checked print proof", project, "handoff")
-        self.assertTrue(recall.private_text(source))
+        self.assertFalse(recall.private_text(source))
         self.assertIn(source, self.build(project=project))
         with patch.object(recall, "_PRIVATE_TERMS", ("name/handoff",)):
             self.assertNotIn(source, self.build(project=project))

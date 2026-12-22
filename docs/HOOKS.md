@@ -36,12 +36,14 @@ If an unrelated or edited configuration already exists at a managed path, the co
 | UserPromptSubmit | Share up to two records and one byte budget across both searches. Request English lookup for eligible prompts with weak or missing evidence. |
 | SubagentStart | Supply up to four project records using available task text or role and session hints. Never directly inject the shared personal profile here. |
 | PostToolUse | On recognized edit tools, mark the session pending and return a short save reminder. |
-| Stop | Check the English lookup ticket. Allow one retry for a missed question or an explicit recall cue. Other missed tickets warn only. Autonomous requests one continuation for missing saves. The save hint can share the lookup retry. A separate bounded review can be requested after a save. |
+| Stop | Check the English lookup ticket. Allow one retry for a missed question or an explicit recall cue. Other missed tickets warn only. Autonomous requests one continuation for missing saves. The save hint can share the lookup retry. A separate bounded review can be requested after a save, except in Claude Code. |
 | PreCompact / SessionEnd | Refresh a checkpoint with event time, the current work ID, its saved handoff if available and up to twenty open task IDs. Outstanding edits remain visible as gaps after exit. |
 
 The runner ignores transcript paths. With learning disabled it keeps no prompt excerpts. [Learning on fresh Autonomous projects](AUTONOMOUS.md) retains reviewable excerpts locally. The runner stores session history, timestamps, health counters, opaque session markers, hashes of up to three matched source paths and relative checkpoint references under .sezenu-state. Shared text may still be sent to your assistant provider. A child may inherit messages from its parent independently of these hooks.
 
-Use [no-memory] in a prompt to suppress that prompt and later events with the same session key until another ordinary prompt or session end. The runner tracks suppression using an empty local marker. This cannot undo startup context or affect another tool, another client or a child with a different session ID. Malformed events, missing session IDs and inputs above 8 MiB are ignored and cannot set a mute. Prompts in envelopes above 128 KiB through 8 MiB are treated as opt-outs. Disconnect or use manual mode before private work. Secret detection is heuristic.
+Use [no-memory] in a prompt to suppress that prompt and later events with the same session key until another ordinary prompt or session end. The runner tracks suppression using an empty local marker. This cannot undo startup context or affect another tool, another client or a child with a different session ID. Malformed events, missing session IDs and inputs above 8 MiB are ignored and cannot set a mute. Prompts in envelopes above 128 KiB through 8 MiB are treated as opt-outs. Disconnect or use manual mode before private work. Secret detection is heuristic. Read [what screening misses](../SECURITY.md#credential-screening).
+
+Some clients write prompts themselves. A prompt that is entirely one Claude Code background-task notice, or a Codex prompt starting with `This is an app-generated request for a suggested next user message.` without an opt-out, changes no memory state and requests no lookup. Any text before or after a notice receives the normal checks.
 
 The edit signal recognizes Write, Edit, MultiEdit, NotebookEdit and apply_patch. Shell commands, external editors, missed events and unsupported tools can change files without a reminder. A reminder does not verify the edit, record its result or inspect your Git history. Only the assistant or user can write the actual handoff. The separate [English lookup check](AUTOMATION.md#verify-an-english-lookup) can continue a turn once. Set --agent-search warn to request a warning only.
 
@@ -76,7 +78,11 @@ See [Codex hooks](https://developers.openai.com/codex/hooks/), [Claude Code hook
 
 ## Connectivity and policy
 
-English rewrites distinguish recognized online, offline and mixed conditions from prohibitions. A missing network connection and a ban on network requests have different meanings. These language patterns are limited. If a lookup is rejected, report that the search did not complete. Do not claim that no record exists. See [Windows access](PLATFORMS.md#restricted-windows-shells) for local permission issues.
+English rewrites distinguish recognized online, offline and mixed conditions from prohibitions. A missing network connection and a ban on network requests have different meanings. These language patterns are limited.
+
+Negation words are listed for a few languages and written numbers for fewer. When a request appears to be mostly in another language, the check compares only identifiers, the request's digits and online or offline conditions. A rewrite with the opposite meaning, or with a different number written as a word, can then pass. The language test is a small word and letter heuristic. Short or mixed requests may get the full comparison, so write digits and include an accurate rewrite. Short approvals in a number of languages request no lookup in Balanced mode.
+
+If a lookup is rejected, report that the search did not complete. Do not claim that no record exists. See [Windows access](PLATFORMS.md#restricted-windows-shells) for local permission issues.
 
 ## Codex after installation or an update
 
@@ -105,7 +111,7 @@ If the shell works, review and run the exact `codex.runtime_check_argv` from the
 
 ## Shell changes
 
-Fresh connections can pair shell events by tool ID. The observer compares file metadata before and after a command, including failed commands when the client reports them. It keeps no command, tool output, file body or diff. Changes are evidence of activity in a window, not proof of authorship. Missing IDs, incomplete scans, ignored folders and unchanged metadata can hide edits. Review the [merge preview](CONNECTIONS.md) to update older event definitions.
+Fresh connections can pair shell events by tool ID. The observer compares file metadata before and after a command, including failed commands when the client reports them. It keeps no command, tool output, file body or diff. Changes are evidence of activity in a window, not proof of authorship. Missing IDs, incomplete scans, ignored folders and unchanged metadata can hide edits. A folder with more than 4,000 entries, or one that takes over a second to read, is not compared. Nested repositories and linked folders are skipped. Review the [merge preview](CONNECTIONS.md) to update older event definitions.
 
 ## Discussion and recovery events
 
