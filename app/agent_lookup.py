@@ -522,6 +522,9 @@ def detail(root, args):
                                   passage=note.body[args.offset:end],
                                   next_offset=end if end < len(note.body) else None), ensure_ascii=False))
             return
+    folder = brain.project_folder(root, args.project)
+    if any(n.source == args.source and n.private for n in (*brain.notes(root, folder), *brain.owner_notes(root))):
+        raise ValueError("Left out 1 private note. The owner can show it with read.")
     raise ValueError("Source unavailable for this project.")
 
 
