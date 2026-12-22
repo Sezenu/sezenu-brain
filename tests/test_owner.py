@@ -573,6 +573,8 @@ class Titles(Owned):
         self.assertIn("Situation: What to call the pier we build next year", note.body)
         title = choice("A long name that goes on about herons and lanterns and tides until it is far too long").title
         self.assertEqual(title, "A long name that goes on about herons and lanterns and tides")
+        title = choice("Always lowercase, hyphenated file names, e.g. harbor-tide-tables.md").title
+        self.assertEqual(title, "Always lowercase, hyphenated file names")
         self.assertEqual(choice("Heron Pier", "--title", "Pier name").title, "Pier name")
 
     def test_the_start_text_and_stop_name_the_owner_switch(self):

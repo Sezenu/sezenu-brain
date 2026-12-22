@@ -273,9 +273,12 @@ def choice_body(situation, proposed, chosen, why=None):
 
 
 def choice_title(chosen):
-    """At most 60 characters, cut between words."""
+    """At most 60 characters, cut after a clause if one is long enough, otherwise between words."""
     words = " ".join(chosen.split())
-    return words if len(words) <= 60 else words[:61].rsplit(" ", 1)[0][:60]
+    if len(words) <= 60:
+        return words
+    clause = re.match(r".{19,59}[^\s,;:(](?=\s*[,;:(])", words)
+    return clause[0] if clause else words[:61].rsplit(" ", 1)[0][:60]
 
 
 def current_decisions(root, folder):
