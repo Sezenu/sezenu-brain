@@ -113,6 +113,8 @@ def unfinished(home):
     return Counter(parts[2] for parts in settled[-20:] if len(parts) == 3 and not parts[2].endswith(".done"))
 
 
+# Claude Code replaces a longer hook text with a file path that nobody opens.
+START_LIMIT = 9498
 MODES = ("balanced", "economy", "thorough", "manual", "normal")
 
 
@@ -249,6 +251,16 @@ def pack(lines, limit):
 
 
 def startup(root, vault, project, work, parallel, reminders, limit):
+    lines = opening(root, vault, project, work, parallel, reminders, limit)
+    ask = ("If the owner corrects you or picks something else, in any language, save it with their exact words: "
+           "choice --situation S --proposed A --chosen B --quote WORDS --project=" + json.dumps(project, ensure_ascii=False)
+           + " --work-id " + work)
+    if len("\n".join([*lines, ask]).encode()) <= limit:
+        lines.insert(1, ask)
+    return lines
+
+
+def opening(root, vault, project, work, parallel, reminders, limit):
     name = json.dumps(project, ensure_ascii=False)
     scope = " --project=" + name + (" --work-id " + work if reminders else "")
     essential = "Once work is finished, save one handoff unless declined: handoff --done RESULT --next NEXT" + scope
@@ -462,8 +474,15 @@ def open_session(args, payload, root, project, work, client, mode, vault, settin
     reserve = min(480, max(0, limit - used - 1200)) if args.client and not child else 0
     notes = recall.build(brain, project, "SessionStart", payload, budget=(limit - used - reserve) // 3,
                          workspace=HERE, own=own)
-    READY[:] = [recall.fit("\n".join([*prefix, notes] if notes else prefix), budget)]
     room = limit - used - len(notes.encode()) - 2
+    # The notes about the owner have their own allowance, on top of the start budget.
+    about = "" if child else recall.owner_block(brain, vault, min(int(settings["owner"]), START_LIMIT - used - 600))
+    if about:
+        first, _, rest = notes.partition("\n")
+        notes = "\n".join(filter(None, (first or recall.HEADER, about, rest)))
+        budget += (len(about.encode()) + 3) // 3
+    budget = min(budget, START_LIMIT // 3)
+    READY[:] = [recall.fit("\n".join([*prefix, notes] if notes else prefix), budget)]
 
     def add(line):
         nonlocal room

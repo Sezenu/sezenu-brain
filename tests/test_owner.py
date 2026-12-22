@@ -123,3 +123,75 @@ class WhoSaidIt(Owned):
         rows = json.loads(path.read_text())
         path.write_text(json.dumps([[rows[0][0] - 49 * 3600, rows[0][1]]]))
         self.assertFalse(owner.verify(self.home, work, QUOTE))
+
+
+class OwnerNotes(Owned):
+    def choice(self, session="one", *more, project="Harbor"):
+        out = self.cli("choice", "--project", project, "--situation", "Naming the new pier", "--proposed", "Pier Two",
+                       "--chosen", "Heron Pier", "--work-id", self.work(session, project=project), *more).stdout
+        return re.search(r"^Saved: (.+)$", out, re.M)[1].strip()
+
+    def test_owner_notes_reach_other_projects_and_both_clients(self):
+        self.hook()
+        self.say("Always write dates with the year first.")
+        self.add("Dates", "Year first.", "one", "--owner", "--quote", "dates with the year first")
+        self.add("Local paint", "Harbor uses violet paint.", "one")
+        source = self.choice("one", "--why", "Birds nest there")
+        self.assertEqual(self.note(source).kind, "choice")
+        self.assertIn("Chosen: Heron Pier\nProposed: Pier Two\nWhy: Birds nest there", self.note(source).body)
+        for client in ("claude", "codex"):
+            here = self.hook(session="two", client=client)
+            self.assertLess(here.index("- Dates:"), here.index("Heron Pier"))
+            self.assertIn("(owner's words)", here)
+            there = self.hook(session="three", client=client, project="Atlas")
+            self.assertIn("Year first.", there)
+            self.assertNotIn("violet paint", there)
+            self.assertNotIn("Heron Pier", there)
+        self.assertNotIn("Year first", self.hook("SubagentStart", "two", agent_type="reviewer"))
+        self.assertIn("Heron Pier", self.say("Is the Heron Pier name final?", "two"))
+        self.assertIn("Year first", self.hook("UserPromptSubmit", "five", project="Atlas",
+                                              prompt="Which way do we write dates and the year?"))
+        found = self.cli("search", "dates year", "--project", "Atlas").stdout
+        self.assertIn("Owner/Dates.md", found)
+        self.cli("read", "Owner/Dates.md", "--project", "Atlas")
+        self.cli("recall-detail", "--project", "Atlas", "--source", "Owner/Dates.md")
+
+    def test_a_choice_for_every_project(self):
+        self.hook()
+        self.assertTrue(self.choice("one", "--owner").startswith("Owner/"))
+        self.assertIn("Heron Pier", self.hook(session="two", project="Atlas"))
+
+    def test_start_stays_under_the_limit_and_shows_the_owners_words_first(self):
+        folder = self.vault / "Owner"
+        folder.mkdir()
+        for number in range(60):
+            said = "owner" if number % 2 else "agent"
+            (folder / f"Habit {number:02}.md").write_text(
+                f"# Habit {number:02}\n\nKind: preference  \nCreated: 2026-01-01T00:{number:02}:00+00:00  \n"
+                f"Said: {said}  \nHome: [[Brain]]\n\n" + "Prefers quiet harbors at dawn. " * 12 + "\n", encoding="utf-8")
+        self.cli("handoff", "--project", "Harbor", "--done", "Painted the north pier", "--next", "Varnish it")
+        text = self.hook()
+        self.assertLess(len(text.encode()), 9500)
+        lines = [line for line in text.splitlines() if line.startswith("- Habit")]
+        self.assertGreater(len(lines), 8)
+        self.assertLessEqual(len("\n".join(lines).encode()), 4500)
+        self.assertTrue(lines[0].startswith("- Habit 59:") and lines[0].endswith("(owner's words)"))
+        self.assertIn("north pier", text)
+        subprocess.check_call([sys.executable, "-I", "-B", str(Path(brain.__file__).parents[1] / "start.py"), "policy", str(self.home),
+                               "--project", "Harbor", "--start", "4000", "--owner", "8000"], stdout=subprocess.DEVNULL)
+        self.assertLess(len(self.hook(session="two").encode()), 9500)
+
+    def test_a_file_the_owner_wrote_by_hand_counts_as_their_words(self):
+        folder = self.vault / "Owner"
+        folder.mkdir()
+        (folder / "Tea.md").write_text("Said: owner\n\nGreen tea, never coffee.\n", encoding="utf-8")
+        (folder / "Boats.md").write_text("# Boats\n\nWooden boats.\n", encoding="utf-8")
+        text = self.hook()
+        self.assertIn("- Tea: Green tea, never coffee. (owner's words)", text)
+        self.assertIn("- Boats: Wooden boats. (agent's summary)", text)
+
+    def test_the_start_text_asks_for_a_choice_and_stop_repeats_it(self):
+        text = self.hook()
+        self.assertIn("choice --situation", text)
+        self.hook("PostToolUse", tool_name="Edit")
+        self.assertIn("save a choice", self.hook("Stop"))

@@ -7,7 +7,7 @@ import re
 
 import brain
 
-DEFAULTS = dict(start=900, prompt=350, agent=450, hints={}, reminders=True, save_retry=True,
+DEFAULTS = dict(owner=4500, start=900, prompt=350, agent=450, hints={}, reminders=True, save_retry=True,
                 agent_search="retry", translator=None)
 
 
@@ -96,6 +96,7 @@ def register_parsers(actions):
             p.add_argument("--project", type=brain.component, required=True)
             for name in ("start", "prompt", "agent"):
                 p.add_argument("--" + name, type=int, help="Approximate token allowance (128–4000).")
+            p.add_argument("--owner", type=int, help="Bytes for the notes about you at session start (0 to 8000).")
             p.add_argument("--agent-search", choices=("retry", "warn", "off"), help="English lookup verification in Balanced and Thorough.")
             p.add_argument("--save-retry", choices=("on", "off"), help="Request a single continuation for an unrecorded edit.")
             p.add_argument("--reminders", choices=("on", "off"))
@@ -118,6 +119,10 @@ def configure(home, args):
             if not 128 <= value <= 4000:
                 raise ValueError("Budget must be 128 to 4000.")
             settings[name] = value
+    if args.owner is not None:
+        if not 0 <= args.owner <= 8000:
+            raise ValueError("The owner allowance is 0 to 8000 bytes.")
+        settings["owner"] = args.owner
     if args.agent_search:
         settings["agent_search"] = args.agent_search
     if args.save_retry:
@@ -142,7 +147,7 @@ def configure(home, args):
             settings["hints"][role.casefold()] = topic.strip()
         else:
             settings["hints"].pop(role.casefold(), None)
-    if any(getattr(args, k, None) is not None for k in ("start", "prompt", "agent", "reminders", "agent_search", "translator", "hint", "save_retry")):
+    if any(getattr(args, k, None) is not None for k in ("start", "owner", "prompt", "agent", "reminders", "agent_search", "translator", "hint", "save_retry")):
         write(state(home) / ("policy-" + key(project) + ".json"), settings)
     print(json.dumps(settings, ensure_ascii=False, indent=2))
 

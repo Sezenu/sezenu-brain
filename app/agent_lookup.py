@@ -426,7 +426,7 @@ def execute(home, root, args):
     if not satisfied(args.ticket, row["constraints_hash"], query):
         raise ValueError("Preserve IDs, every quantity (including written numbers), connectivity and negation. Retry with corrected English terms.")
     info = json.loads(row["metrics"])
-    pool = recall.eligible_notes(brain, root, args.project, history=True)
+    pool = recall.eligible_notes(brain, root, args.project, history=True, owner=True)
     pool.extend(brain.library_notes(root, args.project, query))
     ranked = lexical.rank(pool, query, root=root, strict=True, limit=len(pool))
     selected, stats = evidence.select(pool, query, ranked)
@@ -512,7 +512,7 @@ def audit(home, project, limit=10):
 def detail(root, args):
     if args.offset < 0:
         raise ValueError("Invalid offset.")
-    pool = recall.eligible_notes(brain, root, args.project, history=True)
+    pool = recall.eligible_notes(brain, root, args.project, history=True, owner=True)
     if args.source.startswith("Library/"):
         pool.extend(brain.library_notes(root,args.project,source=args.source))
     for note in pool:
