@@ -4,8 +4,6 @@ A skill tells an assistant how to carry out a task. A hook runs a local command 
 
 The table below describes Balanced mode. [Choose how much runs](WORKFLOWS.md#choose-what-runs) or opt into [release notices](WORKFLOWS.md#release-notices). No automatic network request is enabled by default.
 
-For the optional [personal profile](DESK.md#private-profile), only explicitly allowed project names receive selected profile lines at session start. This is independent of the [global preference catalog](GLOBAL.md). Unscoped Markdown preferences are no longer injected. People entries from the private profile are excluded. Review the assistant provider before enabling either kind of sharing.
-
 ## Connect a private workspace
 
 Run these commands from the verified release directory. Replace `"My workspace"` with the actual installed path. The quotes protect spaces in paths.
@@ -32,16 +30,16 @@ If an unrelated or edited configuration already exists at a managed path, the co
 
 | Event | Behavior |
 | --- | --- |
-| SessionStart | Supply recent work, open tasks (doing first, waiting last), current decisions and allowed preferences. Notes are computed first and still arrive if later housekeeping runs out of time. Include a session work ID when reminders are on and space permits. |
+| SessionStart | Supply recent work, open tasks (doing first, waiting last), current decisions and preferences. Notes are computed first and still arrive if later housekeeping runs out of time. Include a session work ID when reminders are on and space permits. |
 | UserPromptSubmit | Share up to two records and one byte budget across both searches. Balanced requests an English lookup when the first search found nothing. |
-| SubagentStart | Supply up to four project records using available task text, a configured role hint and session hints. Never directly inject the shared personal profile here. |
+| SubagentStart | Supply up to four project records using available task text, a configured role hint and session hints. |
 | PostToolUse | On recognized edit tools, mark the session pending and return a short save reminder. A subagent's edit counts for the session that started it. No reminder within 20 minutes of a handoff. |
-| Stop | Compare the project's files with the last [stamp](#changes-without-an-edit-tool). Check the English lookup ticket. Allow one retry for a missed question or an explicit recall cue. Other missed tickets warn only. Autonomous requests one continuation for missing saves. The save hint can share the lookup retry. No save request while a subagent, workflow, teammate or cloud session still runs, or within 20 minutes of a handoff. Later edits stay pending in continuity. |
+| Stop | Compare the project's files with the last [stamp](#changes-without-an-edit-tool). Check the English lookup ticket. Allow one retry for a missed question or an explicit recall cue. Other missed tickets warn only. Request one continuation for missing saves. The save hint can share the lookup retry. No save request while a subagent, workflow, teammate or cloud session still runs, or within 20 minutes of a handoff. Later edits stay pending in continuity. |
 | PreCompact / SessionEnd | Refresh a checkpoint with event time, the current work ID, its saved handoff if available and up to twenty open task IDs. Outstanding edits remain visible as gaps after exit. In Claude Code, PreCompact also adds one line to the compaction instructions when reminders are on. |
 
-The runner ignores transcript paths. With learning disabled it keeps no prompt excerpts. [Learning on fresh Autonomous projects](AUTONOMOUS.md) retains reviewable excerpts locally. The runner stores session history, timestamps, health counters, opaque session markers, hashes of up to three matched source paths and relative checkpoint references under .sezenu-state. Shared text may still be sent to your assistant provider. A child may inherit messages from its parent independently of these hooks.
+The runner ignores transcript paths and keeps no prompt excerpts. It stores session history, timestamps, health counters, opaque session markers, hashes of up to three matched source paths and relative checkpoint references under .sezenu-state. Shared text may still be sent to your assistant provider. A child may inherit messages from its parent independently of these hooks.
 
-A phrase that names memory suppresses the prompt and later events with the same session key until another ordinary prompt or session end. It also discards unpublished drafts and the edit window. The phrases are [no-memory], no memory, without memory, do not remember, sin memoria, sans memoire, ohne speicher and non memorizzare. "Do not save" or "do not store" pauses the current turn only. A prompt that merely contains a word such as token or password, or is longer than 16,000 characters, skips the lookup and learning for that prompt. Its edits are still noticed.
+A phrase that names memory suppresses the prompt and later events with the same session key until another ordinary prompt or session end. It also discards the edit window. The phrases are [no-memory], no memory, without memory, do not remember, sin memoria, sans memoire, ohne speicher and non memorizzare. "Do not save" or "do not store" pauses the current turn only. A prompt that merely contains a word such as token or password, or is longer than 16,000 characters, skips the lookup for that prompt. Its edits are still noticed.
 
 The runner tracks suppression using an empty local marker. This cannot undo startup context or affect another tool, another client or a child with a different session ID. Malformed events, missing session IDs and inputs above 8 MiB are ignored and cannot set a mute. Prompts in envelopes above 128 KiB through 8 MiB pause the turn. Disconnect or use manual mode before private work. Secret detection is heuristic. Read [what screening misses](../SECURITY.md#credential-screening).
 
@@ -109,7 +107,7 @@ For a separate repository append `--target "PROJECT_FOLDER"`. Keep the output pr
 | Observation | What to check |
 | --- | --- |
 | No observed events | Check project trust, hook review and the selected folder. The [global bridge](AUTOMATION.md) also needs an active route. |
-| Events but no lookup | Check the mode. Balanced may already have an answer. Try the [isolated client trial](LIVE.md) with a new question. |
+| Events but no lookup | Check the mode. Balanced may already have an answer. Ask a new question in a fresh session. |
 | Pending, expired or missed lookup | The request reached the local ledger. Check command execution and access to the workspace and its local state. |
 | Searched | Check the timestamp, number of hits and actual answer. Old entries from the same project do not prove a new session worked. |
 
@@ -121,16 +119,10 @@ If the shell works, review and run the exact `codex.runtime_check_argv` from the
 
 No hook runs around shell commands. Instead the start of a session records a stamp of the project's files, and each Stop compares and renews it. In a Git checkout the stamp covers HEAD, `git status` and the size and time of each listed file, with a 2 second limit. Elsewhere it covers file metadata: common build and cache folders such as target, build, dist and .next do not count, and a folder with more than 4,000 entries, or one that takes over a second to read, is not compared. The workspace's own notes and state do not count. When a stamp is unknown, nothing is said. A change without a recorded edit counts as an edit for the save reminder, which asks to verify ownership, because another session or program may have made it. Ignored files are not seen. A handoff with a work ID covers what changed before it.
 
-## Discussion and recovery events
+## Recovery and memory layers
 
-Folder ownership is client-specific. If a child directory has only a local Codex connection, a Claude global route can still belong to the parent. Register the child folder explicitly for both clients when project boundaries matter. Wiki discovery excludes a nested documentation folder with either client's own local connection.
+Folder ownership is client-specific. If a child directory has only a local Codex connection, a Claude global route can still belong to the parent. Register the child folder explicitly for both clients when project boundaries matter.
 
-A main-session prompt can refresh the work ID even when startup was missed. Autonomous learning checks eligible statements immediately so a missing end event does not lose an already staged [draft](DISTILL.md). The next startup may suggest a [recovery check](COVERAGE.md). Never infer a completed task from this hint.
+A main-session prompt can refresh the work ID even when startup was missed. The next startup may suggest a [recovery check](COVERAGE.md). Never infer a completed task from this hint.
 
-Main-session prompts can also receive short, separately labeled [wiki](WIKI.md) and [lesson](LESSONS.md) excerpts. They share the overall byte allowance with engine guidance and ordinary recall. Each is optional, is off by default and may be omitted when space is limited. They are not passed directly to a child by these hooks.
-
-## Memory layers
-
-The primary startup hook receives [portable defaults](GLOBAL.md) after project overrides, as one "Owner defaults:" line when space permits. The project handoff, current work ID and grants retain priority. A project may separately allow private profile entries. No unscoped Markdown preferences are loaded by default.
-
-[Reviewed observations](LESSON-REVIEW.md) can arrive on a relevant main prompt or a ticketed English follow-up. The host must first propose a sentence and a different source-project session must review it. When space is tight, incomplete lines are omitted. The original project name and source metadata are excluded from the receiving result. Explicit project search continues to search project sources.
+The primary startup hook receives [portable defaults](GLOBAL.md) after project overrides, as one "Owner defaults:" line when space permits. The project handoff and current work ID retain priority. No unscoped Markdown preferences are loaded by default.

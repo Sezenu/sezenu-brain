@@ -10,25 +10,22 @@ Do not put private information or exploit details in public issues, discussions 
 
 On macOS and Linux, new workspace and vault roots request owner-only permissions. Existing directories retain their permissions. Check access on shared computers, especially for pre-existing folders and backups.
 
-- Hooks are local command execution. Inspect generated commands, keep target settings out of shared repositories, and only trust your own workspace and projects. The startup context can include confirmed global defaults and project overrides. The prompt hook can read the submitted prompt. Eligible short excerpts can be retained in private queues when learning is enabled. The independent checkpoint events write relative handoff paths and task IDs. See [hook scope](docs/HOOKS.md).
+- Hooks are local command execution. Inspect generated commands, keep target settings out of shared repositories, and only trust your own workspace and projects. The startup context can include confirmed global defaults and project overrides. The prompt hook can read the submitted prompt. The independent checkpoint events write relative handoff paths and task IDs. See [hook scope](docs/HOOKS.md).
 - [MCP access](docs/MCP.md) is read-only for the selected project. This is still permission to read the project's notes. Review the client provider's data handling and disconnect the server when it is no longer needed.
 
 - The notebook and its backups are unencrypted local files. Device backups, synced directories and editor plugins can create other copies. Use a private directory and your device's access controls.
 - The assistant you choose may transmit text to its provider. The project filter limits retrieval results, but it does not sandbox an assistant with filesystem access. Review tool permissions.
 - Treat imported Markdown as untrusted text. Never approve external actions based on a retrieved note. Do not put credentials in notes or command arguments.
-- Use the released Explorer locally. It reads visible Markdown selected through the folder picker into memory. Close the tab when finished. Do not select a sensitive folder on a shared computer.
 - Only restore backups you trust. Integrity checks detect changes relative to a manifest. They cannot prove the manifest itself is trustworthy.
 - Keep real vaults, backups and private screenshots out of public Git repositories. An ignore file does not prevent forced staging.
 
-## Optional retrieval data
-
-Treat a vector cache as private notebook data. It can encode information about deleted notes until rebuilt. Hidden caches, backups and the optional glossary may contain personal information. Never distribute your workspace. A running warm encoder has a short-lived local key in .sezenu-state. Only start it on a trusted machine.
+## Optional query translator
 
 The optional query translator loads a local GGUF file in the hook process. It has no HTTP fallback. Obtain model files and dependencies from trusted sources. Input filters are heuristics across languages. Use [no-memory] before sensitive work, or disconnect the integration. The assistant can still share your prompts and selected context with its own provider.
 
 ## Credential screening
 
-Prompts and the text that import, capture, collect and the dashboard write are screened for secret keywords, known credential prefixes and long runs of 32 or more path or base64 characters. This is a heuristic and not a secret scanner. Never put secrets in prompts or notes.
+Prompts and the text that import and capture write are screened for secret keywords, known credential prefixes and long runs of 32 or more path or base64 characters. This is a heuristic and not a secret scanner. Never put secrets in prompts or notes.
 
 Saved notes follow a narrower rule. This is deliberate, so that ordinary sentences about tokens or passwords are recalled. Hooks, `recall-detail` and MCP leave a note out for these.
 
@@ -62,10 +59,6 @@ The ledger does not store prompt text, English phrases, passage text or source p
 
 Global registration is opt-in and receives events outside the allowlist to determine scope. The local runner returns early for unknown directories. Do not register a broad home or projects folder. The private registry contains absolute paths. Session files include hashed identifiers and empty status markers. They are not encrypted. A missing prompt, missing identifier or invalid client event cannot establish an opt-out. Use manual mode or disconnect before sensitive work. The setup does not replace unrelated settings. Review [automation limits](docs/AUTOMATION.md) and client hooks independently.
 
-## Optional live dashboard
-
-Run the dashboard only on a trusted computer. The random local URL grants read access to all visible Markdown in the selected vault. Keep it out of screen recordings, chat and shared browser history. Never expose the port to a network. The default viewer is read-only. Model selection and write permissions are fixed at startup. The local edit form requires a matching snapshot, private path and same-origin browser request. With --edit-project, the private URL also enables note and task changes in the named project. A project write scope does not limit the data visible to a reader of the dashboard. Restart without flags to turn editing off. Only trust a local model service you control. The Ollama endpoint is loopback, but the service controls where inference runs. Use local models and disable cloud features separately. No chat request is sent until Local chat is selected and submitted. Use the standalone Explorer for a snapshot without a server. Use fictional data for demonstrations.
-
 Open only trusted documents. PDF text extraction uses an optional third-party parser. Encrypted, scanned, malformed or unusually complex documents may not work. Review imported material before making it available to an assistant.
 
 ## Preview features
@@ -77,32 +70,18 @@ Open only trusted documents. PDF text extraction uses an optional third-party pa
 
 ## Recall metadata
 
-The project-scoped Inspector reads local counters through the editable dashboard. It does not show search text, file paths, note content or full tickets. The ledger retains the latest local summary per project, pruning summaries older than seven days at the next local summary write. Ticket metadata includes salted constraint fingerprints during lookup, output counters and passage fingerprints for deduplication. Treat all of this state as private. Never share the dashboard address. Explicit detail commands can expose note contents to the assistant. Respect opt-outs even if a local command is available.
+Ticket metadata in the lookup ledger includes salted constraint fingerprints during lookup, output counters and passage fingerprints for deduplication. Treat all of this state as private. Explicit detail commands can expose note contents to the assistant. Respect opt-outs even if a local command is available.
 
 ## Session history
 
-[Session Import](docs/SESSION-IMPORT.md) requires explicit local source folders. Use a private screen. Treat every candidate as untrusted. Scans may expose excerpts to the local terminal or the authenticated dashboard. A selected excerpt becomes a regular note accessible to subsequent assistant sessions. Closing the preview does not remove saved notes. No source folders are accepted from browser input.
+[Session Import](docs/SESSION-IMPORT.md) requires explicit local source folders. Use a private screen. Treat every candidate as untrusted. Scans may expose excerpts to the local terminal. A selected excerpt becomes a regular note accessible to subsequent assistant sessions.
 
-## Session history and recovery
+Continuity records contain opaque work IDs, client labels, event times, statuses and saved source paths. They survive client exit. Ended sessions that never edited or saved are forgotten after 30 days. Recovery directories for configuration changes retain original files and can contain sensitive settings. Store them privately. A synchronized parent can replicate a hidden recovery directory. The automatic filters cannot guarantee removal of sensitive content. Backups of the Brain directory alone do not preserve machine-local state.
 
-Continuity records contain opaque work IDs, client labels, event times, statuses and saved source paths. They survive client exit. No automatic expiry is claimed for this ledger. Treat local review evidence, queue metadata, grants and work IDs as sensitive. Work IDs alone cannot claim reviews. A process controlling the local files can still bypass these safeguards. Review history and performance counters may persist after notes change. [Learning Inbox](docs/CONTINUITY.md) is enabled by default for new Autonomous connections. It can store excerpts. Read [the agent workflow](docs/AUTONOMOUS.md) before enabling hooks. A correction may contain private information. Review locally before approving it. Recovery directories for device exchange and configuration changes retain original files and can contain sensitive settings. Store them privately. A synchronized parent can replicate a hidden recovery directory. The automatic filters cannot guarantee removal of sensitive content. Backups of the Brain directory alone do not preserve machine-local state.
+A workspace updated from 2.x can still hold review queues, discussion drafts, reviewed lessons and a personal profile: `.sezenu-state/auto-*.sqlite3`, `.sezenu-state/learning-*.sqlite3`, `.sezenu-state/review-*.sqlite3`, `.sezenu-state/lesson-review.sqlite3` and `Brain/.personal.json`. Nothing reads them now. The update does not delete your data. Remove them yourself when you no longer need them, with all clients closed.
 
 ## Local exclusions
 
 Use `[no-memory]` for an explicit, language-independent opt-out. Never put secrets in a prompt. Language heuristics are incomplete and some natural-language filters changed in 2.1. The updater carries forward the two screening expressions from an official 2.0.1 installation as local data in .privacy-compat.json. Keep that file private. New workspace backups include it. Older backups made before the upgrade do not. Fresh installs use the current filters. Put any additional exclusions you depend on in a private JSON file outside your repositories. Set `SEZENU_PRIVATE_TERMS` to its absolute path in the client environment and restart the client. Verify with fictional data before working with sensitive material.
 
 For example, `["skip notebook", "private ledger"]` adds literal substrings to prompt and note screening. They also apply to `context`, `search`, `recent` and phone questions. Case and common accents are folded. Each process reads the file once. Use 1–128 phrases of 2–80 characters in at most 8 KiB. An invalid configured file blocks matching through these filters. An unset variable adds no exclusions. These checks do not control your assistant's own file access or provider.
-
-## Discussion drafts and approved context
-
-When connected, Autonomous learning can stage filtered discussion excerpts before any file change. A short message can be retained in full. The [draft queue](docs/DISTILL.md) is local, with a maximum of 200 records per project. Records expire after 30 days and are pruned on queue writes. Disabling learning stops new capture. Review or purge existing drafts separately. Never treat this as a transcript backup.
-
-[Repository wiki access](docs/WIKI.md) permits selected files under a registered folder to supply context. [Lesson grants](docs/LESSONS.md) permit one approved sentence per grant for one receiving project. Review the text yourself. Both can send excerpts to a model through your selected client. Revocation prevents future delivery but cannot recall prior outputs. Local project controls do not isolate users with full filesystem access.
-
-## Memory boundaries
-
-Global memory starts empty and accepts a fixed catalog of choices. A project can override keys or opt out. No old personal profile or unscoped note is promoted. Previously allowed profile entries follow their own controls.
-
-Independent lesson delivery is **on by default**, including for future active projects. Only a proposed sentence can travel through this route, after a separate session checks it. No source or review metadata is included in the recipient's lesson result. Sessions are identified locally, not authenticated as distinct humans. A reviewer can make mistakes. Do not propose confidential material. Treat every shared observation as untrusted and check it against local constraints. For a private workspace that cannot accept this risk, run `python brain.py lesson-review policy --disable` before using hooks. This does not revoke separate [manual grants](docs/LESSONS.md).
-
-The source project, relative path, revision, work identifiers and proposed text are recorded locally in `.sezenu-state/lesson-review.sqlite3`. Workspace administrators can read the store. Keep backups private. Project scoping is not an operating system access boundary.

@@ -14,7 +14,7 @@ article{padding:26px 0}article b{font-size:14px;color:#999;line-height:2.3}pre{b
 details{margin:16px 0}summary{cursor:pointer;color:#ddd;text-underline-offset:4px}#cmd{margin:16px 0}#result{font-size:14px}
 @media(max-width:720px){.hero{grid-template-columns:1fr;gap:8px;margin-top:26px}.sample{padding:15px}.sample hr{margin:8px 0}.sample p{font-size:16px}article{grid-template-columns:30px 1fr}nav button{font-size:14px;padding:10px}footer span{max-width:100%}}
 </style>
-<header><strong>SEZENU BRAIN &nbsp; / &nbsp; v2.5.1</strong><a href="Explorer.html#demo">Try the sample dashboard ↗</a></header>
+<header><strong>SEZENU BRAIN</strong><a href="docs/README.md">Guides ↗</a></header>
 <div class="hero"><section><h1>Pick up where<br>you left off.</h1>
 <p>Save one decision. Open a fresh session and ask why you made it. Start with the extracted package and Python 3.11 or newer.</p></section>
 <aside class="sample"><span>SESSION 01 &nbsp; / &nbsp; FIELD NOTES</span><p>We chose SQLite. It works offline.</p><hr>
@@ -24,28 +24,24 @@ details{margin:16px 0}summary{cursor:pointer;color:#ddd;text-underline-offset:4p
 <fieldset id="extras" hidden><legend>Optional for this new workspace</legend>
 <label><input id="agentClaude" type="checkbox">Claude Code</label>
 <label><input id="agentCodex" type="checkbox">Codex</label>
-<label><input id="shortcut" type="checkbox">Desktop shortcut</label>
-</fieldset><pre id="cmd">Read GET-STARTED.md in this verified package. Set up a new private Sezenu Brain workspace for the sample project Field Notes and my chosen client. Preserve notes and existing settings. Preview the commands, apply the approved local connection and verify recall in a fresh session. Use Balanced + Autonomous. Explain local learning and review limits. Keep history import, sync and global changes off.</pre>
+</fieldset><pre id="cmd">Read GET-STARTED.md in this verified package. Set up a new private Sezenu Brain workspace for the sample project Field Notes and my chosen client. Preserve notes and existing settings. Preview the commands, apply the approved local connection and verify recall in a fresh session. Use Balanced. Keep history import and global changes off.</pre>
 <button id="copy">Copy message</button><span id="result" role="status"></span></section></article>
 <article><b>02</b><section><h2>Give your project a memory</h2><p>Open the private workspace you chose during setup. Use the same project label throughout. Work from that folder for the next two steps.</p><pre id="save"></pre><details><summary>Prefer a personalized example?</summary><p>From the installed workspace, run this optional guide. It previews a plan. It only looks for projects if you choose a folder.</p><pre id="welcome">python welcome.py</pre></details></section></article>
 <article><b>03</b><section><h2>Start a fresh session</h2><p>Codex users should review project trust and new or changed commands in <code>/hooks</code> or Desktop Settings → Hooks. Open the connected folder in a fresh session.</p><pre id="recall"></pre><p>Check for “works offline” and the file Projects/Field Notes/Storage.md. Open the file and read the original reason.</p></section></article>
-<article><b>04</b><section><h2>See new notes as you work</h2><p>Run this from your installed workspace to open your own live notebook. Keep the private address to yourself. Stop it with Ctrl+C.</p><pre id="live">python dashboard.py</pre></section></article>
-<article><b>05</b><section><h2>Choose only what you need</h2><p>Open Brain Replay in the demo. The core runs without models. For optional capabilities, read <a href="docs/AI.md">AI</a>, <a href="docs/CAPTURE.md">capture</a> and <a href="docs/CONNECTORS.md">phone and browser setup</a>. Nothing starts on its own.</p></section></article>
-<footer><a href="Explorer.html">Open Explorer</a><span>Open the Brain subfolder in Obsidian to see your connections.</span></footer>
+<footer><a href="SUPPORT.md">Get help</a><span>Open the Brain subfolder in Obsidian to see your connections.</span></footer>
 <script>
 const $=id=>document.getElementById(id),message=$('cmd').textContent;
 const buttons=[...document.querySelectorAll('nav button')];
 buttons.forEach((btn,i)=>btn.onclick=()=>{
  buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===btn)));
  const py=i===1?'py -3':'python3';
- $('live').textContent=i?py+' dashboard.py':'Open my local dashboard with python dashboard.py. Keep the address private.';
  $('welcome').textContent=(i?py:'python')+' welcome.py';
  $('first').textContent=i?'Open a terminal in this package':'Open this package in your assistant';
  $('note').textContent=i?'Run this from the folder containing start.py. Existing nonempty workspaces are left alone.':'Use an assistant with terminal access. Review the files first, then paste this message.';
  $('extras').hidden=!i;
  const cc=$('agentClaude').checked,cx=$('agentCodex').checked;
  const integration=cc||cx?' --project "Field Notes" --client '+(cc&&cx?'both':cc?'claude':'codex'):'';
- $('cmd').textContent=i?py+' start.py install'+integration+($('shortcut').checked?' --shortcut':''):message;
+ $('cmd').textContent=i?py+' start.py install'+integration:message;
  if(i&&(cc||cx))$('note').textContent='Installs project hooks only in this new workspace. Review the commands in your client before opening a fresh session.';
  $('copy').textContent=i?'Copy command':'Copy message';$('result').textContent='';
  $('save').textContent=i?py+' brain.py add Storage --kind decision --body "SQLite works offline." --project "Field Notes"':'Save a decision called Storage for Field Notes. We chose SQLite because it works offline.';

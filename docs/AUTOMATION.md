@@ -1,6 +1,6 @@
 # Use memory from your agent
 
-You can keep the dashboard closed. A client invokes the local Python runner when a trusted hook fires. No background memory service is required.
+A client invokes the local Python runner when a trusted hook fires. No background memory service is required.
 
 ## Choose an installation
 
@@ -9,14 +9,11 @@ Run setup commands from the extracted release. Replace the quoted names with act
 | Goal | Command |
 | --- | --- |
 | Skills only | `python start.py install` |
-| Both clients in a new workspace | `python start.py install --project "Field Notes" --shortcut` |
+| Both clients in a new workspace | `python start.py install --project "Field Notes"` |
 | Just one client | `python start.py install --project "Field Notes" --client codex` |
-| Add a launcher to an existing workspace | `python start.py shortcut "WORKSPACE"` |
 | Connect an existing project directly | `python start.py connect "WORKSPACE" --target "REPO" --project "Field Notes"` |
 
-Choose only one installation route. The default location is **Sezenu Brain** in your home directory. The desktop launcher opens your own read-only dashboard on loopback. It starts no AI client. Windows uses pythonw and a local icon. macOS uses a .command file. Linux uses a .desktop file that may require local trust. A supplied --desktop directory overrides the default path. Existing shortcuts are preserved. Remove the shortcut to undo just that step.
-
-Use [Start Here](../Start%20Here.html) locally to build a command. Inspect both the destination and the scripts. Opening a folder does not establish trust. Review new definitions in the client, then open a fresh session. Existing client settings are never silently merged.
+Choose only one installation route. The default location is **Sezenu Brain** in your home directory. [Start Here](../Start%20Here.html), opened locally, builds a command. Inspect both the destination and the scripts. Opening a folder does not establish trust. Review new definitions in the client, then open a fresh session. Existing client settings are never silently merged.
 
 ## Connect many repositories without adding project files
 
@@ -49,7 +46,7 @@ The last two commands only **print a preview**. For the chosen client, repeat wi
 python brain.py handoff --project "Field Notes" --done "Validated local search" --next "Check airplane mode" --work-id WORK_ID
 ```
 
-For a source-linked record, use `receipt` with --ref, --agent, --done, --next and the same --work-id. Use a real existing project note. Saving a handoff without the ID is still valid, but cannot clear the edit marker for a particular session. A checkpoint does not reconstruct a chat. The Autonomous default permits one save retry. It waits while helpers still run and for 20 minutes after a handoff. [Manage retries and independent reviews](AUTONOMOUS.md) or inspect unresolved edits after exit.
+For a source-linked record, use `receipt` with --ref, --agent, --done, --next and the same --work-id. Use a real existing project note. Saving a handoff without the ID is still valid, but cannot clear the edit marker for a particular session. A checkpoint does not reconstruct a chat. By default one save retry is permitted. It waits while helpers still run and for 20 minutes after a handoff. [Turn the retry off](CONTINUITY.md) or inspect unresolved edits after exit.
 
 ## Verify an English lookup
 
@@ -63,7 +60,7 @@ Both optional local rewrites and ticketed English searches compare recognized id
 
 Ranking examines up to twelve initial candidates. Explicit, unambiguous wiki links can add a relevant neighbor from the same eligible pool, one step away. Diversity selection penalizes word overlap. Older decisions receive a bounded age penalty relative to newer matches. Preferences do not decay. Potentially opposing decisions or preferences take precedence over redundant results. Verify any warning against the underlying notes. A tiny budget may hide one or both sources.
 
-Balanced reuses a successful lookup within one project, client and session for up to ten minutes. Tasks, handoffs, decisions and multi-match English results use two minutes. Edited eligible content or a changed budget prevents exact prompt reuse. Repeated passages are filtered separately. Conflicts and zero hits do not seed a prompt shortcut. Session start, pre-compaction, session end and suppressed prompts clear reuse. Local and reused summaries appear in the Inspector. The CLI audit lists tickets only. The first ledger access after a constraint-format upgrade retires pending legacy requests without replay. Existing client instructions stay in place. Check older instructions for unconditional searches if calls continue.
+Balanced reuses a successful lookup within one project, client and session for up to ten minutes. Tasks, handoffs, decisions and multi-match English results use two minutes. Edited eligible content or a changed budget prevents exact prompt reuse. Repeated passages are filtered separately. Conflicts and zero hits do not seed a prompt shortcut. Session start, pre-compaction, session end and suppressed prompts clear reuse. The CLI audit lists tickets only. The first ledger access after a constraint-format upgrade retires pending legacy requests without replay. Existing client instructions stay in place. Check older instructions for unconditional searches if calls continue.
 
 From the installed workspace, inspect the latest evidence:
 
@@ -103,7 +100,7 @@ python start.py policy "WORKSPACE" --project "Field Notes" --reminders off
 
 The first command only displays settings. Use the actual agent type or profile as the role key. An empty value such as --hint "reviewer=" removes a hint. Use non-sensitive topic words. Budget units approximate tokens by allowing three UTF-8 bytes each, from 128 to 4,000 units per event. Hooks deliver at most 3,300, because clients replace longer text with a file path. This is a byte ceiling, not exact model token accounting. Complete records are selected within the ceiling. A small budget can omit a record or the external workspace command prefix.
 
-The search skill asks the agent to use a concise English alternative alongside the original when looking up a memory. The standard host-agent lookup needs no installed translation model. Additional translation inside the hook itself needs a trusted local GGUF model and the --translator policy option. An explicit --model directory enables multilingual vector retrieval. [Model setup and indexing](AI.md) includes a warm query option for slower machines. Both components are optional. With no model configured the hook relies on the original wording, aliases, IDs and project-safe passage evidence.
+The search skill asks the agent to use a concise English alternative alongside the original when looking up a memory. The standard host-agent lookup needs no installed translation model. Additional translation inside the hook itself needs a trusted local GGUF model and the [--translator policy option](AI.md). It is optional. With no model configured the hook relies on the original wording, aliases, IDs and project-safe passage evidence.
 
 ## Before trusting it
 

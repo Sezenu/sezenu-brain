@@ -6,7 +6,7 @@ Sezenu Brain includes a local, read-only [Model Context Protocol server](../app/
 
 ## Generate the connection
 
-1. Open a terminal in the installed workspace. Run `python brain.py projects` and choose an existing project. If you are using the [playground](SETUP.md#try-the-playground), select **Weekend Letter**.
+1. Open a terminal in the installed workspace. Run `python brain.py projects` and choose an existing project. The examples use a project named **Weekend Letter**.
 2. Run the command below. Replace `python` with `py -3` or `python3` as needed.
 
 ```sh
@@ -14,7 +14,7 @@ python memory_server.py --project "Weekend Letter" --print-config
 ```
 
 3. Inspect the generated JSON. Its `command` points to your Python executable. Its `args` name the local server and a single project. Add that one entry to the client's local MCP settings. Preserve your existing servers. Keep absolute paths and project names private.
-4. Restart the client if required, inspect the listed tools, and ask “Search Weekend Letter for Free After Five, open the source and list unfinished work.”
+4. Restart the client if required, inspect the listed tools, and ask it to search the project for a decision you saved, open the source and list unfinished work.
 
 The command prints configuration only. It does not change any client files. Remove that server entry and restart the client to disconnect.
 

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Removed.** The memory runs on its own, so the parts that waited for a person or were not used are gone. An update removes the unchanged program and skill files of these, keeps and names the ones you edited, and never touches notes or `.sezenu-state`.
+
+- The Explorer, the live dashboard, the desktop shortcut and the desktop inbox window. They remain in [v2.5.1](https://github.com/Sezenu/sezenu-brain/releases/tag/v2.5.1). Delete an old desktop shortcut yourself.
+- Memory reviews, nightly maintenance, learning and discussion drafts, reviewed lessons and lesson grants, with `autonomy`, `nightly`, `memory-review`, `learning`, `distill`, `lesson` and `lesson-review`.
+- Engines, the repository wiki, embedding search, local chat, device exchange, the Chrome and phone connectors, source collectors, insights and the personal profile, with `engine`, `wiki`, `vector-index`, `semantic`, `smart-links`, `duplicates`, `serendipity`, `chat`, `devices`, `collect`, `brief`, `weekly`, `health`, `timeline`, `suggest`, `ask`, `dump`, `decide`, `activity`, `profile`, `maintenance`, `consolidate` and `explain`. Profile lines no longer appear at session start.
+- The developer checks, the cutover tool and the demo vault, with `start.py demo` and `playground`.
+- Settings that 2.x wrote for these are ignored.
+
 **Delivery**
 
 - Claude Code starts the hook's Python program directly, without PowerShell or another shell. Needs Claude Code 2.1.139 or later.
