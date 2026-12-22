@@ -255,7 +255,7 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
     normalized = " ".join(unicodedata.normalize("NFC", prompt).split())
     key = scope(json.dumps([session, normalized, snapshot, budget]))
     repeat = balanced and key in seen and not stats.get("conflicts")
-    ask = policy != "off" and eligible(prompt) and (not balanced or (not repeat and needed(prompt, rows, stats)))
+    ask = policy != "off" and eligible(prompt) and (not balanced or (not repeat and needed(prompt, [r for r in rows if not r[-1].startswith("Library/")], stats)))
     # Do not displace one side of a known disagreement with a speculative second pass.
     if balanced and stats.get("opposed") and len(rows) >= 2:
         ask = False
@@ -437,7 +437,7 @@ def execute(home, root, args):
     info = json.loads(row["metrics"])
     pool = recall.eligible_notes(brain, root, args.project, history=True)
     pool.extend(brain.library_notes(root, args.project, query))
-    ranked = lexical.rank(pool, query, root=root, strict=True, limit=12)
+    ranked = lexical.rank(pool, query, root=root, strict=True, limit=len(pool))
     selected, stats = evidence.select(pool, query, ranked)
     with ledger(home) as db:
         if not db or worklog.muted(home, session):
@@ -503,7 +503,7 @@ def execute(home, root, args):
         changed = db.execute("""UPDATE lookups SET status='searched',original=NULL,cache_key=NULL,
                               constraints_hash=NULL,finished=?,hits=?,words=?,metrics=?
                               WHERE ticket=? AND project=? AND session=? AND status IN ('pending','retry_requested')""",
-                             (int(time.time()), len(ranked), len(query.split()), json.dumps(info), args.ticket, target, session))
+                             (int(time.time()), min(12, len(ranked)), len(query.split()), json.dumps(info), args.ticket, target, session))
         if changed.rowcount != 1:
             raise ValueError("The active turn changed during search.")
         print(output, flush=True)

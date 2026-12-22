@@ -308,6 +308,8 @@ def _secret_title(note):
 
 
 def _safe(note):
+    if note.private:
+        return False  # The owner marked it. Only commands run by hand show it.
     # Slashes are valid in encoded credentials. Split only the vault path
     # for this check, retaining literal privacy rules on the original path.
     source, text = note.source, _HASH.sub(" ", " ".join((note.title, note.body, note.properties)))
@@ -324,6 +326,8 @@ def withheld(note):
     """Why hooks leave a note out. Names a fixed word only, never a possible value."""
     if _safe(note):
         return ""
+    if note.private:
+        return f'the property "{note.private}" that marks it as private'
     text = _fold(_clean(" ".join((note.source.replace("/", " "), note.title, note.body, note.properties))))
     if match := opted_out("\n".join((note.title, note.body, note.properties)), MEMORY_OPT_OUT):
         return f'the phrase "{match[0]}"'

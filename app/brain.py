@@ -362,6 +362,21 @@ class Note:
     status: str | None = None
     search_aliases: tuple[str, ...] = ()
     properties: str = ""
+    private: str = ""
+
+
+def private_mark(text):
+    """The front-matter field that keeps a note to its owner, or an empty string."""
+    block = re.match(r"[ \t]*---[ \t]*\n(.*?)^[ \t]*---[ \t]*$", text, re.S | re.M)
+    fields = re.finditer(r"(?im)(?:^|[{,])[ \t]*[\x22']?(private|visibility|exclude|excluded|status)[\x22']?[ \t]*:"
+                         r"[ \t]*\[?[ \t]*[\x22']?([^\n,\x22'\]}]*)", block[1] if block else "")
+    for field in fields:
+        key, value = field[1].casefold(), field[2].strip().casefold()
+        if (value not in ("internal", "public", "shared") if key == "visibility"
+                else value in ("excluded", "archived", "superseded", "private", "rejected", "secret", "true")
+                if key == "status" else value not in ("false", "no", "off", "0")):
+            return key
+    return ""
 
 
 _META = re.compile(r"# [^\n]+\n\nKind: (\w+) *\nCreated: (\S+) *\n(?:(?:Project|Home): \[\[.*?\]\]\n)?")
@@ -397,6 +412,7 @@ def read_note(root, path, audit=None):
     kind, created = "note", info.st_mtime
     meta = _META.match(text)
     task_id, labels, properties = None, (), ""
+    private = private_mark(text)
     front = None if meta else re.match(r"---\n(.*?\n)?---\n\s*(?=# )", text, re.S)
     if front and (below := _META.match(text[front.end():])):
         # Obsidian writes tags and other properties above the generated heading.
@@ -429,7 +445,7 @@ def read_note(root, path, audit=None):
         if heading and not heading.start():
             text = text[heading.end():].strip()
     return Note(path.relative_to(root).as_posix(), title, kind, created, text, task_id,
-                search_aliases=labels, properties=properties)
+                search_aliases=labels, properties=properties, private=private or private_mark(text))
 
 
 class Audit:
@@ -840,7 +856,7 @@ def retrieve(root, args):
         if not results and query and not model and not english:
             import lexical
             if not lexical.identifiers(args.query):
-                ranked = rank(remaining, query)
+                ranked = sorted(rank(remaining, query), key=lambda row: retrieval.archived(row[1]))
     else:
         ranked = exact_rank(remaining, query) if exact else rank(remaining, query)
     rows = []
