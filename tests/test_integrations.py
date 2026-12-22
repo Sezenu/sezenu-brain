@@ -79,7 +79,8 @@ class AdapterTests(unittest.TestCase):
         def snapshot():  # Start stamps of hook runs are the one thing a prompt leaves behind.
             return {p: p.stat().st_mtime_ns for p in self.home.rglob("*")
                     if "hook-runs" not in p.parts and p.name != ".sezenu-state"
-                    and p.suffix != ".quotes" and p.name != "quote.key"}  # Keyed hashes, no text.
+                    and p.suffix != ".quotes" and p.name != "quote.key"  # Keyed hashes, no text.
+                    and not p.name.startswith("delivered-")}  # Source paths and dates.
         before = snapshot()
         event = "UserPromptSubmit"
         result = self.hook(event, prompt="What did we choose for the ocean palette?")
@@ -93,7 +94,7 @@ class AdapterTests(unittest.TestCase):
         self.assertFalse(self.hook("SubagentStart", agent_type="reviewer"))
         self.assertFalse(self.hook("PreCompact"))
         self.assertTrue(all(f.stat().st_size == 0 for f in (self.home / ".sezenu-state").rglob("*")
-                            if f.is_file() and f.name != "quote.key"))
+                            if f.is_file() and f.name != "quote.key" and not f.name.startswith("delivered-")))
 
     def test_fail_open(self):
         self.assertFalse(self.hook("Stop"))

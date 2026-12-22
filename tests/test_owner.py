@@ -26,8 +26,8 @@ class Owned(Workspace):
                                  "--project=" + project, "--root=" + str(folder), "--client=" + client],
                                 input=json.dumps(payload).encode(), capture_output=True, timeout=60)
         text = result.stdout.decode("utf8")
-        if not text:
-            return ""
+        if not text.startswith("{"):
+            return text
         data = json.loads(text)
         return data.get("hookSpecificOutput", {}).get("additionalContext") or text
 
@@ -258,3 +258,53 @@ class BuiltinImport(Owned):
         self.assertIn("green", (self.vault / "Projects/Harbor/pier-style.md").read_text(encoding="utf-8"))
         self.assertIn("short answers", mine.read_text(encoding="utf-8"))
         self.assertEqual(len(self.copies()), 2)
+
+
+class ForgetAndKnown(Owned):
+    def test_forget_previews_then_removes_the_note_and_every_record(self):
+        self.hook()
+        source = self.add("Lantern colour", "Violet harbor lantern.", "one", kind="decision")[0]
+        out = self.cli("handoff", "--project", "Harbor", "--done", "Hung the lantern", "--next", "Light it",
+                       "--work-id", self.work()).stdout
+        handoff = re.search(r"^Saved: (.+)$", out, re.M)[1]
+        self.cli("add", "Index note", "--project", "Harbor", "--body", "Lantern care.", "--link", "Lantern colour")
+        self.cli("index")
+        self.hook("PreCompact")
+        self.hook(session="two")
+
+        def traces(name):
+            found = []
+            for path in [*(self.home / ".sezenu-state").rglob("*"), self.vault / ".sezenu-index.sqlite3"]:
+                if path.is_file() and name.encode() in path.read_bytes():
+                    found.append(path.name)
+            return found
+
+        for target in (source, handoff):
+            before = {p: p.read_bytes() for p in self.home.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
+            preview = self.cli("forget", target, "--project", "Harbor").stdout
+            self.assertIn("Nothing changed", preview)
+            if target == source:
+                self.assertIn("Links to it, left unchanged: Projects/Harbor/Index note.md", preview)
+            self.assertEqual(before, {p: p.read_bytes() for p in before})
+            self.assertTrue(traces(target[:-3]), preview)
+            done = self.cli("forget", target, "--project", "Harbor", "--apply").stdout
+            self.assertIn("Not reached", done)
+            self.assertFalse((self.vault / target).exists())
+            self.assertEqual(traces(target[:-3]), [])
+        self.cli("forget", "Projects/Harbor/Harbor.md", "--project", "Harbor", code=2)
+        self.cli("forget", "../Brain.md", "--project", "Harbor", code=2)
+        self.cli("forget", source, "--project", "Atlas", code=2)
+
+    def test_known_shows_what_would_be_sent_and_what_was(self):
+        self.hook()
+        self.cli("add", "Dates", "--project", "Harbor", "--owner", "--kind", "preference", "--body", "Year <first>.")
+        self.cli("add", "Lantern", "--project", "Harbor", "--kind", "decision", "--body", "Violet.")
+        self.hook(session="two")
+        page = self.base / "known.html"
+        out = self.cli("known", "--project", "Harbor", "--html", str(page)).stdout
+        for part in ("- Dates: Year <first>.", "Owner/Dates.md", "Projects/Harbor/Lantern.md", "SessionStart:"):
+            self.assertIn(part, out)
+        written = page.read_text(encoding="utf-8")
+        self.assertIn("Year &lt;first&gt;.", written)
+        self.assertNotIn("<script", written)
+        self.cli("known", "--project", "Harbor", "--html", str(self.vault / "Brain.md"), code=2)

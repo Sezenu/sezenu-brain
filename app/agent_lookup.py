@@ -488,6 +488,11 @@ def execute(home, root, args):
         if changed.rowcount != 1:
             raise ValueError("The active turn changed during search.")
         print(output, flush=True)
+    try:
+        import owner
+        owner.delivered(home, args.project, "lookup", [entry["source"] for entry in results])
+    except (ValueError, OSError):
+        pass
 
 
 def audit(home, project, limit=10):
