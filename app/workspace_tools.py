@@ -3,10 +3,9 @@ from argparse import Namespace
 from pathlib import Path
 import re
 import stat
-import tempfile
 from urllib.parse import urlsplit
 
-from brain import (MAX_BYTES, blocked, check, component, create, ensure_project,
+from brain import (MAX_BYTES, blocked, check, component, create, ensure_project, publish,
                    filename, project_folder, read_note, save)
 from integrations import MODES, SENSITIVE, checkpoint_name
 
@@ -126,7 +125,9 @@ def import_folder(root, args):
             state = "Already present" if same else "Different content"
             print(f"{state}, left untouched: {rel}")
             continue
-        print(f"{'Copy' if args.apply else 'Preview'}: {rel}")
+        claimed = re.match(r"# [^\n]+\n\nKind: (decision|preference|handoff|task|completion) *\n", text)
+        print(f"{'Copy' if args.apply else 'Preview'}: {rel}"
+              + (f" (a {claimed[1]} there, an ordinary note here)" if claimed else ""))
         if args.apply:
             ensure_project(root, args.project)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -158,10 +159,7 @@ def run(root, args):
         state = check(root.parent / ".sezenu-state")
         state.mkdir(mode=0o700, exist_ok=True)
         target = check(state / ("mode-" + checkpoint_name(project)))
-        with tempfile.TemporaryDirectory(dir=state) as tmp:
-            staged = Path(tmp) / "mode"
-            staged.write_text(args.level, encoding="ascii")
-            staged.replace(target)
+        publish(target, args.level.encode("ascii"))
         print(f"{project}: {args.level}")
         return
     if args.command == "receipt":

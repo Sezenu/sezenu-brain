@@ -87,7 +87,7 @@ class RecallTests(unittest.TestCase):
         old = self.save("Old", "Ocean palette obsolete", "decision")
         self.save("New", f"Supersedes: [[{old[:-3]}]]\nOcean palette navy", "decision")
         self.save("Ocean palette", "Ocean palette green")
-        self.save("Keys", "Ocean palette password abc")
+        self.save("Keys", "Ocean palette password: abc")
         with patch("semantic._encode", return_value=[0, 1, 2]) as encode, \
                 patch("semantic._similarity", side_effect=lambda vectors, i, j: .95 if i == 1 else .15):
             lexical = self.build("UserPromptSubmit", "Ocean palette")
@@ -105,6 +105,68 @@ class RecallTests(unittest.TestCase):
         self.save("Transport", "The boat leaves in the evening.")
         with patch("semantic._encode", return_value=[0, 1]), patch("semantic._similarity", return_value=.81):
             self.assertIn("Transport", self.build("UserPromptSubmit", "船の時刻表", model=self.home))
+
+    def test_withheld_handoff_falls_back_to_an_earlier_one(self):
+        self.save("Handoff one", "Printed the harbor map", "handoff")
+        self.assertNotIn("Not the latest", self.build())
+        self.save("Handoff two", "Rotated the token: harbor-9 for the printer", "handoff")
+        for event in ("SessionStart", "SubagentStart"):
+            with self.subTest(event=event):
+                result = self.build(event)
+                self.assertIn("Not the latest · Handoff one", result)
+                self.assertIn("Printed the harbor map", result)
+                self.assertNotIn("printer", result)
+        self.save("Handoff three", "Checked the harbor colors", "handoff")
+        result = self.build()
+        self.assertIn("Handoff three", result)
+        for item in ("Not the latest", "Handoff one", "printer"):
+            self.assertNotIn(item, result)
+
+    def test_a_start_screens_only_what_it_can_show(self):
+        for number in range(40):
+            self.save(f"Buoy {number}", f"Counted buoy {number}")
+        self.save("Router", "password: harbor")
+        with patch.object(recall, "_safe", wraps=recall._safe) as screened:
+            result = self.build()
+        self.assertLess(screened.call_count, 10)
+        self.assertEqual(result.count("Counted buoy"), 4)
+        self.assertNotIn("harbor", result)
+
+    def test_work_in_progress_comes_before_newer_tasks(self):
+        first = brain.task_rows(self.root, "add", project="Map", title="Paint the pier", body="North side")[0]["id"]
+        for title in ("Order rope", "Count buoys", "Check lamps"):
+            brain.task_rows(self.root, "add", project="Map", title=title, body="Later")
+        brain.task_rows(self.root, "move", project="Map", selected_id=first, status="doing")
+        rows = [json.loads(line) for line in self.build().splitlines()[1:]]
+        self.assertEqual([r[1] for r in rows if r[0] == "task"][0], "Paint the pier")
+
+    def test_records_carry_a_date_and_no_link_text(self):
+        old = self.save("Zoom", "Limit is 14", "decision")
+        self.save("Zoom now", f"Supersedes: [[{old[:-3]}]]\n\nLimit is 17", "decision")
+        row = next(json.loads(line) for line in self.build().splitlines()[1:] if "Zoom" in line)
+        self.assertEqual((row[1], row[2]), ("Zoom now", "Limit is 17"))
+        self.assertRegex(row[3], r"^20\d\d-\d\d-\d\d$")
+
+    def test_newer_decision_is_shown_beside_an_older_one(self):
+        self.save("Map zoom limit", "The zoom limit is 14 because tiles were large", "decision")
+        path = self.root / "Projects/Map/Map zoom limit.md"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("Created: 20", "Created: 19", 1), encoding="utf-8")
+        self.save("Zoom limit", "Zoom limit is 17", "decision")
+        result = self.build("UserPromptSubmit", "What is the map zoom limit?")
+        for part in ("is 14", "is 17"):
+            self.assertIn(part, result)
+
+    def test_withheld_reason_names_no_value(self):
+        def reason(body, title="Plan"):
+            return recall.withheld(brain.Note("Projects/Map/Plan.md", title, "note", 1.0, body))
+        self.assertEqual(reason("Checked the harbor colors"), "")
+        self.assertIn('"token"', reason("Printer token: harbor-9"))
+        self.assertIn('"no-memory"', reason("[no-memory] harbor plan"))
+        self.assertIn("title", reason("harbor-lamp", "Wi-Fi password"))
+        for body in ("passord: lantern44", "sk-" + "a1" * 6, "0123456789abcdef" * 2):
+            with self.subTest(body=body):
+                self.assertEqual(reason(body), "a private or credential-like value")
 
     def test_budget_preserves_complete_quoted_lines(self):
         self.save("Colors", "🌊" * 200)

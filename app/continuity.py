@@ -77,10 +77,11 @@ def touch(db, project, work, client):
 
 
 def start(home, project, work, client):
+    """True if another session worked here in the last half hour. Many never report their end."""
     project = project.casefold()
     with ledger(home) as db:
         touch(db, project, work, client)
-        recent = (datetime.now(timezone.utc) - timedelta(hours=8)).isoformat()
+        recent = (datetime.now(timezone.utc) - timedelta(minutes=30)).isoformat()
         row = db.execute("""SELECT 1 FROM sessions WHERE project=? AND work_id<>?
             AND ended IS NULL AND updated>? LIMIT 1""", (project, work, recent)).fetchone()
         return bool(row)
@@ -100,8 +101,33 @@ def edit(home, project, work, client):
         return row["status"] != "pending"
 
 
+def just_saved(home, project, work, minutes=20):
+    """One handoff covers a stretch of work. Later edits stay pending and visible without another request."""
+    saved = source(home, project, work)
+    path = home / "Brain" / saved if saved else None
+    try:
+        return bool(path and 0 <= datetime.now(timezone.utc).timestamp() - path.stat().st_mtime < minutes * 60)
+    except OSError:
+        return False
+
+
+def prune(home, project, days=30):
+    """Forget ended sessions that never edited or saved. They only slow every start."""
+    old = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    with ledger(home, False) as db:
+        if db is not None:
+            db.execute("""DELETE FROM sessions WHERE project=? AND status='active' AND source IS NULL
+                          AND updated<?""", (project.casefold(), old))
+    folder = automation.state(home)
+    for path in (*folder.glob("*.muted"), *folder.glob("*.focus")):
+        if path.stat().st_mtime < datetime.now(timezone.utc).timestamp() - days * 86400:
+            brain.check(path).unlink(missing_ok=True)
+
+
 def notify(home, project, work, retry):
     project = project.casefold()
+    if just_saved(home, project, work):
+        return None
     with ledger(home) as db:
         row = db.execute("""SELECT retried FROM sessions WHERE project=? AND work_id=?
             AND status='pending' AND notified=0""", (project, work)).fetchone()

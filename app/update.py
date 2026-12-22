@@ -1,6 +1,7 @@
 """Preview the latest stable Sezenu Brain release or explicitly apply it."""
 
 import argparse
+import glob
 import hashlib
 from pathlib import Path
 import re
@@ -29,6 +30,15 @@ def engine_version(path):
     return matches[0]
 
 
+def interrupted(workspace):
+    """Point at the original that a stopped update left in its backup."""
+    found = sorted(workspace.parent.glob(glob.escape(workspace.name) + "-backup-*/runtime-recovery/original/brain.py"))
+    if not found:
+        return "brain.py is missing. Restore it from your backup, then repeat the update."
+    return (f"brain.py is missing, probably from an interrupted update. Copy {found[-1]} "
+            "back into the workspace, then repeat the update.")
+
+
 def verify(root, tag):
     required = {"VERSION", "GET-STARTED.md", "start.py", "brain.py", "bootstrap.py",
                 "app/start.py", "app/brain.py", "app/clients.py", "app/update.py",
@@ -48,8 +58,11 @@ def verify(root, tag):
 
 
 def upgrade(workspace, stage, apply):
+    if not (workspace / "brain.py").exists():
+        raise ValueError(interrupted(workspace))
     current = engine_version(workspace / "brain.py")
-    with tempfile.TemporaryDirectory(dir=workspace.parent, prefix=".sezenu-update-") as tmp:
+    with tempfile.TemporaryDirectory(dir=workspace.parent, prefix=".sezenu-update-",
+                                     ignore_cleanup_errors=True) as tmp:
         tag, digest, root = stage(Path(tmp) / "release")
         print(f"Installed v{current} / latest stable {tag} / SHA-256 {digest}", flush=True)
         latest = tuple(map(int, tag[1:].split(".")))

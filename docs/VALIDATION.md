@@ -1,5 +1,13 @@
 # What has been checked
 
+## 2.5.0
+
+Windows checks with Python 3.14 ran the developer suite, once with real processes. The release package updated a disposable 2.4.1 workspace and installed a fresh one. An update was stopped at several points and repeated.
+
+A fictional set of 43 answerable and 16 unanswerable questions in five languages ran against 187 notes. The note that answers a question reached the assistant in 40 cases, against 29 in 2.4.1. An unrelated note appeared in 3 of the 16 other cases, against 2. The English phrases were supplied by the author of the questions, so read these as direction and not as a benchmark. Session starts were timed on one computer: with 20 notes the median fell from 1.2 to 0.7 seconds. With 1,000 notes a start took 2.3 seconds and delivered notes in 4 of 4 runs. The earlier version reached its time limit and delivered none.
+
+These are local synthetic events. No live assistant client, native Linux or macOS run is claimed for this version. Screening is a heuristic, checked only on the examples in the tests.
+
 ## 2.4.1
 
 Windows checks with Python 3.14 ran the developer suite, generated credentials for each tested shape, fictional requests in several languages and local hook events. A disposable 2.4.0 workspace was updated with the release package and a fresh one was installed. Both ran their installed hooks.

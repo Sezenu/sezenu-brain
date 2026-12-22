@@ -31,6 +31,38 @@ class RetrievalTests(unittest.TestCase):
         self.assertIs(lexical.rank([c], "123456789ABC", strict=True)[0][1], c)
         self.assertIs(lexical.rank([a], "gx-", strict=True)[0][1], a)
 
+    def test_standards_are_words_and_ticket_series_are_ids(self):
+        pool = [note("CSV export and Excel", "The export opens correctly in Excel."), note("Crane", "OPS-72 crane inspection")]
+        self.assertIs(lexical.rank(pool, "Does the UTF-8 export open correctly in Excel?", strict=True)[0][1], pool[0])
+        self.assertIs(lexical.rank(pool, "crane inspection OPS-72", strict=True)[0][1], pool[1])
+        self.assertFalse(lexical.rank(pool, "crane inspection OPS-99", strict=True))
+        pool.append(note("Checksums", "Archives use SHA-1 today."))
+        self.assertIs(lexical.rank(pool, "Does the SHA-256 export open correctly in Excel?", strict=True)[0][1], pool[0])
+        pool.append(note("Crew handoff 2026-10-02", "Painted the pier."))
+        self.assertFalse(lexical.rank(pool, "Update the copyright to 2026", strict=True))
+        self.assertIs(lexical.rank(pool, "What happened on 2026-10-02?", strict=True)[0][1], pool[-1])
+        pool.append(note("Error 2006", "The database closed the connection."))
+        self.assertIs(lexical.rank(pool, "Why do we see error 2006?", strict=True)[0][1], pool[-1])
+        pool.append(note("Export ticket", "ES-123 covers the export."))
+        self.assertIs(lexical.rank(pool, "What is ES-123 about?", strict=True)[0][1], pool[-1])
+
+    def test_numbers(self):
+        pool = [note("Ports", "The metrics page runs on 9090."), note("Rate limit 429", "Retry after a pause."),
+                note("Lamp", "Dims after 30 minutes.")]
+        for query, found in (("What runs on 9090?", 0), ("Why do we get 429 responses?", 1)):
+            self.assertIs(lexical.rank(pool, query, strict=True)[0][1], pool[found], query)
+        self.assertFalse(lexical.rank(pool, "requests time out after 30 seconds", strict=True))
+
+    def test_text_without_spaces(self):
+        pool = [note("保存先", "データベースはPostgreSQLを採用した。"), note("港", "港のクレーンはOPS-72で点検する。"),
+                note("地図", "地图图块保存在本地磁盘。")]
+        for query, found in (("PostgreSQL", 0), ("データベースは何を採用した？", 0), ("OPS-72", 1),
+                             ("クレーンの点検", 1), ("地图图块保存在哪里？", 2)):
+            result = lexical.rank(pool, query, strict=True)
+            self.assertTrue(result, query)
+            self.assertIs(result[0][1], pool[found], query)
+        self.assertFalse(lexical.rank(pool, "今日の昼食は何ですか", strict=True))
+
     def test_distinctive(self):
         pool = [note("Ledger", "anorthosite rock"), note("Rock", "basalt rock")]
         self.assertIs(lexical.rank(pool, "anorthosite", strict=True)[0][1], pool[0])

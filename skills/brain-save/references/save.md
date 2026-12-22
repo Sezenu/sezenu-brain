@@ -6,7 +6,7 @@ Run `python brain.py add "TITLE" --project "PROJECT" --kind decision --body "DEC
 
 For a cross-language notebook, add two or three short, accurate alternatives with repeated --alias arguments. Include a plain English description and an alternate name in the original language where useful. Keep IDs unchanged. Never create guesses, full translations of private notes or raw prompts.
 
-If the decision changed, preserve the older file. Link to it with `--link "Earlier title"` and say what supersedes it. Use a full vault-relative wiki link in the body for ambiguous filenames. Return the path actually saved and flag any unresolved conflict. A plan is not a completed action.
+If a decision changed, add `--replaces "SOURCE"` with the old decision's exact path. For one already saved, run `python brain.py supersede --project "PROJECT" --new SOURCE --old SOURCE`. A link alone leaves both current. Return the path actually saved and flag any unresolved conflict. A plan is not a completed action.
 
 ## Boundaries
 

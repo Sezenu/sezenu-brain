@@ -23,12 +23,15 @@ def build(root, brain):
             if db.execute("pragma application_id").fetchone()[0] != 1398427202:
                 raise ValueError("Unrecognized index file.")
     count = 0
-    with tempfile.TemporaryDirectory(dir=root, prefix=".index-") as folder:
-        path = Path(folder) / "terms.sqlite"
+    # A sibling takes the folder's Windows permissions. A private temporary folder would not.
+    handle, name = tempfile.mkstemp(dir=root, prefix=".index-", suffix=".tmp")
+    os.close(handle)
+    path = Path(name)
+    try:
         with closing(sqlite3.connect(path)) as db:
             db.executescript("""
                 PRAGMA application_id=1398427202;
-                PRAGMA user_version=3;
+                PRAGMA user_version=4;
                 CREATE TABLE files (source TEXT PRIMARY KEY, stamp TEXT);
                 CREATE TABLE words (term TEXT, source TEXT, PRIMARY KEY(term,source)) WITHOUT ROWID;
             """)
@@ -49,8 +52,9 @@ def build(root, brain):
                 db.executemany("INSERT INTO words VALUES (?,?)", ((w, source) for w in words))
                 count += 1
             db.commit()
-        os.chmod(path, 0o600)
         path.replace(target)
+    finally:
+        path.unlink(missing_ok=True)
     print(f"Indexed {count} notes. Rebuild after large edits to refresh the cache.")
 
 
@@ -68,7 +72,7 @@ def candidates(root, query, raw=None):
             return None
         with closing(connect(path)) as db:
             if (db.execute("pragma application_id").fetchone()[0] != 1398427202 or
-                    db.execute("pragma user_version").fetchone()[0] != 3):
+                    db.execute("pragma user_version").fetchone()[0] != 4):
                 return None
             known = dict(db.execute("SELECT source,stamp FROM files"))
             terms = set(query)

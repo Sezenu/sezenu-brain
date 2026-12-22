@@ -2,12 +2,13 @@
 
 Tests start the installed engine through subprocess. Starting Python and importing the engine takes
 most of the suite's time. This replaces only those calls and gives each one fresh engine modules,
-arguments, streams, environment and working folder. Timeouts, interpreter flags, exit handlers and
+arguments, streams, environment and working folder. Timeouts, compiled files, interpreter flags, exit handlers and
 the console encoding are not reproduced, so a release still needs a run with real processes. A script
 that reads interpreter flags always runs for real. Two further gaps: under -I a module can still
 resolve from the repository root, and using a submodule that was never imported can still work.
 """
 
+import compileall
 import contextlib
 import gc
 import hashlib
@@ -19,6 +20,7 @@ import traceback
 from pathlib import Path
 import subprocess
 import sys
+import threading
 
 ENGINE = {p.stem for p in (Path(__file__).resolve().parents[1] / "app").glob("*.py")}
 REAL = {name: getattr(subprocess, name) for name in ("run", "check_output", "check_call")}
@@ -47,6 +49,13 @@ def connect(*args, **options):
     with contextlib.suppress(sqlite3.Error):
         db.execute("PRAGMA synchronous=OFF")
     return db
+
+
+class Untimed(threading.Timer):
+    """A hook ends its whole process when its time is up. Here that would end the test run."""
+
+    def start(self):
+        pass
 
 
 def script(command):
@@ -163,11 +172,15 @@ def installed():
     importlib.machinery.SourceFileLoader.source_to_code = compile_once
     subprocess.run, subprocess.check_output, subprocess.check_call = run, check_output, check_call
     sqlite3.connect = connect
+    timer, threading.Timer = threading.Timer, Untimed
+    compiler, compileall.compile_file = compileall.compile_file, lambda *args, **options: True
     try:
         yield
     finally:
         importlib.machinery.SourceFileLoader.source_to_code = original
         sqlite3.connect = CONNECT
+        threading.Timer = timer
+        compileall.compile_file = compiler
         gc.unfreeze()
         for name, function in REAL.items():
             setattr(subprocess, name, function)

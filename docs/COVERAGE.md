@@ -13,7 +13,7 @@ Both commands support `--json`. Neither reads client transcripts, saves a note, 
 
 ## Reading coverage
 
-Observed sessions count distinct work IDs in the project's local continuity ledger, excluding currently muted work. Resuming the same work ID can change its latest window. Missing hooks, disconnected clients and work before installation can leave no record. No coverage percentage can establish that every conversation was captured.
+Observed sessions count distinct work IDs in the project's local continuity ledger, excluding currently muted work. Resuming the same work ID can change its latest window. Missing hooks, disconnected clients and work before installation can leave no record. Nightly maintenance forgets sessions older than 30 days that never edited or saved. No coverage percentage can establish that every conversation was captured.
 
 | Status | Evidence |
 | --- | --- |
@@ -24,7 +24,7 @@ Observed sessions count distinct work IDs in the project's local continuity ledg
 | skipped | The edit window was deliberately set aside. Recovery and reminders omit it. |
 | untracked | Only a distillation record exists. It contributes no observed session. |
 
-Closure is separate. An end event gives `ended`. Without one, an update within eight hours gives `open`, and older activity gives `unclean`. This matches the parallel-session window. A long quiet session can look interrupted. Missing or unreadable timing gives `unknown`. The `unclean` count overlaps the status counts. The `pending_distill` count measures pending items across eligible work IDs. A saved handoff can still have pending material.
+Closure is separate. An end event gives `ended`. Without one, an update within eight hours gives `open`, and older activity gives `unclean`. A long quiet session can look interrupted. Missing or unreadable timing gives `unknown`. The `unclean` count overlaps the status counts. The `pending_distill` count measures pending items across eligible work IDs. A saved handoff can still have pending material.
 
 ## Recovering work
 

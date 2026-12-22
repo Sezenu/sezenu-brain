@@ -16,7 +16,7 @@ python brain.py import "My export" --project "Field Notes" --apply
 python brain.py search "offline" --project "Field Notes"
 ```
 
-The importer copies visible, ordinary Markdown into `Projects/Field Notes/Imported`, retaining subfolders. It skips existing paths, dotfiles, linked items, invalid names, likely secrets, invalid text and files over 4 MiB. A single text or caption file also works. Files are decoded as UTF-8 and whitespace around the content is trimmed. Imports are snapshots. No attachments, Obsidian settings or ongoing synchronization. Absolute wiki links from the previous vault may need repair. Run `python brain.py doctor`. Open the original vault directly in Explorer if you only want to browse it.
+The importer copies visible, ordinary Markdown into `Projects/Field Notes/Imported`, retaining subfolders. It skips existing paths, dotfiles, linked items, invalid names, likely secrets, invalid text and files over 4 MiB. A single text or caption file also works. Files are decoded as UTF-8 and whitespace around the content is trimmed. Files under `Projects/NAME/Imported` are always ordinary notes with the file's own time, whatever their header says. The preview names files that claim another kind. Imports are snapshots. No attachments, Obsidian settings or ongoing synchronization. Absolute wiki links from the previous vault may need repair. Run `python brain.py doctor`. Open the original vault directly in Explorer if you only want to browse it.
 
 ## Collect a source
 
@@ -49,7 +49,7 @@ python brain.py task move TASK_ID waiting --project "Field Notes"
 python brain.py task done TASK_ID --project "Field Notes"
 ```
 
-Replace TASK_ID with the returned ID. Choose `open`, `doing` or `waiting` for incomplete tasks. All three appear in open-task searches. Moving a card updates its Markdown body. Completion creates a separate record. Open **Explorer.html → Open vault → Brain → Task board**. The standalone board is read-only. The local dashboard can [enable project edits](DESK.md). Reopen the folder in snapshot mode or use the live dashboard.
+Replace TASK_ID with the returned ID. Choose `open`, `doing` or `waiting` for incomplete tasks. All three appear in open-task searches. A session start lists doing tasks first and waiting ones last. Moving a card updates its Markdown body. Completion creates a separate record. Open **Explorer.html → Open vault → Brain → Task board**. The standalone board is read-only. The local dashboard can [enable project edits](DESK.md). Reopen the folder in snapshot mode or use the live dashboard.
 
 ## Choose what runs
 
@@ -62,7 +62,7 @@ python brain.py index
 
 | Mode | Session start | Prompt search | Exit checkpoints |
 | --- | --- | --- | --- |
-| balanced (default) | Yes | Selective English lookup, up to two records per turn | Yes |
+| balanced (default) | Yes | English lookup when nothing matched, up to two records per turn | Yes |
 | thorough | Yes | English lookup for each eligible prompt, up to three records per turn | Yes |
 | economy | Yes | Off | Yes |
 | manual | Off | Off | Off |

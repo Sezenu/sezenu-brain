@@ -8,7 +8,7 @@ See [Windows, macOS, Linux and WSL](PLATFORMS.md) for launchers, the correct Pyt
 
 ## Installation instructions for people and assistants
 
-**Before installation.** [Read the Autonomous defaults](AUTONOMOUS.md) before connecting. The default allows local excerpts, host-assisted review and save continuations. Existing explicit settings are retained. See [guided setup](../GET-STARTED.md) for a one-prompt installation and a separate fresh-session check. Use the named release assets below and stop on a checksum mismatch.
+**Before installation.** [Read the Autonomous defaults](AUTONOMOUS.md) before connecting. The default allows local excerpts, offered reviews and save continuations. Existing explicit settings are retained. See [guided setup](../GET-STARTED.md) for a one-prompt installation and a separate fresh-session check. Use the named release assets below and stop on a checksum mismatch.
 
 1. For published versions, get `sezenu-brain.zip` and `sezenu-brain.zip.sha256` from the **same** [official release](https://github.com/Sezenu/sezenu-brain/releases/latest). Use the named package, not the automatic GitHub source archive. Check the digest below. If it differs or cannot be verified, stop before running downloaded code. A checksum detects a changed download. Only use releases from the intended source.
 2. Extract into an empty folder. Inspect the Python files. Open a terminal in the directory containing `start.py`. Check Python 3.11 or newer. Use `python`, `py -3` or `python3` as appropriate. No package install or admin access is needed.
@@ -67,7 +67,7 @@ python start.py connect "WORKSPACE" --project Atlas --client codex
 
 Review the new definitions in a fresh client session. For a global connection, preview the global-hooks command with --remove before applying removal and registering again. Edited files require manual review.
 
-The default install leaves hooks off. Once connected, Balanced selectively requests an English lookup using your existing assistant. This can cost an extra tool call and one continuation if missed. See [lookup verification](AUTOMATION.md#verify-an-english-lookup). Add --project "Field Notes" for local automation, --client claude or --client codex to select one client, and --shortcut for a desktop launcher. The multiproject bridge is a separate preview-first step. See [Agent automation](AUTOMATION.md). Never connect the same project to two independent memory systems without reviewing both.
+The default install leaves hooks off. Once connected, Balanced requests an English lookup from your existing assistant when nothing matched. This can cost an extra tool call and one continuation if missed. See [lookup verification](AUTOMATION.md#verify-an-english-lookup). Add --project "Field Notes" for local automation, --client claude or --client codex to select one client, and --shortcut for a desktop launcher. The multiproject bridge is a separate preview-first step. See [Agent automation](AUTOMATION.md). Never connect the same project to two independent memory systems without reviewing both.
 
 ## What gets installed
 

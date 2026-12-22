@@ -15,10 +15,10 @@ A preference saved without a project stays in `Notes/`. Starting a project sessi
 - A delegated search uses the selected project's evidence. A remembered source identifier cannot pull a sibling project's note into the child session. The startup profile is excluded.
 - Pending learning proposals stay out of recall. An approved project preference becomes eligible in the project where it was saved.
 
-When project decisions disagree, check both sources. A newer timestamp alone does not retire the older decision. An explicit same-project replacement can supersede it. A limited context budget may omit evidence.
+When project decisions disagree, check both sources. A newer timestamp alone does not retire the older decision. An explicit same-project replacement can supersede it. Use `add --kind decision --replaces SOURCE`, or `supersede --project PROJECT --new SOURCE --old SOURCE` for a decision already saved. A limited context budget may omit evidence.
 
 ## Privacy
 
-Use `[no-memory]` on a prompt to suppress automatic recall for that request. The filter checks note content and path components for sensitive material. A long path made of short components can pass, while a credential-like filename can still block the note. Custom privacy terms can match the full path, including slashes.
+Use `[no-memory]` on a prompt to suppress automatic recall for that request. The filter checks note content, titles and path components for [sensitive material](../SECURITY.md#credential-screening). A long path made of short components can pass, while a credential-like filename can still block the note. Custom privacy terms can match the full path, including slashes.
 
 These filters are heuristics. Keep sensitive data out of notes. Project scope controls automatic recall and does not restrict direct filesystem access. See [Automation](AUTOMATION.md) for budgets, project routing and explicit lookups.

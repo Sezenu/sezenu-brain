@@ -34,8 +34,12 @@ class AutonomousTests(unittest.TestCase):
         self.policy = automation.state(self.home)/("policy-"+automation.key("Atlas")+".json")
         self.args = Namespace(project="Atlas", root=self.home, client="codex", global_bridge=False, lexical=False)
 
+    def offer(self, session):
+        started = str(self.hook("SessionStart", session_id=session, source="startup"))
+        return re.search(r"--id (\w+) --reviewer (\w+) --grant=([\w-]+)", started).groups()
+
     def hook(self, name, **fields):
-        data = dict(session_id="A", cwd=str(self.home), hook_event_name=name, **fields)
+        data = {"session_id": "A", "cwd": str(self.home), "hook_event_name": name, **fields}
         with redirect_stdout(StringIO()) as buf:
             integrations.worker(self.args, data)
         return json.loads(buf.getvalue() or "{}")
@@ -55,17 +59,16 @@ class AutonomousTests(unittest.TestCase):
         self.assertEqual(memory_review.summary(self.root, "Atlas")["pending"], 1)
         self.assertEqual(memory_review.claim(self.root, "Atlas", self.work, grant=memory_review.grant(self.root,"Atlas",self.work))["status"], "empty")
         self.hook("UserPromptSubmit", prompt="ok")
-        request = self.hook("Stop")
-        self.assertEqual(request["decision"], "block")
-        self.assertFalse(self.hook("Stop", stop_hook_active=True))
-        item = re.search(r"--id (\w+)",request["reason"])[1]
-        child = self.hook("SubagentStart", agent_type="reviewer", agent_id="B",task="Review "+item)
-        reviewer = re.search(r"--reviewer ([a-f0-9]{24})", str(child))[1]
+        # No client hands task text to a subagent start, so a turn never ends with a review request.
+        self.assertFalse(self.hook("Stop"))
+        self.assertNotIn("--grant", str(self.hook("SubagentStart", agent_type="reviewer", agent_id="B")))
+        # A session that goes on with its own work is not asked either.
+        self.assertNotIn("--grant", str(self.hook("SessionStart", session_id="C", source="compact")))
+        item, reviewer, grant = self.offer("B")
         self.assertNotEqual(reviewer, self.work)
-        grant = re.search(r"--grant=([A-Za-z0-9_-]+)",str(child))[1]
         with self.assertRaises(ValueError):
             memory_review.claim(self.root, "Atlas", reviewer)
-        lease = memory_review.claim(self.root, "Atlas", reviewer, item=re.search(r"--id ([0-9a-f]+)", str(child))[1], grant=grant)
+        lease = memory_review.claim(self.root, "Atlas", reviewer, item=item, grant=grant)
         self.assertIn("concise answers",lease["draft"])
         memory_review.decide(self.root, "Atlas", "approve", lease["id"], reviewer,
                              "Compared to the user's explicit preference.", lease["token"])
@@ -141,15 +144,7 @@ class AutonomousTests(unittest.TestCase):
     def test_draft_retry_and_reservation(self):
         self.hook("SessionStart")
         self.hook("UserPromptSubmit",prompt="I prefer concise responses.")
-        self.assertNotIn("--grant",str(self.hook("SubagentStart",agent_type="reviewer",agent_id="unrelated")))
-        self.hook("UserPromptSubmit",prompt="ok")
-        request = self.hook("Stop")
-        item = re.search(r"--id (\w+)",request["reason"])[1]
-        self.assertNotIn("--grant",str(self.hook("SubagentStart",agent_type="reviewer",agent_id="C",task="unrelated")))
-        self.assertNotIn("--grant",str(self.hook("SubagentStart",agent_type="reviewer",agent_id="D")))
-        self.assertNotIn("--grant",str(self.hook("SubagentStart",agent_type="reviewer",agent_id="D",prompt="unrelated")))
-        child = self.hook("SubagentStart",agent_type="reviewer",agent_id="B",prompt="check "+item)
-        actor, grant = re.search(r"--reviewer (\w+) --grant=([\w-]+)",str(child)).groups()
+        item, actor, grant = self.offer("B")
         self.assertRaises(ValueError,memory_review.claim,self.root,"Atlas",actor,"unrelated",grant)
         lease=memory_review.claim(self.root,"Atlas",actor,item,grant)
         args=(self.root,"Atlas","approve",item,actor,"Verified by original statement",lease["token"])
@@ -194,6 +189,7 @@ class AutonomousTests(unittest.TestCase):
         self.assertEqual(len(recall.eligible_notes(brain,self.root,"Atlas")),1)
 
     def test_failed_search_changes_next_lookup(self):
+        self.save("Garden", "The roses need water in June.")
         self.hook("SessionStart")
         q="Which color went on the wall?"
         self.hook("UserPromptSubmit",prompt=q)

@@ -2,7 +2,7 @@
 
 ## Follow one session
 
-A connected, eligible edit opens a work record. Use the work ID supplied by the hook for that session when saving a handoff or receipt. A later edit opens a new window. A project can have multiple open windows. The eight-hour parallel-session notice is a hint, not proof that another agent is still running.
+A connected, eligible edit opens a work record. Use the work ID supplied by the hook for that session when saving a handoff or receipt. A later edit opens a new window. A project can have multiple open windows. The parallel-session notice needs activity in the last 30 minutes. It is a hint, not proof that another agent is still running.
 
 ```sh
 python brain.py continuity --project Atlas --json
@@ -10,7 +10,7 @@ python brain.py continuity --project Atlas --resume WORK_ID
 python brain.py continuity --project Atlas --skip WORK_ID
 ```
 
-Resume reads the corresponding handoff and reports whether it predates outstanding edits. Skip acknowledges that a save is unnecessary. It creates no knowledge note. An edit without a matching save remains pending or becomes a gap after SessionEnd. On startup the latest project summary is still the default. A targeted search can surface older handoffs with a historical label. Verify dates and superseding decisions before acting.
+Resume reads the corresponding handoff and reports whether it predates outstanding edits. Skip acknowledges that a save is unnecessary. It creates no knowledge note. An edit without a matching save remains pending or becomes a gap after SessionEnd. On startup the latest project summary is still the default. After compaction or resume, the session's own last handoff comes first as "This session", then the newest one as "Another session". If screening withholds the newest handoff, the previous one shows as "Not the latest". A targeted search can surface older handoffs with a historical label. Verify dates and superseding decisions before acting.
 
 From the extracted package you can disable the default save continuation:
 

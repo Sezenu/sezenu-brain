@@ -36,7 +36,7 @@ Connect a disposable project called **Atlas** during setup, or replace Atlas bel
 
 ## Recover a conversation
 
-A design discussion can change the plan before anyone edits a file. With Autonomous learning enabled, short eligible statements enter a [private review queue](docs/DISTILL.md). Review a draft before publishing it. Full transcripts stay out of this workflow.
+A design discussion can change the plan before anyone edits a file. With Autonomous learning enabled, short eligible statements enter a [private review queue](docs/DISTILL.md). Automatic capture is built for English wording. A handoff with `--decision` works in any language. Review a draft before publishing it. Full transcripts stay out of this workflow.
 
 From the installed workspace, find the work ID and inspect [what survived](docs/COVERAGE.md).
 
@@ -64,11 +64,11 @@ To pause broad sharing, run `python brain.py lesson-review policy --disable`. [S
 | When connected | Default |
 | --- | --- |
 | A session starts | Project context and open work, subject to the client and its permissions |
-| A match is weak | Balanced may ask your assistant for an English lookup. No extra model required. |
-| A candidate enters review | Autonomous can request an independent check. A reviewer still needs to act. |
+| A search finds nothing | Balanced may ask your assistant for an English lookup. No extra model required. |
+| A candidate enters review | Autonomous can offer it to a later session. A reviewer still needs to act. |
 | History import, local models and sync | Optional |
 
-Try *Pourquoi avons-nous choisi SQLite ?* against the English note. [Inspect the lookup](docs/AUTOMATION.md#verify-an-english-lookup) to see whether the agent actually searched. [Check your client](docs/LIVE.md) · [See measured limits](docs/VALIDATION.md)
+Try *Que se passe-t-il quand le réseau tombe ?* against the English note. [Inspect the lookup](docs/AUTOMATION.md#verify-an-english-lookup) to see whether the agent actually searched. [Check your client](docs/LIVE.md) · [See measured limits](docs/VALIDATION.md)
 
 ## Connect an agent
 

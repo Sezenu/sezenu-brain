@@ -28,7 +28,19 @@ The optional query translator loads a local GGUF file in the hook process. It ha
 
 ## Credential screening
 
-Prompts, notes and written text are screened for secret keywords, known credential prefixes and long runs of 32 or more path or base64 characters. This is a heuristic and not a secret scanner. Never put secrets in prompts or notes.
+Prompts and the text that import, capture, collect and the dashboard write are screened for secret keywords, known credential prefixes and long runs of 32 or more path or base64 characters. This is a heuristic and not a secret scanner. Never put secrets in prompts or notes.
+
+Saved notes follow a narrower rule. This is deliberate, so that ordinary sentences about tokens or passwords are recalled. Hooks, `recall-detail` and MCP leave a note out for these.
+
+- A value after a secret word: anything after a colon or an equals sign, a word of six or more characters with a digit, or a single word after `is` or `was` that ends the sentence, is quoted or has a digit.
+- A setting such as `clientSecret`, `PGPASSWORD` or `SECRET_KEY` with a value, or a table with such a column.
+- A key or token shape, a private key block, a URL with a password or a long unexplained run. A labeled commit or checksum passes.
+- A title that names secrets, for example "Passwords", or a heading such as "Credentials".
+- A memory opt-out phrase or one of your private terms.
+
+A sentence such as "the token is rotated weekly" passes. These are not recognized: a bare "password swordfish" without a digit or colon, "use swordfish as the password", "the password was changed to swordfish" and a table row without a header. To restore the stricter behavior, add a word such as "token" to `SEZENU_PRIVATE_TERMS`. That also hides matching notes from `context`, `search` and `recent`. Saving a note prints why hooks will leave it out. `python brain.py doctor` counts such notes and `doctor --names` lists them. An installation that carried filters over from 2.0.1 keeps the stricter rule.
+
+For long runs and other languages these limits apply.
 
 - A long run passes when its parts read as words or names, short numbers or at most two short hex hashes. Ordinary long file paths, UUIDs and tool-call IDs starting with `call_` now pass.
 - A UUID or a `call_` ID used as a key is not caught without a nearby keyword. Neither is a passphrase made of words, or a key typed with spaces between its groups.
@@ -79,7 +91,7 @@ Continuity records contain opaque work IDs, client labels, event times, statuses
 
 Use `[no-memory]` for an explicit, language-independent opt-out. Never put secrets in a prompt. Language heuristics are incomplete and some natural-language filters changed in 2.1. The updater carries forward the two screening expressions from an official 2.0.1 installation as local data in .privacy-compat.json. Keep that file private. New workspace backups include it. Older backups made before the upgrade do not. Fresh installs use the current filters. Put any additional exclusions you depend on in a private JSON file outside your repositories. Set `SEZENU_PRIVATE_TERMS` to its absolute path in the client environment and restart the client. Verify with fictional data before working with sensitive material.
 
-For example, `["skip notebook", "private ledger"]` adds literal substrings to prompt and note screening. Case and common accents are folded. Each process reads the file once. Use 1–128 phrases of 2–80 characters in at most 8 KiB. An invalid configured file blocks matching through these filters. An unset variable adds no exclusions. These checks do not control your assistant's own file access or provider.
+For example, `["skip notebook", "private ledger"]` adds literal substrings to prompt and note screening. They also apply to `context`, `search`, `recent` and phone questions. Case and common accents are folded. Each process reads the file once. Use 1–128 phrases of 2–80 characters in at most 8 KiB. An invalid configured file blocks matching through these filters. An unset variable adds no exclusions. These checks do not control your assistant's own file access or provider.
 
 ## Discussion drafts and approved context
 

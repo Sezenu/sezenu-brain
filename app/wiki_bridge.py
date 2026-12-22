@@ -83,7 +83,7 @@ def _read(path, info):
         return ""
     text = raw.decode("utf-8-sig")
     folded = recall._fold(recall._clean(text))
-    if (recall.OPT_OUT.search(folded) or recall.private_term(folded)
+    if (recall.opted_out(text) or recall.private_term(folded)
             or vault_library.VALUE.search(folded) or vault_library.sensitive_section(text)):
         return ""
     # Long Markdown destinations resemble opaque keys. Omit the destination

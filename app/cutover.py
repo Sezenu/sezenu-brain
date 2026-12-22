@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import re
-import tempfile
 
 import automation
 import brain
@@ -150,13 +149,7 @@ def plan(source, destination, target, client, config_home, unrelated=(), boundar
 
 
 def replace(path, expected, data):
-    with tempfile.TemporaryDirectory(dir=path.parent) as temp:
-        staged = Path(temp) / "settings"
-        staged.write_bytes(data)
-        staged.chmod(0o600)
-        if read(path) != expected:
-            raise ValueError("Settings changed. Refusing to overwrite.")
-        staged.replace(path)
+    brain.publish(path, data, lambda: read(path) == expected)
 
 
 def receipt(path, before, after):

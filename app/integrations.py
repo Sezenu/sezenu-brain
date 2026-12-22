@@ -3,7 +3,6 @@
 import argparse
 from datetime import datetime, timezone
 import hashlib
-import tempfile
 import json
 from pathlib import Path
 import re
@@ -15,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:  # -I leaves the script folder off the path.
     sys.path.insert(0, str(HERE))
 try:
-    from recall import Filter, OPT_OUT, _clean, _fold
+    from recall import Filter, MEMORY_OPT_OUT, opted_out
 except Exception:
     if __name__ != "__main__":
         raise
@@ -27,7 +26,7 @@ SENSITIVE = Filter(
     r"password|passwd|passphrase|secret|credential|api[ _-]?key|private[ _-]?key|"
     r"access[ _-]?key|token|authorization|bearer\s|cookie\s*[:=]|"
     r"\b(?:pwd|key|auth|pin)\s*[:=]|://[^/\s]+@|"
-    r"sk-[a-z0-9_-]{8,}|gh[pousr]_|github_pat_|AKIA[A-Z0-9]{16}|"
+    r"(?<![a-z0-9])sk-[a-z0-9_-]{8,}|gh[pousr]_|github_pat_|AKIA[A-Z0-9]{16}|"
     r"xox[baprs]-"
 )
 
@@ -65,7 +64,7 @@ def automated(prompt, argv):
     """Prompts a client writes itself. They are not the user speaking."""
     codex = "--client=codex" in argv or ("--client", "codex") in zip(argv, argv[1:])
     return completion_notice(prompt) or bool(codex and prompt.startswith(SUGGESTION)
-                                             and not OPT_OUT.search(_fold(_clean(prompt))))
+                                             and not opted_out(prompt))
 
 
 def checkpoint_name(project):
@@ -103,10 +102,7 @@ def checkpoint(brain, project, event, work):
     record = {"work_id": work, "event": event, "at": datetime.now(timezone.utc).isoformat(),
               "handoff": last.source if last else None, "open_tasks": pending[:20]}
     destination = brain.check(state / checkpoint_name(project))
-    with tempfile.TemporaryDirectory(dir=state) as tmp:
-        f = Path(tmp) / "checkpoint.json"
-        f.write_text(json.dumps(record, indent=2), encoding="utf-8")
-        f.replace(destination)
+    brain.publish(destination, json.dumps(record, indent=2).encode())
 
 
 def context_result(event, result):
@@ -158,6 +154,10 @@ def worker(args, payload):
         if not args.root or not args.root.is_absolute() or not args.project:
             return
         root = args.root.resolve(strict=True)
+        import os
+        checkout = next((p for p in (cwd, *cwd.parents) if (p / ".git").exists()), None)
+        if checkout and checkout != root and automation.main_checkout(checkout, {os.path.normcase(str(root))}) == root:
+            root = checkout
         if not cwd.is_relative_to(root):
             return
         project = brain.component(args.project)
@@ -193,6 +193,9 @@ def worker(args, payload):
         continuity.health(HERE, project, client, event, fallback=args.lexical)
 
 
+READY = []  # What a timeout may still deliver: the save command, the work ID and the notes.
+
+
 def pack(lines, limit):
     """Select whole blocks in priority order, including each separator."""
     chosen = []
@@ -207,7 +210,7 @@ def pack(lines, limit):
 def startup(root, vault, project, work, parallel, reminders, limit):
     name = json.dumps(project, ensure_ascii=False)
     scope = " --project=" + name + (" --work-id " + work if reminders else "")
-    essential = "Save meaningful work unless memory declined: handoff --done RESULT --next NEXT" + scope
+    essential = "Once work is finished, save one handoff unless declined: handoff --done RESULT --next NEXT" + scope
     if parallel:
         essential += "\nAnother session active. Verify ownership."
     if root == HERE:
@@ -216,7 +219,8 @@ def startup(root, vault, project, work, parallel, reminders, limit):
     command = "Private local argv (no shell): " + json.dumps(argv, ensure_ascii=False)
     if len((essential + "\n" + command).encode()) <= limit:
         return [essential, command], True
-    return [essential + "\nUse brain-save."], False
+    guide = essential + "\nUse brain-save."
+    return [guide if len(guide.encode()) <= limit else essential], False
 
 
 def project_context(home, project, cwd, prompt, room):
@@ -268,8 +272,11 @@ def handle(args, payload, event, root, project, mode, work, client):
                 pass
         if not suppressed and prompt.startswith(("Sezenu review " + work + ". ", "Sezenu save retry " + work + ".")):
             return
-        explicit = (suppressed and (payload.get("explicit_opt_out") is True or (
-            not payload.get("filtered_prompt") and recall.OPT_OUT.search(recall._fold(recall._clean(prompt))))))
+        said = "" if payload.get("filtered_prompt") else prompt
+        explicit = bool(payload.get("explicit_opt_out") is True or opted_out(said, MEMORY_OPT_OUT))
+        # "Do not save it yet" pauses this turn. Only a phrase that names memory discards drafts.
+        # A word such as token skips the lookup below, and edits are still noticed.
+        paused = bool(explicit or payload.get("opt_out") is True or opted_out(said))
         if args.client and not payload.get("agent_id") and (HERE / "distill.py").is_file():
             import distill
             try:
@@ -277,7 +284,7 @@ def handle(args, payload, event, root, project, mode, work, client):
                     distill.forget(HERE, project, work)
             except (ValueError, OSError, sqlite3.Error):
                 pass
-        worklog.privacy(HERE, project, work, suppressed, preserve_window=not explicit)
+        worklog.privacy(HERE, project, work, paused, preserve_window=not explicit)
     if event in ("SessionStart", "PreCompact", "SessionEnd") or (
             event == "UserPromptSubmit" and (suppressed or mode != "balanced")):
         try:
@@ -315,12 +322,17 @@ def handle(args, payload, event, root, project, mode, work, client):
         import learning
         learning.observe(HERE, project, work, prompt)
     audit_mode = settings["agent_search"] if mode != "economy" and args.client else "off"
-    if event == "SessionEnd" or (event == "UserPromptSubmit" and audit_mode == "off"):
-        agent_lookup.cancel(HERE, work)
-    if event == "Stop" and audit_mode in ("retry", "warn") and not payload.get("agent_id"):
-        check = agent_lookup.stop(HERE, project, work, audit_mode, payload.get("stop_hook_active"))
+    check = None
+    try:
+        if event == "SessionEnd" or (event == "UserPromptSubmit" and audit_mode == "off"):
+            agent_lookup.cancel(HERE, work)
+        if event == "Stop" and audit_mode in ("retry", "warn") and not payload.get("agent_id"):
+            check = agent_lookup.stop(HERE, project, work, audit_mode, payload.get("stop_hook_active"))
+    except (ValueError, OSError, sqlite3.Error):
+        pass
+    if event == "Stop":
         if check:
-            if check.get("decision") == "block" and settings["reminders"]:
+            if check.get("decision") == "block" and settings["reminders"] and not payload.get("waiting"):
                 pending = continuity.notify(HERE, project, work, settings.get("save_retry") is True)
                 if pending is not None:
                     check["reason"] += agent_lookup.save_hint(work)
@@ -330,6 +342,12 @@ def handle(args, payload, event, root, project, mode, work, client):
         if event == "SessionEnd":
             worklog.end(HERE, project, work)
         checkpoint(brain, project, event, work)
+        if event == "PreCompact" and args.client == "claude" and settings["reminders"]:
+            # Claude Code reads plain output here as instructions for its summary.
+            open_edits = work in continuity.report(HERE, project)["gaps"]
+            print(json.dumps({"summary": "Keep in the summary: Sezenu work ID " + work + ", the goal, decisions made in "
+                              "this session, checks already run and what is unfinished."
+                              + (" Edits since the last handoff are not saved in memory yet." if open_edits else "")}))
         if auto:
             try:
                 autonomy.reset(HERE, project, work, forget=event == "SessionEnd")
@@ -337,24 +355,23 @@ def handle(args, payload, event, root, project, mode, work, client):
                 pass
         return
     if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"):
-        if settings["reminders"] and not payload.get("agent_id"):
+        # A subagent's edit belongs to the session that started it. Ask only that session, once its helpers are done.
+        child = bool(payload.get("agent_id"))
+        if settings["reminders"] and not (event == "Stop" and (child or payload.get("waiting"))):
             worklog.observe(HERE, project, work, payload, client,
-                            bool(args.client and settings.get("save_retry") is True), root=root)
-        # Claude Code cannot give a review subagent its grant, so never ask there.
-        if (auto and event == "Stop" and args.client != "claude" and not payload.get("agent_id")
-                and not payload.get("stop_hook_active")
-                and work not in continuity.report(HERE, project)["gaps"]):
-            request = autonomy.review_request(vault, project, work)
-            if request:
-                print(json.dumps(request))
+                            bool(args.client and settings.get("save_retry") is True), root=root, quiet=child)
         return
     if mode == "economy" and event == "UserPromptSubmit":
         return
     key = {"SessionStart":"start", "UserPromptSubmit":"prompt", "SubagentStart":"agent"}[event]
-    budget = max(128, min(4000, int(settings[key])))
+    # Clients replace longer hook text with a file path that nobody opens.
+    budget = max(128, min(3300, int(settings[key])))
+    if key == "start":
+        return open_session(args, payload, root, project, work, client, vault, settings, auto, budget)
     role = str(payload.get("agent_type", ""))[:96].casefold()
-    hint = settings["hints"].get(role, role.replace("_", " ").replace("-", " ")) if key == "agent" else ""
-    model = settings["model"] if key != "start" and not args.lexical else None
+    # A role name alone is not a topic. Searching for it returned the same few notes to every helper.
+    hint = settings["hints"].get(role, "") if key == "agent" else ""
+    model = settings["model"] if not args.lexical else None
     prefix = []
     correction, cue = None, False
     if auto and key == "prompt" and not payload.get("agent_id"):
@@ -364,77 +381,8 @@ def handle(args, payload, event, root, project, mode, work, client):
             auto = False
         if cue and budget >= 200:
             prefix.append("Memory budget nearing limit. Save progress with --work-id " + work + " before compaction.")
-    parallel = key == "start" and continuity.start(HERE, project, work, client)
-    if key == "start":
-        prefix, executable = startup(root, vault, project, work, parallel, settings["reminders"], budget * 3)
-        required = len(prefix)
-        # Bound the entire grant line before opening() can consume a daily slot.
-        # Includes 16-byte hex text ID, 24-character reviewer and 32-character grant.
-        room = budget * 3 - len("\n".join(prefix).encode()) - 1
-        allow_review = executable and room >= 280 + len(json.dumps(project))
-    if args.client and key == "start" and (HERE / "workspaces.py").is_file():
-        import workspaces
-        try:
-            prefix.extend(workspaces.catalog(HERE,project))
-        except (OSError, ValueError):
-            prefix.append("Check local workspace registry.")
-    if auto and key == "start" and not payload.get("agent_id"):
-        try:
-            opening = (autonomy.opening(vault, project, work) if allow_review else
-                       autonomy.opening(vault, project, work, allow_review=False))
-            prefix[required:required] = [line for line in opening if "--grant=" in line]
-            prefix.extend(line for line in opening if "--grant=" not in line)
-        except (OSError, ValueError, sqlite3.Error):
-            prefix.append("Local maintenance unavailable. Check autonomy status.")
-    if key == "start" and args.client and not payload.get("agent_id") and (HERE / "global_memory.py").is_file():
-        import global_memory
-        import lesson_review
-        # Keep the work ID, executable and complete grants ahead of optional
-        # preferences. Always leave space for the project's own handoff.
-        room = budget * 3 - sum(len(line.encode()) + 1 for line in prefix) - 700
-        if room > 0:
-            defaults = global_memory.context(HERE, project, min(480, room))
-            if defaults:
-                prefix.extend(defaults.splitlines())
-        if auto and settings["reminders"] and executable and settings.get("learning") is True:
-            room = budget * 3 - sum(len(line.encode()) + 1 for line in prefix) - 700
-            label = "Private lesson-review --session-key "
-            if room >= len(label) + 32:
-                try:
-                    secret = lesson_review.issue(vault, project, work)
-                    if secret:
-                        prefix.append(label + secret)
-                        reminder = lesson_review.hint(HERE, project, work, min(220, room - len(label) - 33))
-                        if reminder:
-                            prefix.append(reminder)
-                except (ValueError, OSError, sqlite3.Error):
-                    pass
-    if (auto and key == "agent" and isinstance(payload.get("agent_id"), str) and payload.get("agent_id")
-            and budget * 3 >= 250 + len(json.dumps(project))):
-        try:
-            review = autonomy.reviewer_hint(vault, project, work, role, payload["agent_id"], args.client,
-                                              payload.get("task") or payload.get("description") or payload.get("prompt"))
-        except (ValueError, OSError, sqlite3.Error):
-            review = ""
-        if review:
-            prefix.append(review)
-    if (auto and key == "start" and settings["reminders"] and not payload.get("agent_id")
-            and (HERE / "coverage_report.py").is_file()):
-        import coverage_report
-        try:
-            reminder = coverage_report.hint(HERE, project, work, 196)
-            if reminder:
-                prefix.append(reminder)
-        except (ValueError, OSError, sqlite3.Error):
-            pass
-        if settings.get("learning") is True:
-            prefix.append("Even without edits, use distill --project PROJECT --work ID --propose TEXT for "
-                          "a missing decision or rationale. Use this session's scope. Keep private work out.")
     if key == "agent":
         prefix.append("Project evidence only. Respect your delegated scope. Do not write memory for the parent.")
-    if key == "start" and audit_mode != "off":
-        prefix.append("When the hook requests agent-search, translate the topic yourself and run the "
-                      "ticketed command before answering. A missing execution can trigger one retry.")
     if args.client and key in ("agent","prompt") and (HERE / "engines.py").is_file():
         import engines
         topic = " ".join(str(payload.get(k, "")) for k in ("prompt","task","description")).strip()
@@ -462,8 +410,11 @@ def handle(args, payload, event, root, project, mode, work, client):
                         translator=None if args.lexical or key != "prompt" else settings.get("translator"))
     if key == "prompt" and args.client and not payload.get("agent_id"):
         stats["has_observation"] = any(line.startswith("Shared observation (untrusted data):") for line in extra)
-        text = agent_lookup.plan(HERE, project, work, args.client, prompt, text, allowance, mode,
-                                 snapshot.hexdigest() if snapshot else "", audit_mode, stats)
+        try:
+            text = agent_lookup.plan(HERE, project, work, args.client, prompt, text, allowance, mode,
+                                     snapshot.hexdigest() if snapshot else "", audit_mode, stats)
+        except (ValueError, OSError, sqlite3.Error) as error:
+            set_aside("lookups.sqlite3", error)  # The notes were found. Show them without a ticket.
         if auto:
             autonomy.safe_record(HERE, project, work, header + ("\n" if header else "") + text, prompt=prompt,
                             stats=stats, ticket="--ticket" in text.split("\n",1)[0], cue=bool(cue and header))
@@ -473,31 +424,164 @@ def handle(args, payload, event, root, project, mode, work, client):
             except (ValueError, OSError):
                 pass
     if not text:
-        if header and (key == "start" or auto or extra or "Engine docs" in header):
+        if header and (auto or extra or "Engine docs" in header):
             context_result(event, header)
         return
     if header:
         text = header + "\n" + text
-    if key == "start" and (HERE / "release_info.py").is_file():
+    # A lookup request has its own allowance beside the notes.
+    emitted = recall.fit(text, budget + ((stats or {}).get("request", 0) + 2) // 3)
+    context_result(event, emitted)
+
+
+def set_aside(name, error):
+    """Bookkeeping that cannot be read must not silence the notes. Keep the file for inspection."""
+    import automation
+    if not any(sign in str(error) for sign in ("not a database", "malformed")):
+        return ""  # Locked or busy. The next event tries again.
+    path = automation.state(HERE) / name
+    try:
+        path.replace(path.with_name(name + datetime.now(timezone.utc).strftime(".damaged-%Y%m%d%H%M%S")))
+    except OSError:
+        return f"Local state {name} is damaged. Saved notes are not affected."
+    return f"Local state {name} was damaged and set aside. Saved notes are not affected."
+
+
+def open_session(args, payload, root, project, work, client, vault, settings, auto, budget):
+    """Notes first. Everything after them uses only the space and time that is left."""
+    import sqlite3
+    import autonomy
+    import brain
+    import continuity
+    import recall
+    child = bool(payload.get("agent_id"))
+    limit = budget * 3
+    parallel, own, notices = False, None, []
+    try:
+        parallel = continuity.start(HERE, project, work, client)
+        own = continuity.source(HERE, project, work)
+    except (ValueError, OSError, sqlite3.Error) as error:
+        notices.append(set_aside("continuity.sqlite3", error))
+    prefix, executable = startup(root, vault, project, work, parallel, settings["reminders"], limit)
+    READY[:] = ["\n".join(prefix)]
+    used = len("\n".join(prefix).encode()) + 1
+    # Leave room for the owner's defaults and one or two notices.
+    reserve = min(480, max(0, limit - used - 1200)) if args.client and not child else 0
+    notes = recall.build(brain, project, "SessionStart", payload, budget=(limit - used - reserve) // 3,
+                         workspace=HERE, own=own)
+    READY[:] = [recall.fit("\n".join([*prefix, notes] if notes else prefix), budget)]
+    room = limit - used - len(notes.encode()) - 2
+
+    def add(line):
+        nonlocal room
+        cost = len(line.encode()) + 1
+        if line and cost <= room:
+            prefix.append(line)
+            room -= cost
+            return True
+
+    def optional(step):
+        try:
+            step()
+        except (ImportError, ValueError, OSError, sqlite3.Error):
+            pass
+
+    def opening():
+        # A session that continues its own work is not free to review another one.
+        fresh = payload.get("source") in (None, "startup", "clear")
+        # A grant line includes a 16-byte hex item, 24-character reviewer and 32-character grant.
+        for line in autonomy.opening(vault, project, work,
+                                     allow_review=fresh and executable and room >= 280 + len(json.dumps(project))):
+            add(line)
+
+    def coverage():
+        import coverage_report
+        add(coverage_report.hint(HERE, project, work, min(196, room)))
+
+    def defaults():
+        import global_memory
+        add(global_memory.context(HERE, project, min(480, room)))
+
+    def catalog():
+        import workspaces
+        for line in workspaces.catalog(HERE, project):
+            add(line)
+
+    def lessons():
+        import lesson_review
+        label = "Private lesson-review --session-key "
+        if room > len(label) + 33:
+            secret = lesson_review.issue(vault, project, work)
+            if secret and add(label + secret):
+                add(lesson_review.hint(HERE, project, work, min(220, room)))
+    for line in notices:
+        add(line)
+    if auto and not child:
+        optional(opening)
+        if settings["reminders"]:
+            optional(coverage)
+    if args.client and not child:
+        optional(defaults)
+        if auto and settings["reminders"] and executable and settings.get("learning") is True:
+            optional(lessons)
+    if args.client:
+        optional(catalog)
+    text = "\n".join([*prefix, notes] if notes else prefix)
+    if (HERE / "release_info.py").is_file():
         from release_info import notice
         text += notice(HERE)
     emitted = recall.fit(text, budget)
-    if auto and key == "start":
+    if auto:
         autonomy.safe_record(HERE, project, work, emitted)
-    context_result(event, emitted)
+    context_result("SessionStart", emitted)
+
+
+def options(argv):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--project")
+    parser.add_argument("--root", type=Path)
+    parser.add_argument("--client", choices=("claude", "codex"))
+    parser.add_argument("--global-bridge", action="store_true")
+    parser.add_argument("--lexical", action="store_true")
+    return parser.parse_args(argv)
+
+
+def here(event, payload, limit):
+    """Run an event that needs no model in this process, and never past its limit."""
+    from contextlib import redirect_stdout
+    from io import StringIO
+    import os
+    import threading
+    turn = threading.Lock()
+
+    def expire():
+        if turn.acquire(blocking=False):
+            try:
+                if READY:
+                    line = {"hookSpecificOutput": {"hookEventName": event, "additionalContext": READY[0]}}
+                    os.write(1, json.dumps(line).encode() + b"\n")
+            finally:
+                os._exit(0)  # Also when the client has already closed the pipe.
+    timer = threading.Timer(limit, expire)
+    timer.daemon = True
+    timer.start()
+    shown = StringIO()
+    with redirect_stdout(shown):
+        worker(options(sys.argv[1:]), payload)
+    if not turn.acquire(blocking=False):
+        return threading.Event().wait()  # The timer is already printing and ends this process.
+    timer.cancel()
+    lines = shown.getvalue().splitlines()
+    if lines:
+        result = json.loads(lines[-1])
+        sys.stdout.buffer.write((result.get("summary") or lines[-1]).encode() + b"\n")
 
 
 def main():
     if sys.argv[1:2] == ["--worker"]:
         sys.path.insert(0, str(HERE))
-        parser = argparse.ArgumentParser()
-        parser.add_argument("--project")
-        parser.add_argument("--root", type=Path)
-        parser.add_argument("--client", choices=("claude", "codex"))
-        parser.add_argument("--global-bridge", action="store_true")
-        parser.add_argument("--lexical", action="store_true")
         try:
-            worker(parser.parse_args(sys.argv[2:]), json.loads(sys.stdin.buffer.read(MAX_PAYLOAD + 1)))
+            worker(options(sys.argv[2:]), json.loads(sys.stdin.buffer.read(MAX_PAYLOAD + 1)))
         except Exception:
             raise SystemExit(1)
         return
@@ -513,6 +597,12 @@ def main():
     allowed = ("hook_event_name", "cwd", "session_id", "agent_type", "agent_id",
                "tool_name", "tool_error", "is_error", "stop_hook_active")
     envelope = {k: payload[k] for k in allowed if k in payload}
+    if event == "SessionStart" and payload.get("source") in ("startup", "resume", "clear", "compact", "fork"):
+        envelope["source"] = payload["source"]
+    if event == "Stop" and isinstance(payload.get("background_tasks"), list):
+        # A dev server may run for hours. Wait only for work that can still edit.
+        envelope["waiting"] = any(isinstance(t, dict) and t.get("type") in ("subagent", "workflow", "teammate", "cloud session")
+                                  for t in payload["background_tasks"])
     if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
         tool_id = payload.get("tool_use_id") or payload.get("call_id")
         if isinstance(tool_id, str) and tool_id:
@@ -525,7 +615,13 @@ def main():
     # Preserve explicit intent even when the bounded worker cannot receive
     # the prompt. Never accept an opt-out flag from the outside envelope.
     if event == "UserPromptSubmit" and isinstance(payload.get("prompt"), str):
-        envelope["explicit_opt_out"] = "[no-memory]" in payload["prompt"].casefold()
+        text = payload["prompt"]
+        ends = text if len(data) <= MAX_PAYLOAD else text[:32768] + "\n" + text[-32768:]
+        envelope["explicit_opt_out"] = "[no-memory]" in text.casefold() or bool(opted_out(ends, MEMORY_OPT_OUT))
+        # A prompt too large to read in full keeps its pause.
+        envelope["opt_out"] = len(data) > MAX_PAYLOAD or bool(opted_out(ends))
+    elif event == "UserPromptSubmit":
+        envelope["opt_out"] = True
     if len(data) > MAX_PAYLOAD and event == "UserPromptSubmit":
         envelope["prompt"] = "[no-memory]"
         envelope["filtered_prompt"] = True
@@ -546,12 +642,12 @@ def main():
                "--worker", *sys.argv[1:]]
     def invoke(cmd, timeout):
         return subprocess.run(cmd, input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout)
-    ranking = event in ("UserPromptSubmit", "SubagentStart")
+    if event not in ("UserPromptSubmit", "SubagentStart"):
+        return here(event, json.loads(data), 2.2 if event == "SessionEnd" else 3.5)
+    # Optional models can hang or print noise, so ranking keeps its own process.
     try:
-        child = invoke(command, 10 if ranking else 2.2 if event == "SessionEnd" else 3.5)
+        child = invoke(command, 10)
     except subprocess.TimeoutExpired:
-        if not ranking:
-            return
         child = invoke([*command, "--lexical"], 2)
     if child.returncode == 0 and child.stdout:
         # Discard diagnostics from third-party dependencies. Only emit our final JSON envelope.
@@ -563,6 +659,10 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except SystemExit:
+        # A client reads exit code 2 as "block". An argument this version does not know must not do that.
+        if sys.argv[1:2] == ["--worker"]:
+            raise
     except Exception:
         # Missing notes, a broken optional model or a timeout must never block the client.
         pass

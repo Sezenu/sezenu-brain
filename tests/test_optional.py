@@ -90,7 +90,7 @@ class Optional(unittest.TestCase):
             with self.assertRaises(ValueError):
                 desk.request(self.root, dict(add, action="edit", source=source), "Alpha")
         self.assertIn("New plan", self.cli("semantic", "plan", "--project", "Alpha"))
-        with patch.object(extensions.http.client, "HTTPConnection") as service:
+        with patch("http.client.HTTPConnection") as service:
             res = service.return_value.getresponse.return_value
             res.status = 200
             res.read.return_value = json.dumps({"message":{"content":"Example [1]"}}).encode()

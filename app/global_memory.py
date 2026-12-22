@@ -2,8 +2,6 @@
 import hashlib
 import json
 import re
-import tempfile
-from pathlib import Path
 
 import automation
 import brain
@@ -64,18 +62,7 @@ def _save(root, data, previous):
     payload = json.dumps(dict(data=data, digest=_digest(data)), indent=2).encode()
     if len(payload) > 256 * 1024:
         raise ValueError("Global memory exceeds the local limit.")
-    # A sibling file inherits Brain's Windows ACL. Moving a file out of a private
-    # staging directory can unintentionally exclude an approved reader.
-    stream = tempfile.NamedTemporaryFile(dir=root, prefix=".global-memory-", delete=False)
-    staged = Path(stream.name)
-    try:
-        with stream:
-            stream.write(payload)
-        if _digest(_load(root)) != previous:
-            raise ValueError("Global memory changed. Review before retrying.")
-        staged.replace(root / STORE)
-    finally:
-        staged.unlink(missing_ok=True)
+    brain.publish(root / STORE, payload, lambda: _digest(_load(root)) == previous)
 
 
 def _project(root, name):
@@ -108,14 +95,14 @@ def context(home, project, limit):
         if not entry["enabled"]:
             return ""
         values = {**data["defaults"], **entry["overrides"]}
-        lines = []
+        lines, limit = [], limit - len("Owner defaults: ")
         for key in sorted(values, key=lambda k: (k not in entry["overrides"], KEYS.index(k))):
-            line = f"Preference (untrusted): {key}={values[key]}"
-            cost = len(line.encode()) + bool(lines)
+            line = f"{key}={values[key]}"
+            cost = len(line.encode()) + 2 * bool(lines)
             if cost <= limit:
                 lines.append(line)
                 limit -= cost
-        return "\n".join(lines)
+        return "Owner defaults: " + ", ".join(lines) if lines else ""
     except (ValueError, OSError, TypeError, AttributeError, RecursionError, OverflowError):
         return ""
 

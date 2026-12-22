@@ -23,7 +23,7 @@ python brain.py context "Why did we choose Friday?" --project "Newsletter"
 python brain.py recent --project "Newsletter" --limit 3
 ```
 
-Context includes the latest matching handoff, up to five newest relevant preferences and ranked results. Unscoped preferences stay out of project context. The connected startup hook adds confirmed global settings separately. Pins are clipped at 2,000 characters each. The default is five extra results, with at most twenty in context. Open the listed source when details matter. Without a project filter, results can span projects.
+Context includes the latest matching handoff, up to five newest relevant preferences and ranked results. Unscoped preferences stay out of project context. The connected startup hook adds confirmed global settings separately. Pins are clipped at 2,000 characters each. The default is five extra results, with at most twenty in context. Open the listed source when details matter. `context`, `search` and `recent` print an untrusted-data line and indent note text. Without a project filter, results can span projects.
 
 ## Keep track of open work
 
@@ -57,7 +57,7 @@ Search, context and recent accept `--kind` with `note`, `decision`, `preference`
 
 ## Bring your own Markdown
 
-Keep a backup. Initialize an empty vault and copy selected UTF-8 Markdown into it. Keep the first line of Brain.md. In generated notes keep the heading, Kind and Created fields to preserve their type and order. Use plain text editors or [Obsidian](OBSIDIAN.md). Hidden folders, linked files and files over 4 MiB are outside normal scanning. Search picks up saved changes the next time it runs.
+Keep a backup. Initialize an empty vault and copy selected UTF-8 or UTF-16 Markdown into it. A hand-written note is also found by its file name. An Obsidian properties block above a generated note keeps its kind, date and task state, and its aliases are searchable. Keep the first line of Brain.md. In generated notes keep the heading, Kind and Created fields to preserve their type and order. Use plain text editors or [Obsidian](OBSIDIAN.md). Hidden folders, linked files and files over 4 MiB are outside normal scanning. Search picks up saved changes the next time it runs.
 
 ## Use memory from another project
 
@@ -65,4 +65,11 @@ Open your installed workspace in a terminal, then run `python brain.py context -
 
 ## When a decision changes
 
-Open the old note and mark it superseded. Save the new decision with a link to its predecessor and state the reason. In the next handoff, name the active decision. If a search returns both, inspect both sources rather than silently treating an older choice as current.
+Save the new decision with `--replaces` and the old note's exact path, and state the reason. The old file stays as history. Saving a decision also names up to two current decisions on a similar topic. To mark one as replaced afterwards, use `supersede`.
+
+```sh
+python brain.py add "Saturday schedule" --project "Newsletter" --kind decision --replaces "Projects/Newsletter/Friday schedule.md" --body "Send on Saturday because the hours now arrive on Friday."
+python brain.py supersede --project "Newsletter" --new "Projects/Newsletter/NEW.md" --old "Projects/Newsletter/OLD.md"
+```
+
+Replace NEW and OLD with two current decisions, the later one as `--new`.

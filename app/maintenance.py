@@ -61,6 +61,10 @@ def due(root, project, *, force=False, hook=False):
     old = last(home, project)
     if not force and (old.get("cycle") == cycle or hook and old.get("pending_cycle") == cycle):
         return old
+    continuity.prune(home, project)
+    # Count names first. Reading a large project only to defer it used up every start.
+    if hook and sum(1 for _ in brain.project_folder(root, project).glob("*.md")) > 700:
+        return _defer(home, project, cycle, "Hook limit of 600 eligible notes exceeded.", force)
     started = time.monotonic()
     pool = recall.eligible_notes(brain, root, project, history=True)
     if len(pool) > 5000:

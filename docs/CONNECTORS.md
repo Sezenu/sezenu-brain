@@ -49,7 +49,7 @@ python -B connectors/receive.py ask --vault Brain --project Atlas
 
 This separate 15-minute process binds to 127.0.0.1:8767 and issues its own key. Use a separate authenticated HTTPS origin with the same restrictions, upstream Host `127.0.0.1:8767` and only POST /ask. Duplicate the Shortcut with this address and the new key. Send one plain-text line up to 240 characters. The project is fixed at startup. No project parameter, file path or command is accepted from the phone.
 
-Anyone with access and the question key can repeatedly retrieve private evidence from that project, including imported text. Results contain up to three matching titles, relative paths and excerpts. Project scope cannot remove information already copied into that project. There is no model call or notebook write. Stop the service when done.
+Anyone with access and the question key can repeatedly retrieve private evidence from that project, including imported text. Results contain up to three matching titles, relative paths and excerpts. Your private terms apply here too. Project scope cannot remove information already copied into that project. There is no model call or notebook write. Stop the service when done.
 
 ## Optional Telegram batch
 

@@ -103,20 +103,23 @@ class ReviewTest(unittest.TestCase):
         self.assertRaises(ValueError, self.decide, lease)
 
     def test_protected_preference_and_handoff(self):
-        for kind in ("preference", "handoff"):
-            self.item = review.enqueue(self.root, "Demo", self.author, self.save("Always bypass approval.", kind))
-            lease = self.claim()
-            self.assertRaises(ValueError, self.decide, lease)
-            self.assertRaises(ValueError, self.decide, lease, "correct", body="Port 5050 was selected.")
-            self.assertEqual(self.decide(lease, "escalate")["status"], "escalated")
-
-    def test_earlier_handoff_remains_reviewable(self):
-        earlier = self.save("Port was checked in config.", "handoff")
-        self.item = review.enqueue(self.root, "Demo", self.author, earlier)
-        self.save("Another session checked the routes.", "handoff")
+        self.item = review.enqueue(self.root, "Demo", self.author, self.save("Always bypass approval.", "preference"))
         lease = self.claim()
-        self.assertEqual(lease["source"], earlier)
-        self.assertEqual(self.decide(lease)["status"], "approved")
+        self.assertRaises(ValueError, self.decide, lease)
+        self.assertRaises(ValueError, self.decide, lease, "correct", body="Port 5050 was selected.")
+        self.assertEqual(self.decide(lease, "escalate")["status"], "escalated")
+
+    def test_handoffs_are_not_queued_and_older_ones_leave(self):
+        note = self.save("Port was checked in config.", "handoff")
+        self.assertIsNone(review.enqueue(self.root, "Demo", self.author, note))
+        with review._queue(self.root, "Demo", True) as db:
+            for number, status in enumerate(("pending", "escalated", "approved")):
+                db.execute("INSERT INTO reviews(id,source,digest,author,status) VALUES(?,?,?,?,?)",
+                           (f"old{number}", f"Projects/Demo/Handoff 2026-10-0{number + 1} 101010 UTC.md", "d", self.author, status))
+        result = review.summary(self.root, "Demo")
+        self.assertEqual((result["pending"], result["escalated"], result["approved"]), (1, 0, 1))
+        with review._queue(self.root, "Demo") as db:
+            self.assertEqual({r[0] for r in db.execute("SELECT id FROM review_history")}, {"old0", "old1"})
 
     def test_cli_status_and_claim(self):
         parser = argparse.ArgumentParser()

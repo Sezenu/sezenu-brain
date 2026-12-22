@@ -5,11 +5,9 @@ import os
 import stat
 from collections import defaultdict
 from datetime import datetime, timezone
-import http.client
 import json
 from pathlib import Path
 import re
-import tempfile
 from uuid import uuid4
 
 import brain
@@ -131,11 +129,7 @@ def _profile(root, args):
     encoded = json.dumps(data, ensure_ascii=False, indent=2).encode()
     if len(encoded) > 262144:
         raise ValueError("Profile limit reached.")
-    with tempfile.TemporaryDirectory(dir=root, prefix=".profile-") as directory:
-        temp = Path(directory) / "data"
-        temp.write_bytes(encoded)
-        temp.chmod(0o600)
-        temp.replace(profile_path(root))
+    brain.publish(profile_path(root), encoded)
     print(f"Personal profile: {len(data['entries'])} entries / {len(projects)} approved projects.")
 
 
@@ -178,6 +172,7 @@ def answer(root, project, question, model, encoder=None):
     payload = dict(model=model, stream=False, messages=[
         dict(role="system", content=instruction),
         dict(role="user", content=json.dumps(dict(question=question, passages=refs)))])
+    import http.client
     conn = http.client.HTTPConnection("127.0.0.1", 11434, timeout=90)
     try:
         conn.request("POST", "/api/chat", json.dumps(payload), {"Content-Type": "application/json"})

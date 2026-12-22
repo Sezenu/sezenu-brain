@@ -32,16 +32,18 @@ If an unrelated or edited configuration already exists at a managed path, the co
 
 | Event | Behavior |
 | --- | --- |
-| SessionStart | Supply recent work, open tasks, current decisions and allowed preferences. Include a session work ID when reminders are on and space permits. |
-| UserPromptSubmit | Share up to two records and one byte budget across both searches. Request English lookup for eligible prompts with weak or missing evidence. |
-| SubagentStart | Supply up to four project records using available task text or role and session hints. Never directly inject the shared personal profile here. |
-| PostToolUse | On recognized edit tools, mark the session pending and return a short save reminder. |
-| Stop | Check the English lookup ticket. Allow one retry for a missed question or an explicit recall cue. Other missed tickets warn only. Autonomous requests one continuation for missing saves. The save hint can share the lookup retry. A separate bounded review can be requested after a save, except in Claude Code. |
-| PreCompact / SessionEnd | Refresh a checkpoint with event time, the current work ID, its saved handoff if available and up to twenty open task IDs. Outstanding edits remain visible as gaps after exit. |
+| SessionStart | Supply recent work, open tasks (doing first, waiting last), current decisions and allowed preferences. Notes are computed first and still arrive if later housekeeping runs out of time. Include a session work ID when reminders are on and space permits. |
+| UserPromptSubmit | Share up to two records and one byte budget across both searches. Balanced requests an English lookup when the first search found nothing. |
+| SubagentStart | Supply up to four project records using available task text, a configured role hint and session hints. Never directly inject the shared personal profile here. |
+| PostToolUse | On recognized edit tools, mark the session pending and return a short save reminder. A subagent's edit counts for the session that started it. No reminder within 20 minutes of a handoff. |
+| Stop | Check the English lookup ticket. Allow one retry for a missed question or an explicit recall cue. Other missed tickets warn only. Autonomous requests one continuation for missing saves. The save hint can share the lookup retry. No save request while a subagent, workflow, teammate or cloud session still runs, or within 20 minutes of a handoff. Later edits stay pending in continuity. |
+| PreCompact / SessionEnd | Refresh a checkpoint with event time, the current work ID, its saved handoff if available and up to twenty open task IDs. Outstanding edits remain visible as gaps after exit. In Claude Code, PreCompact also adds one line to the compaction instructions when reminders are on. |
 
 The runner ignores transcript paths. With learning disabled it keeps no prompt excerpts. [Learning on fresh Autonomous projects](AUTONOMOUS.md) retains reviewable excerpts locally. The runner stores session history, timestamps, health counters, opaque session markers, hashes of up to three matched source paths and relative checkpoint references under .sezenu-state. Shared text may still be sent to your assistant provider. A child may inherit messages from its parent independently of these hooks.
 
-Use [no-memory] in a prompt to suppress that prompt and later events with the same session key until another ordinary prompt or session end. The runner tracks suppression using an empty local marker. This cannot undo startup context or affect another tool, another client or a child with a different session ID. Malformed events, missing session IDs and inputs above 8 MiB are ignored and cannot set a mute. Prompts in envelopes above 128 KiB through 8 MiB are treated as opt-outs. Disconnect or use manual mode before private work. Secret detection is heuristic. Read [what screening misses](../SECURITY.md#credential-screening).
+A phrase that names memory suppresses the prompt and later events with the same session key until another ordinary prompt or session end. It also discards unpublished drafts and the edit window. The phrases are [no-memory], no memory, without memory, do not remember, sin memoria, sans memoire, ohne speicher and non memorizzare. "Do not save" or "do not store" pauses the current turn only. A prompt that merely contains a word such as token or password, or is longer than 16,000 characters, skips the lookup and learning for that prompt. Its edits are still noticed.
+
+The runner tracks suppression using an empty local marker. This cannot undo startup context or affect another tool, another client or a child with a different session ID. Malformed events, missing session IDs and inputs above 8 MiB are ignored and cannot set a mute. Prompts in envelopes above 128 KiB through 8 MiB pause the turn. Disconnect or use manual mode before private work. Secret detection is heuristic. Read [what screening misses](../SECURITY.md#credential-screening).
 
 Some clients write prompts themselves. A prompt that is entirely one Claude Code background-task notice, or a Codex prompt starting with `This is an app-generated request for a suggested next user message.` without an opt-out, changes no memory state and requests no lookup. Any text before or after a notice receives the normal checks.
 
@@ -63,7 +65,7 @@ Use a trusted, existing directory. This writes only the selected project setting
 
 ## Disconnect or switch
 
-Choose a dedicated target. The runtime accepts the folder and its ordinary subdirectories, stopping at recognized nested project boundaries, and may include confirmed defaults with project overrides at startup. Avoid a parent directory that contains unrelated work. Remove or disable the configuration before sharing that folder.
+Choose a dedicated target. The runtime accepts the folder and its ordinary subdirectories, stopping at recognized nested project boundaries. A linked Git worktree uses the memory of its main checkout. Startup may include confirmed defaults with project overrides at startup. Avoid a parent directory that contains unrelated work. Remove or disable the configuration before sharing that folder.
 
 Close active client sessions. Run the matching command from the release directory, using the same interpreter, project, target and client selection.
 
@@ -111,7 +113,7 @@ If the shell works, review and run the exact `codex.runtime_check_argv` from the
 
 ## Shell changes
 
-Fresh connections can pair shell events by tool ID. The observer compares file metadata before and after a command, including failed commands when the client reports them. It keeps no command, tool output, file body or diff. Changes are evidence of activity in a window, not proof of authorship. Missing IDs, incomplete scans, ignored folders and unchanged metadata can hide edits. A folder with more than 4,000 entries, or one that takes over a second to read, is not compared. Nested repositories and linked folders are skipped. Review the [merge preview](CONNECTIONS.md) to update older event definitions.
+Fresh connections can pair shell events by tool ID. The observer compares file metadata before and after a command, including failed commands when the client reports them. It keeps no command, tool output, file body or diff. Changes are evidence of activity in a window, not proof of authorship. Missing IDs, incomplete scans, ignored folders and unchanged metadata can hide edits. Common build and cache folders such as target, build, dist and .next do not count. A folder with more than 4,000 entries, or one that takes over a second to read, is not compared. Nested repositories and linked folders are skipped. Review the [merge preview](CONNECTIONS.md) to update older event definitions.
 
 ## Discussion and recovery events
 
@@ -123,6 +125,6 @@ Main-session prompts can also receive short, separately labeled [wiki](WIKI.md) 
 
 ## Memory layers
 
-The primary startup hook receives [portable defaults](GLOBAL.md) after project overrides, when space permits. The project handoff, current work ID and grants retain priority. A project may separately allow private profile entries. No unscoped Markdown preferences are loaded by default.
+The primary startup hook receives [portable defaults](GLOBAL.md) after project overrides, as one "Owner defaults:" line when space permits. The project handoff, current work ID and grants retain priority. A project may separately allow private profile entries. No unscoped Markdown preferences are loaded by default.
 
 [Reviewed observations](LESSON-REVIEW.md) can arrive on a relevant main prompt or a ticketed English follow-up. The host must first propose a sentence and a different source-project session must review it. When space is tight, incomplete lines are omitted. The original project name and source metadata are excluded from the receiving result. Explicit project search continues to search project sources.

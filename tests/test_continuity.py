@@ -3,8 +3,10 @@ from argparse import Namespace
 from contextlib import redirect_stdout
 from io import StringIO
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import time
 import unittest
 from unittest.mock import patch
 
@@ -105,8 +107,13 @@ class ContinuityTests(unittest.TestCase):
         self.assertFalse(self.hook("UserPromptSubmit", prompt=retry["reason"]))
         self.hook("PostToolUse", tool_name="Edit")
         self.assertNotIn("decision", self.hook("Stop"))
-        self.save(self.a, "Ready")
-        self.hook("PostToolUse", tool_name="Edit")
+        ref = self.save(self.a, "Ready")
+        # Right after a handoff, further edits stay pending without another request.
+        self.assertFalse(self.hook("PostToolUse", tool_name="Edit"))
+        self.assertFalse(self.hook("Stop"))
+        self.assertEqual(self.report()["gaps"], [self.a])
+        earlier = time.time() - 3600
+        os.utime(self.root / ref, (earlier, earlier))
         with patch.object(agent_lookup, "stop", return_value={"decision": "block", "reason": "English"}):
             self.assertIn("English If edits need a handoff", self.hook("Stop")["reason"])
         self.assertFalse(self.hook("Stop"))
