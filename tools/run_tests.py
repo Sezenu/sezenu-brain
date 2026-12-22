@@ -19,6 +19,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -61,10 +62,30 @@ def units(names):
     return list(found)
 
 
+def patient_cleanup():
+    """Retry removing a test's temporary folder.
+
+    Windows can keep a just-deleted file for a moment, and the folder is then "not empty".
+    """
+    remove = tempfile.TemporaryDirectory._rmtree
+
+    def retried(*args, **options):
+        for wait in (.2, 1., 3.):
+            try:
+                return remove(*args, **options)
+            except OSError:
+                time.sleep(wait)
+        return remove(*args, **options)
+    tempfile.TemporaryDirectory._rmtree = staticmethod(retried)
+
+
 def run(unit, fast=False):
     os.chdir(ROOT)
     sys.path[:0] = [p for p in (str(ROOT), str(ROOT / "tools")) if p not in sys.path]
     import fast_engine
+    if not getattr(patient_cleanup, "done", False):
+        patient_cleanup()
+        patient_cleanup.done = True
     stream, start = io.StringIO(), time.perf_counter()
     with fast_engine.installed() if fast else contextlib.nullcontext():
         result = unittest.TextTestRunner(stream=stream).run(unittest.defaultTestLoader.loadTestsFromName(unit))
