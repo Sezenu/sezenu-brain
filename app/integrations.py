@@ -1,13 +1,16 @@
 """Local recall and source-only checkpoints for Claude Code and Codex."""
 
 import argparse
+from collections import Counter
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 
 HERE = Path(__file__).resolve().parent
@@ -19,6 +22,9 @@ except Exception:
     if __name__ != "__main__":
         raise
     raise SystemExit(0)  # A hook must never fail the client.
+EVENTS = ("SessionStart", "UserPromptSubmit", "SubagentStart", "PostToolUse", "PreCompact", "Stop", "SessionEnd")
+# No client waits longer than this for a hook, so a younger start stamp may still be running.
+RUNNING_SECONDS = 30
 MAX_PAYLOAD = 128 * 1024
 MAX_ENVELOPE = 8 * 1024 * 1024
 # Defense in depth only. A notebook must never be used for storing secrets.
@@ -69,6 +75,42 @@ def automated(prompt, argv):
 
 def checkpoint_name(project):
     return hashlib.sha256(project.casefold().encode()).hexdigest()[:24] + ".json"
+
+
+def began(event):
+    """A start stamp that stays behind if the client stops this hook before it ends."""
+    state = HERE / ".sezenu-state"
+    if event not in EVENTS or state.is_symlink() or not (HERE / "Brain" / "Brain.md").is_file():
+        return None
+    try:
+        folder = state / "hook-runs"
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        for old in sorted(os.listdir(folder))[:-60]:
+            (folder / old).unlink(missing_ok=True)
+        stamp = folder / f"{time.time_ns():020d}-{os.getpid()}-{event}"
+        stamp.touch()
+        return stamp
+    except OSError:
+        return None
+
+
+def finished(stamp):
+    if stamp:
+        try:
+            stamp.replace(stamp.with_name(stamp.name + ".done"))
+        except OSError:
+            pass
+
+
+def unfinished(home):
+    """Which of the last twenty hooks did not finish, counted by event."""
+    try:
+        names = sorted(os.listdir(home / ".sezenu-state" / "hook-runs"))
+    except OSError:
+        return Counter()
+    old = time.time_ns() - RUNNING_SECONDS * 10**9
+    settled = [n.split("-") for n in names if n.endswith(".done") or n[:20].isdigit() and int(n[:20]) < old]
+    return Counter(parts[2] for parts in settled[-20:] if len(parts) == 3 and not parts[2].endswith(".done"))
 
 
 MODES = ("balanced", "economy", "thorough", "manual", "normal")
@@ -136,9 +178,8 @@ def worker(args, payload):
     import worklog
 
     event = payload.get("hook_event_name")
-    if event not in ("SessionStart", "UserPromptSubmit", "SubagentStart", "PreToolUse", "PostToolUse", "PostToolUseFailure",
-                     "PreCompact", "Stop", "SessionEnd"):
-        return
+    if event not in EVENTS:
+        return  # Also the shell events that 2.x connections still send.
     cwd = Path(payload["cwd"])
     if not cwd.is_absolute() or not cwd.is_dir():
         return
@@ -182,7 +223,7 @@ def worker(args, payload):
         return
     import continuity
     client = args.client or "legacy"
-    if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure") and worklog.muted(HERE, work):
+    if event == "PostToolUse" and worklog.muted(HERE, work):
         return
     try:
         handle(args, payload, event, root, project, mode, work, client)
@@ -250,6 +291,7 @@ def handle(args, payload, event, root, project, mode, work, client):
     import automation
     import autonomy
     import sqlite3
+    import threading
     import brain
     import continuity
     import recall
@@ -330,12 +372,19 @@ def handle(args, payload, event, root, project, mode, work, client):
             check = agent_lookup.stop(HERE, project, work, audit_mode, payload.get("stop_hook_active"))
     except (ValueError, OSError, sqlite3.Error):
         pass
+    changed = False
+    if (event == "Stop" and settings["reminders"] and not payload.get("agent_id") and not payload.get("waiting")
+            and worklog.restamp(HERE, root, work) and not payload.get("stop_hook_active")):
+        try:
+            changed = worklog.unrecorded(HERE, project, work, client)
+        except (ValueError, OSError, sqlite3.Error):
+            pass
     if event == "Stop":
         if check:
             if check.get("decision") == "block" and settings["reminders"] and not payload.get("waiting"):
                 pending = continuity.notify(HERE, project, work, settings.get("save_retry") is True)
                 if pending is not None:
-                    check["reason"] += agent_lookup.save_hint(work)
+                    check["reason"] += agent_lookup.save_hint(work) + (" " + worklog.OWNERSHIP if changed else "")
             print(json.dumps(check))
             return
     if event in ("PreCompact", "SessionEnd"):
@@ -354,12 +403,12 @@ def handle(args, payload, event, root, project, mode, work, client):
             except (ValueError, OSError, sqlite3.Error):
                 pass
         return
-    if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"):
+    if event in ("PostToolUse", "Stop"):
         # A subagent's edit belongs to the session that started it. Ask only that session, once its helpers are done.
         child = bool(payload.get("agent_id"))
         if settings["reminders"] and not (event == "Stop" and (child or payload.get("waiting"))):
             worklog.observe(HERE, project, work, payload, client,
-                            bool(args.client and settings.get("save_retry") is True), root=root, quiet=child)
+                            bool(args.client and settings.get("save_retry") is True), quiet=child, changed=changed)
         return
     if mode == "economy" and event == "UserPromptSubmit":
         return
@@ -367,7 +416,17 @@ def handle(args, payload, event, root, project, mode, work, client):
     # Clients replace longer hook text with a file path that nobody opens.
     budget = max(128, min(3300, int(settings[key])))
     if key == "start":
-        return open_session(args, payload, root, project, work, client, vault, settings, auto, budget)
+        stamping = None
+        # Compaction happens inside a turn. Its stamp must keep seeing what that turn changed.
+        if settings["reminders"] and not payload.get("agent_id") and not (
+                payload.get("source") == "compact" and worklog.marker(HERE, work, "stamp").is_file()):
+            stamping = threading.Thread(target=worklog.restamp, args=(HERE, root, work))
+            stamping.start()
+        try:
+            return open_session(args, payload, root, project, work, client, vault, settings, auto, budget)
+        finally:
+            if stamping:
+                stamping.join()
     role = str(payload.get("agent_type", ""))[:96].casefold()
     # A role name alone is not a topic. Searching for it returned the same few notes to every helper.
     hint = settings["hints"].get(role, "") if key == "agent" else ""
@@ -463,6 +522,11 @@ def open_session(args, payload, root, project, work, client, vault, settings, au
     except (ValueError, OSError, sqlite3.Error) as error:
         notices.append(set_aside("continuity.sqlite3", error))
     prefix, executable = startup(root, vault, project, work, parallel, settings["reminders"], limit)
+    missed = 0 if child else sum(unfinished(HERE).values())
+    if missed >= 3:
+        line = f"{missed} of the last 20 memory hooks did not finish. Run brain.py doctor."
+        if len("\n".join([*prefix, line]).encode()) <= limit:
+            prefix.append(line)
     READY[:] = ["\n".join(prefix)]
     used = len("\n".join(prefix).encode()) + 1
     # Leave room for the owner's defaults and one or two notices.
@@ -546,11 +610,10 @@ def options(argv):
     return parser.parse_args(argv)
 
 
-def here(event, payload, limit):
+def here(event, payload, limit, stamp=None):
     """Run an event that needs no model in this process, and never past its limit."""
     from contextlib import redirect_stdout
     from io import StringIO
-    import os
     import threading
     turn = threading.Lock()
 
@@ -560,6 +623,7 @@ def here(event, payload, limit):
                 if READY:
                     line = {"hookSpecificOutput": {"hookEventName": event, "additionalContext": READY[0]}}
                     os.write(1, json.dumps(line).encode() + b"\n")
+                    finished(stamp)  # The notes arrived. Only housekeeping is cut.
             finally:
                 os._exit(0)  # Also when the client has already closed the pipe.
     timer = threading.Timer(limit, expire)
@@ -575,6 +639,7 @@ def here(event, payload, limit):
     if lines:
         result = json.loads(lines[-1])
         sys.stdout.buffer.write((result.get("summary") or lines[-1]).encode() + b"\n")
+    finished(stamp)
 
 
 def main():
@@ -593,6 +658,7 @@ def main():
     # Leave the session's memory state as it is: no mute, unmute or lookup.
     if event == "UserPromptSubmit" and isinstance(payload.get("prompt"), str) and automated(payload["prompt"], sys.argv[1:]):
         return
+    stamp = began(event)
     # Do not forward raw tool inputs, transcripts or execution output into a worker.
     allowed = ("hook_event_name", "cwd", "session_id", "agent_type", "agent_id",
                "tool_name", "tool_error", "is_error", "stop_hook_active")
@@ -603,10 +669,7 @@ def main():
         # A dev server may run for hours. Wait only for work that can still edit.
         envelope["waiting"] = any(isinstance(t, dict) and t.get("type") in ("subagent", "workflow", "teammate", "cloud session")
                                   for t in payload["background_tasks"])
-    if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
-        tool_id = payload.get("tool_use_id") or payload.get("call_id")
-        if isinstance(tool_id, str) and tool_id:
-            envelope["tool_use_id"] = hashlib.sha256(tool_id.encode()).hexdigest()
+    if event == "PostToolUse":
         response = payload.get("tool_response")
         response = response if isinstance(response, dict) else {}
         code = payload.get("exit_code", response.get("exit_code", response.get("exitCode")))
@@ -637,13 +700,14 @@ def main():
         envelope["tool_error"] = bool(envelope["tool_error"])
     data = json.dumps(envelope, ensure_ascii=False).encode()
     if len(data) > MAX_PAYLOAD:
-        return
+        return finished(stamp)
     command = [sys.executable, "-I", "-B", "-X", "utf8", str(HERE / "integrations.py"),
                "--worker", *sys.argv[1:]]
     def invoke(cmd, timeout):
         return subprocess.run(cmd, input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout)
     if event not in ("UserPromptSubmit", "SubagentStart"):
-        return here(event, json.loads(data), 2.2 if event == "SessionEnd" else 3.5)
+        # Stop may spend two seconds on the project stamp before it has anything to say.
+        return here(event, json.loads(data), {"SessionEnd": 2.2, "Stop": 8}.get(event, 3.5), stamp)
     # Optional models can hang or print noise, so ranking keeps its own process.
     try:
         child = invoke(command, 10)
@@ -654,6 +718,7 @@ def main():
         line = child.stdout.splitlines()[-1]
         if isinstance(json.loads(line), dict):
             sys.stdout.buffer.write(line + b"\n")
+    finished(stamp)
 
 
 if __name__ == "__main__":

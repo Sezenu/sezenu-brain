@@ -36,8 +36,8 @@ class ClientTests(unittest.TestCase):
         self.manage("connect")
         for client, (_, name) in clients.CLIENTS.items():
             events = json.loads((self.home / name).read_bytes())["hooks"]
-            self.assertEqual(set(events), set(clients.events_for(client)))
-            self.assertIn("City guide", events["SessionStart"][0]["hooks"][0]["command"])
+            self.assertEqual(set(events), set(clients.EVENTS))
+            self.assertIn("City guide", json.dumps(events["SessionStart"][0]["hooks"][0]))
         self.manage("disconnect")
         self.manage("disconnect")
         self.assertTrue((self.home / "Brain" / "Brain.md").is_file())

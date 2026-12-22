@@ -396,7 +396,7 @@ def is_retry(home, session, prompt, project):
         reason = (RETRY + row["ticket"] + ". No completed English search. "
                   + instruction(home, project, row["ticket"])
                   + " Do not repeat the original task or bypass a permission denial.")
-        return prompt in (reason, reason + save_hint(session))
+        return prompt.removesuffix(" " + worklog.OWNERSHIP) in (reason, reason + save_hint(session))
 
 
 def reviewed_query(value):

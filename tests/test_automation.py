@@ -145,7 +145,7 @@ class AutomationTests(unittest.TestCase):
             self.assertFalse(base.exists())
             self.setup("global-hooks", *opts, "--apply")
             hooks = json.loads((base / file).read_text(encoding="utf8"))["hooks"]
-            self.assertEqual(set(hooks), set(clients.events_for(client)))
+            self.assertEqual(set(hooks), set(clients.EVENTS))
             self.setup("global-hooks", *opts, "--remove", "--apply")
             self.assertFalse((base / file).exists())
             (base / file).write_text("{}")

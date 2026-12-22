@@ -124,14 +124,14 @@ class ReleaseTests(unittest.TestCase):
         plan(plan(remove=True)["preview"], True)
         self.assertEqual(json.loads(path.read_text()), other)
         import clients
-        previous = json.loads(clients.config(self.home, None, "Atlas", "codex", editor_only=True))
+        previous = json.loads(clients.config(self.home, None, "Atlas", "codex", shell_events=True))
         previous["hooks"]["Stop"].extend(other["hooks"]["Stop"])
         path.write_text(json.dumps(previous))
         plan(plan()["preview"])
         updated = json.loads(path.read_bytes())["hooks"]
-        self.assertIn("PreToolUse", updated)
+        self.assertNotIn("PreToolUse", updated)
         self.assertEqual(len(updated["PostToolUse"]), 1)
-        self.assertIn("Bash", updated["PostToolUse"][0]["matcher"])
+        self.assertNotIn("Bash", updated["PostToolUse"][0]["matcher"])
         self.assertIn(other["hooks"]["Stop"][0], updated["Stop"])
 
     def test_case_and_history(self):

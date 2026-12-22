@@ -4,6 +4,7 @@ import json
 import os
 import re
 import stat
+import subprocess
 import time
 from pathlib import Path
 
@@ -12,19 +13,20 @@ import brain
 import continuity
 
 WRITERS = {"edit", "write", "multiedit", "notebookedit", "apply_patch"}
-SHELLS = {"bash", "powershell", "shell", "shell_command", "exec_command"}
+OWNERSHIP = "Project files changed without a recorded edit. Verify ownership before claiming any changes."
 
 
 SKIPPED = {".git", ".hg", "__pycache__", ".sezenu-state", "node_modules", ".venv", "target", "build", "dist", "coverage",
            ".next", ".gradle", ".dart_tool", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".turbo", ".cache"}
 SCAN_ENTRIES, SCAN_SECONDS = 4000, 1.
+GIT_SECONDS = 2.
 
 
 def tree_stamp(home, root):
     """Bounded, metadata-only. Never compare partial scans or follow links.
 
     Names are listed first, so a folder too large to compare gives up before any
-    file is read. This runs around every shell command.
+    file is read.
     """
     files, todo = [], [(str(root), "")]
     remaining = SCAN_ENTRIES
@@ -74,30 +76,73 @@ def tree_stamp(home, root):
     return digest.hexdigest()
 
 
-def drop_shell(home, work):
-    state = automation.state(home)
-    for path in state.glob(work + ".shell-" + "[0-9a-f]" * 32):
-        brain.check(path).unlink(missing_ok=True)
+def git_stamp(home, root):
+    """HEAD, the status list and the size and time of each listed file."""
+    command = ["git", "-C", str(root), "--no-optional-locks", "-c", "core.fsmonitor=false"]
+    paths = ["."]
+    if home.is_relative_to(root):
+        # Saving a note or running a hook is not work on the project.
+        inside = home.relative_to(root)
+        paths += [":(exclude)" + (inside / name).as_posix() for name in ("Brain", ".sezenu-state")]
+    deadline = time.monotonic() + GIT_SECONDS
+
+    def git(*args):
+        return subprocess.run([*command, *args], capture_output=True, stdin=subprocess.DEVNULL,
+                              timeout=max(.05, deadline - time.monotonic()))
+    try:
+        status = git("status", "--porcelain=v1", "-z", "--", *paths)
+        if status.returncode:
+            return None
+        head = git("rev-parse", "--show-toplevel", "HEAD").stdout  # HEAD stays unresolved before a first commit.
+        top = Path(os.fsdecode(head.split(b"\n")[0]))
+        digest = hashlib.sha256(head + b"\0" + status.stdout)
+        # A file that was already listed can change again without changing the list.
+        for item in status.stdout.split(b"\0")[:SCAN_ENTRIES]:
+            name = item[3:] if item[2:3] == b" " else item
+            if name and time.monotonic() < deadline:
+                try:
+                    info = os.stat(top / os.fsdecode(name), follow_symlinks=False)
+                    digest.update(f"{info.st_size}:{info.st_mtime_ns}\0".encode())
+                except OSError:
+                    digest.update(b"-\0")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    return digest.hexdigest()
 
 
-def shell_change(home, root, work, payload):
-    # Pair concurrent invocations by opaque tool ID. Never persist input or output.
-    key = payload.get("tool_use_id")
-    if not isinstance(key, str) or not key:
+def project_stamp(home, root):
+    """What the project's files look like now. None when that cannot be told."""
+    for folder in (root, *root.parents):
+        if folder == Path.home() and folder != root:
+            break  # A repository around the whole profile says nothing about one project.
+        if (folder / ".git").exists():
+            return git_stamp(home, root)
+    return tree_stamp(home, root)
+
+
+def restamp(home, root, work):
+    """Renew the session's stamp. True only when both are known and differ."""
+    try:
+        path = marker(home, work, "stamp")
+        before = automation.read(path, None)
+        after = project_stamp(home, root)
+        if after:
+            automation.write(path, after)
+        return bool(before and after and before != after)
+    except (OSError, ValueError):
         return False
-    path = marker(home, work, "shell-" + hashlib.sha256(key.encode()).hexdigest()[:32])
-    if payload["hook_event_name"] == "PreToolUse":
-        path.unlink(missing_ok=True)
-        stamp = tree_stamp(home, root)
-        if stamp:
-            automation.write(path, stamp)
+
+
+def drop_stamp(home, work):
+    marker(home, work, "stamp").unlink(missing_ok=True)
+
+
+def unrecorded(home, project, work, client):
+    """Count a change that no edit tool reported as an edit of this session."""
+    if work in continuity.report(home, project)["gaps"] or continuity.just_saved(home, project, work):
         return False
-    before = automation.read(path, None)
-    if not before:
-        return False
-    path.unlink(missing_ok=True)
-    after = tree_stamp(home, root)
-    return bool(after and before != after)
+    continuity.edit(home, project, work, client)
+    return True
 
 
 def session(project, client, session_id):
@@ -144,6 +189,7 @@ def acknowledge(vault, project, work, source):
     if vault.resolve() == Path(__file__).resolve().parent / "Brain":
         continuity.save(vault.parent, project, work, source)
         clear(vault.parent, work)
+        drop_stamp(vault.parent, work)  # The handoff covers what changed so far.
 
 
 def clear_focus(home, work):
@@ -162,7 +208,8 @@ def remember_matches(home, work, context):
 
 def privacy(home, project, work, suppressed, *, preserve_window=False):
     toggle(marker(home, work, "muted"), suppressed)
-    drop_shell(home, work)
+    if suppressed:
+        drop_stamp(home, work)  # Changes made now are never brought up later.
     clear_focus(home, work)
     if suppressed and not preserve_window:
         continuity.suppress(home, project, work)
@@ -175,43 +222,34 @@ def muted(home, work):
 
 def end(home, project, work):
     if work:
-        drop_shell(home, work)
+        drop_stamp(home, work)
         clear_focus(home, work)
         continuity.end(home, project, work)
         clear(home, work)
         toggle(marker(home, work, "muted"), False)
 
 
-def observe(home, project, work, payload, client="legacy", retry=False, root=None, quiet=False):
+def observe(home, project, work, payload, client="legacy", retry=False, quiet=False, changed=False):
     event = payload["hook_event_name"]
-    if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
+    if event == "PostToolUse":
         tool = str(payload.get("tool_name", "")).lower()
-        shell = tool in SHELLS
-        failed = (event == "PostToolUseFailure" or payload.get("tool_error")
-                  or payload.get("is_error") or payload.get("exit_code"))
-        if shell:
-            if root is None or not shell_change(home, root, work, payload):
-                return
-        elif event != "PostToolUse" or tool not in WRITERS or failed:
+        if tool not in WRITERS or payload.get("tool_error") or payload.get("is_error"):
             return
         first = continuity.edit(home, project, work, client)
         if first and not quiet and not continuity.just_saved(home, project, work):
-            intro = "Sezenu Brain detected an edit."
-            if shell:
-                intro = ("Project metadata changed during a " + ("failed " if failed else "") +
-                         "shell operation. Verify ownership before claiming any changes.")
-            message = (intro + " Before finishing meaningful work, save a short "
+            message = ("Sezenu Brain detected an edit. Before finishing meaningful work, save a short "
                        "handoff or a source-linked receipt for " + json.dumps(project)
                        + " with --work-id " + work + ". Respect no-memory requests. Never save raw chats.")
             print(json.dumps({"hookSpecificOutput": {"hookEventName": event,
                                                      "additionalContext": message}}))
     elif not payload.get("stop_hook_active"):
         block = continuity.notify(home, project, work, retry)
+        note = " " + OWNERSHIP if changed else ""
         if block:
             print(json.dumps({"decision": "block", "reason": "Sezenu save retry " + work +
                               ". Edits remain without a matching handoff. If authorized and meaningful, "
                               "save one short handoff or receipt with --work-id " + work +
-                              ". Respect privacy and any denial. Do not repeat the task."}))
+                              ". Respect privacy and any denial. Do not repeat the task." + note}))
         elif block is False:
             print(json.dumps({"systemMessage": "Sezenu Brain: edits were detected without a matching handoff. "
-                              "If useful, ask to save the result with --work-id " + work + "."}))
+                              "If useful, ask to save the result with --work-id " + work + "." + note}))

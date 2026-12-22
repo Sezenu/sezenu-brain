@@ -76,19 +76,22 @@ class AdapterTests(unittest.TestCase):
             self.cli("add", title, "--project", "Map", "--body", "Ocean palette chosen for contrast")
         self.cli("add", "Ocean palette", "--project", "Other", "--body", "Hidden")
         self.cli("add", "Ocean palette", "--kind", "preference", "--body", "Also hidden")
-        before = {p: p.stat().st_mtime_ns for p in self.home.rglob("*")}
+        def snapshot():  # Start stamps of hook runs are the one thing a prompt leaves behind.
+            return {p: p.stat().st_mtime_ns for p in self.home.rglob("*")
+                    if "hook-runs" not in p.parts and p.name != ".sezenu-state"}
+        before = snapshot()
         event = "UserPromptSubmit"
         result = self.hook(event, prompt="What did we choose for the ocean palette?")
         self.assertEqual(result.count("chosen for contrast"), 1)
         self.assertNotIn("hidden", result.lower())
         for prompt in ("ok", "Show my tasks", "Describe ocean wildlife"):
             self.assertFalse(self.hook(event, prompt=prompt))
-        self.assertEqual(before, {p: p.stat().st_mtime_ns for p in self.home.rglob("*")})
+        self.assertEqual(before, snapshot())
 
         self.assertFalse(self.hook(event, prompt="[NO-MEMORY] ocean palette"))
         self.assertFalse(self.hook("SubagentStart", agent_type="reviewer"))
         self.assertFalse(self.hook("PreCompact"))
-        self.assertTrue(all(f.stat().st_size == 0 for f in (self.home / ".sezenu-state").iterdir()))
+        self.assertTrue(all(f.stat().st_size == 0 for f in (self.home / ".sezenu-state").rglob("*") if f.is_file()))
 
     def test_fail_open(self):
         self.assertFalse(self.hook("Stop"))

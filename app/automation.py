@@ -186,18 +186,28 @@ def configure(home, args):
 
 
 def global_hooks(home, args):
-    from clients import config, checked
+    from clients import config, checked, earlier, encode, refresh, report_edited
     from start import location
     codex = args.client == "codex"
     env = "CODEX_HOME" if codex else "CLAUDE_CONFIG_DIR"
     directory = location(args.config_home or Path(os.environ.get(env) or Path.home() / (".codex" if codex else ".claude")))
     path = checked(directory, "hooks.json" if codex else "settings.json")
-    old = config(home, None, None, args.client, previous=True)
     data = config(home, None, None, args.client)
-    if args.remove and path.is_file():
-        prior = path.read_bytes()
-        if prior in (old, config(home, None, None, args.client, editor_only=True)):
-            data = prior
+    old = [{"hooks": shape} for shape in earlier(home, None, None, args.client)]
+    prior = path.read_bytes() if path.is_file() and path.stat().st_size <= 2**20 else None
+    try:
+        doc = json.loads(prior.decode("utf-8-sig")) if prior is not None else None
+    except (ValueError, RecursionError):
+        doc = None
+    if args.remove and doc in old:
+        data = prior
+    replacement = None
+    if not args.remove and prior not in (None, data) and isinstance(doc, dict) and isinstance(doc.get("hooks"), dict):
+        _, edited, scopes = refresh(doc, home, args.client)
+        if scopes == [(None, None)]:
+            refresh(doc, home, args.client, ensure=(None, None))
+            report_edited(path, edited)
+            replacement = encode(doc)
     print("Target:", path)
     if not args.apply:
         print("Preview only. This registers commands for every session. Only mapped projects receive context.")
@@ -205,6 +215,16 @@ def global_hooks(home, args):
         return
     if path.exists():
         existing = path.read_bytes()
+        if replacement is not None:
+            if replacement != existing:
+                import safe_write
+                print("Earlier file (keep private):", safe_write.replace(path, prior, replacement))
+                if codex:
+                    from clients import codex_review
+                    codex_review()
+            else:
+                print("Already registered.")
+            return
         if existing != data:
             raise ValueError("Existing settings preserved. Review the preview and integrate its hooks manually.")
         if args.remove:

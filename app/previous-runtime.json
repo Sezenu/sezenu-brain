@@ -441,5 +441,14 @@
   "lesson_review.py": [
     "060b4dba7d447647dff411d932192f40552e83b3cc62a03c603a21e1f5e8d630",
     "1312c8dbcff258b1901f84b9fc91576b90e1d729d4197d85bb8cbbbe59266062"
+  ],
+  "clients.py": [
+    "6cb0ab2cfde988037d579d07b83d4f0e9e727877562933d5c8b7d5ceab627a05"
+  ],
+  "connections.py": [
+    "9e9a1a35955ccec6571a810fac735279e88eaf066b982be19b4c90a23901e2a4"
+  ],
+  "start.py": [
+    "9568088ab623df04bae5922c5dda1abc597ad864f92212248b34006a876c8d1c"
   ]
 }

@@ -1,9 +1,10 @@
-"""Disposable tests for metadata-only shell observation and small contexts."""
+"""Disposable tests for the once-per-turn change check and small contexts."""
 from argparse import Namespace
 from contextlib import redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -34,52 +35,88 @@ class ShellTests(unittest.TestCase):
             integrations.worker(self.args, payload)
         return json.loads(out.getvalue() or "{}").get("hookSpecificOutput", {}).get("additionalContext", "")
 
-    def shell(self, event, **extra):
-        return self.hook(event, tool_name="Bash", tool_use_id="hidden-tool-id",
-                         tool_input={"command": "hidden-command"}, tool_response="hidden-output", **extra)
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=a", "-c", "user.email=a@example.invalid", *args],
+                       check=True, capture_output=True)
 
-    def test_failure_then_editor_and_receipt(self):
-        self.shell("PreToolUse")
-        self.assertFalse(self.shell("PostToolUse"))
-        self.assertFalse(continuity.report(self.home, "Map")["gaps"])
-        continuity.start(self.home, "Map", worklog.session("Map", "codex", "two"), "codex")
-        self.shell("PreToolUse")
+    def said(self, event="Stop", **extra):
+        payload = dict(hook_event_name=event, cwd=str(self.root), session_id="one", **extra)
+        with redirect_stdout(StringIO()) as out:
+            integrations.worker(self.args, payload)
+        return json.loads(out.getvalue() or "{}")
+
+    def test_shell_change_in_a_checkout_is_reminded_once(self):
+        self.git("init", "-q")
+        (self.root / "tracked.txt").write_text("one")
+        self.git("add", "tracked.txt")
+        self.git("commit", "-qm", "start")
+        self.said("SessionStart")
+        self.assertEqual(self.said(), {})
         (self.root / "hidden-name").write_text("hidden-content")
-        result = self.shell("PostToolUseFailure")
-        self.assertIn("failed", result)
-        self.assertIn("Verify ownership", result)
-        self.assertFalse(self.hook("PostToolUse", tool_name="Edit"))
+        reason = self.said()["reason"]
+        self.assertIn("Verify ownership", reason)
+        self.assertIn(self.work, reason)
+        self.assertEqual(self.said(), {})
         self.assertEqual(continuity.report(self.home, "Map")["gaps"], [self.work])
-        ref = brain.save_note(self.vault, project="Map", title="Result", body="Verified", kind="handoff")["source"]
-        worklog.acknowledge(self.vault, "Map", self.work, ref)
-        self.assertFalse(continuity.report(self.home, "Map")["gaps"])
-        for file in automation.state(self.home).iterdir():
+        for file in automation.state(self.home).rglob("*"):
             if file.is_file():
                 self.assertNotIn(b"hidden-", file.read_bytes())
 
-    def test_edit_and_privacy(self):
-        self.shell("PreToolUse")
+    def test_a_commit_and_a_further_edit_of_a_listed_file_change_the_stamp(self):
+        self.git("init", "-q")
+        first = worklog.project_stamp(self.home, self.root)
+        (self.root / "a.txt").write_text("one")
+        listed = worklog.project_stamp(self.home, self.root)
+        (self.root / "a.txt").write_text("longer")
+        edited = worklog.project_stamp(self.home, self.root)
+        self.git("add", "a.txt")
+        self.git("commit", "-qm", "add")
+        seen = [first, listed, edited, worklog.project_stamp(self.home, self.root)]
+        self.assertEqual(len(set(seen)), 4)
+        self.assertNotIn(None, seen)
+
+    def test_the_workspace_does_not_count_its_own_state(self):
+        self.git("init", "-q")
+        workspace = self.root / "Notes"
+        (workspace / "Brain").mkdir(parents=True)
+        first = worklog.project_stamp(workspace, self.root)
+        (workspace / "Brain" / "note.md").write_text("saved")
+        (workspace / ".sezenu-state").mkdir()
+        (workspace / ".sezenu-state" / "ledger").write_text("busy")
+        self.assertEqual(worklog.project_stamp(workspace, self.root), first)
+
+    def test_unknown_stamp_never_reminds(self):
+        self.said("SessionStart")
         (self.root / "example").write_text("a")
-        self.assertIn(self.work, self.shell("PostToolUse"))
-        self.shell("PreToolUse")
-        self.hook("UserPromptSubmit", prompt="[no-memory]")
-        self.shell("PreToolUse")
-        self.assertFalse(list(automation.state(self.home).glob("*.shell-*")))
+        with patch.object(worklog, "project_stamp", return_value=None):
+            self.assertEqual(self.said(), {})
+
+    def test_changes_without_a_checkout_privacy_and_helpers(self):
+        self.said("SessionStart")
+        (self.root / "example").write_text("a")
+        self.assertEqual(self.said(agent_id="helper"), {})
+        self.assertEqual(self.said(waiting=True), {})
+        self.said("UserPromptSubmit", prompt="[no-memory]")
+        self.assertEqual(self.said(), {})
+        self.said("UserPromptSubmit", prompt="Carry on with the map")
+        self.assertEqual(self.said(), {})
         (self.root / "example").write_text("updated")
-        self.assertFalse(self.shell("PostToolUse", exit_code=1))
+        self.assertIn("block", json.dumps(self.said()))
+
+    def test_saved_changes_are_not_brought_up_again(self):
+        self.said("SessionStart")
+        (self.root / "example").write_text("a")
+        ref = brain.save_note(self.vault, project="Map", title="Result", body="Verified", kind="handoff")["source"]
+        worklog.acknowledge(self.vault, "Map", self.work, ref)
+        self.assertEqual(self.said(), {})
         self.assertFalse(continuity.report(self.home, "Map")["gaps"])
 
-    def test_matchers_and_old_config(self):
+    def test_no_hooks_around_shell_commands(self):
         for client in clients.CLIENTS:
             hooks = json.loads(clients.config(self.home, self.root, "Map", client))["hooks"]
-            for event in ("PreToolUse", "PostToolUse"):
-                self.assertRegex("Bash", hooks[event][0]["matcher"])
-            self.assertNotRegex("Edit", hooks["PreToolUse"][0]["matcher"])
+            self.assertFalse({"PreToolUse", "PostToolUseFailure"} & set(hooks))
+            self.assertNotRegex("Bash", hooks["PostToolUse"][0]["matcher"])
             self.assertRegex("Edit", hooks["PostToolUse"][0]["matcher"])
-            self.assertEqual("PostToolUseFailure" in hooks, client == "claude")
-            old = json.loads(clients.config(self.home, self.root, "Map", client, editor_only=True))["hooks"]
-            self.assertNotIn("PreToolUse", old)
-            self.assertNotRegex("Bash", old["PostToolUse"][0]["matcher"])
 
     def test_minimum_external_parallel_with_pending_review(self):
         project = "猫" * 66 + "aa"
