@@ -13,7 +13,6 @@ from zipfile import ZipFile
 
 import brain
 import collect
-import desk
 import extensions
 import start
 from connectors import staging
@@ -78,17 +77,8 @@ class Optional(unittest.TestCase):
         self.assertNotIn("Prefer examples", self.cli("search", "examples"))
 
     def test_scope(self):
-        add = dict(action="note", title="Storage", body="SQLite offline", project="Alpha")
-        for other in (None, "Beta"):
-            with self.assertRaises(ValueError):
-                desk.request(self.root, add, other)
-        desk.request(self.root, add, "Alpha")
         ref = "Projects/Alpha/Storage.md"
-        desk.request(self.root, dict(add, action="edit", body="New plan", source=ref), "Alpha")
-        self.assertIn("New plan", (self.root / ref).read_text())
-        for source in ("../brain.py", "Projects/Beta/Storage.md", "Projects/Alpha/Alpha.md"):
-            with self.assertRaises(ValueError):
-                desk.request(self.root, dict(add, action="edit", source=source), "Alpha")
+        brain.save_note(self.root, project="Alpha", title="Storage", kind="note", body="New plan")
         self.assertIn("New plan", self.cli("semantic", "plan", "--project", "Alpha"))
         with patch("http.client.HTTPConnection") as service:
             res = service.return_value.getresponse.return_value

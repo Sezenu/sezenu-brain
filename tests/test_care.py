@@ -30,11 +30,11 @@ class CareTests(unittest.TestCase):
 
     def test_health_and_update(self):
         self.assertEqual(care.main(["health", str(self.home)]), 0)
-        file = self.home / "desk.py"
+        file = self.home / "safe_write.py"
         original = file.read_bytes()
         file.unlink()
         self.assertEqual(care.main(["update", str(self.home)]), 1)
-        self.assertIn("add desk.py", self.output.getvalue())
+        self.assertIn("add safe_write.py", self.output.getvalue())
         self.assertNotIn("Synthetic text", self.output.getvalue())
         self.rejected("update", str(self.home), "--app")
         self.rejected("health", str(self.home), "--apply")
@@ -49,7 +49,7 @@ class CareTests(unittest.TestCase):
         engine = self.home / "brain.py"
         older = b'VERSION = "0.0.1"\n<!-- sezenu-brain-v1 -->\n'
         engine.write_bytes(older)
-        (self.home / "desk.py").unlink()
+        (self.home / "safe_write.py").unlink()
         class Killed(BaseException):
             pass
         publish = start._publish_new
@@ -62,7 +62,7 @@ class CareTests(unittest.TestCase):
                 start.update(self.home)
             # The version changes last. Until then the same command still sees work to do.
             self.assertEqual(engine.read_bytes(), older)
-            self.assertTrue((self.home / "desk.py").is_file())
+            self.assertTrue((self.home / "safe_write.py").is_file())
             start.update(self.home)
         self.assertEqual(engine.read_bytes(), start.ENGINE.read_bytes())
 
@@ -76,7 +76,7 @@ class CareTests(unittest.TestCase):
             update.upgrade(self.home, None, True)
 
     def test_a_cleanup_error_does_not_fail_a_finished_update(self):
-        (self.home / "desk.py").unlink()
+        (self.home / "safe_write.py").unlink()
         def busy(path, onexc=None, onerror=None, **_):
             error = PermissionError("busy")
             if onexc:
@@ -87,7 +87,7 @@ class CareTests(unittest.TestCase):
                 raise error
         with patch("shutil.rmtree", busy):
             start.update(self.home)
-        self.assertTrue((self.home / "desk.py").is_file())
+        self.assertTrue((self.home / "safe_write.py").is_file())
 
     def test_backup_accepts_busy_state_but_not_a_changed_note(self):
         state = self.home / ".sezenu-state"

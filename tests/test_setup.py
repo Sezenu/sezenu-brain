@@ -80,13 +80,13 @@ class SetupTests(unittest.TestCase):
             subprocess.run(["icacls", str(self.home / name), *change], check=True, capture_output=True)
         def same(name):
             return start._windows_dacl(self.home / name) == start._windows_dacl(self.home / "recall.py")
-        icacls("desk.py", "/reset")  # Windows marks these entries as propagated. They grant the same.
-        self.assertTrue(same("desk.py"))
+        icacls("safe_write.py", "/reset")  # Windows marks these entries as propagated. They grant the same.
+        self.assertTrue(same("safe_write.py"))
         icacls("lexical.py", "/inheritance:d")
         icacls("evidence.py", "/grant", "*S-1-5-11:(M)")
         self.assertFalse(same("lexical.py"))
         self.assertFalse(same("evidence.py"))
-        path = self.home / "desk.py"
+        path = self.home / "safe_write.py"
         before = path.read_bytes()
         self.backup.mkdir()
         start._apply_update(self.home, [(path, before, before + b"# new")], self.backup)

@@ -112,7 +112,7 @@ def page(plan, offset=0, size=25, category=""):
     return dict(plan, rows=rows[offset:offset+size], total=len(rows), offset=offset)
 
 
-def apply(root, plan, selected, *, viewer=None):
+def apply(root, plan, selected):
     project = brain.component(plan["project"])
     choices = {row["id"]: row for row in plan["rows"]}
     if (not isinstance(selected, list) or not 1 <= len(selected) <= 100
@@ -141,13 +141,6 @@ def apply(root, plan, selected, *, viewer=None):
         content = (f"# {heading}\n\nKind: {kind}  \nCreated: {row['date']}  \n{link}\n"
                    + row["text"] + f"\n\nReviewed session excerpt · {row['client']} · {row['category']}\n")
         pending.append((path, content))
-    if viewer is not None and pending:
-        hub = folder / (project + ".md")
-        count, size = viewer
-        new_hub = not hub.exists()
-        if (count + len(pending) + new_hub > brain.VIEW_FILES or
-                size + sum(len(s.encode()) for _, s in pending) + 512 * new_hub > brain.VIEW_BYTES):
-            raise ValueError("Selection exceeds the dashboard limit. Choose fewer entries.")
     if pending:
         brain.ensure_project(root, project)
     for path, content in pending:

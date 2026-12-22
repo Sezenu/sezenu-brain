@@ -11,7 +11,6 @@ import unittest
 from unittest.mock import patch
 
 import brain
-import desk
 import extensions
 import start
 
@@ -174,37 +173,8 @@ extensions.profile(Path(sys.argv[1]), Namespace(action="allow", project=sys.argv
         self.assertEqual((recovery / "rollback" / path.name).read_bytes(), b"new")
         self.assertIn("restore denied", " ".join(caught.exception.__notes__))
 
-    def test_dashboard_opens_beside_an_unreadable_file(self):
-        import dashboard
-        notes = self.root / "Notes"
-        (notes / "Wide.md").write_bytes("# Wide\n\nTide table".encode("utf-16"))
-        (notes / "Broken.md").write_bytes(b"# Broken\xfd\xfe\n")
-        shown = dict(json.loads(dashboard.snapshot(self.root)))
-        self.assertIn("Tide table", shown["Notes/Wide.md"])
-        self.assertNotIn("Notes/Broken.md", shown)
-
     def test_task_title_cannot_inject_metadata(self):
         for title in (" ", "first\nsecond", "first\rsecond"):
             with self.assertRaises(ValueError):
                 brain.task_rows(self.root, "add", project="Demo", title=title)
         self.assertFalse((self.root / "Projects" / "Demo").exists())
-
-    def test_dashboard_uses_structured_results_and_keeps_cli_contract(self):
-        def request(action, **fields):
-            return desk.request(self.root, dict(action=action, project="Demo", **fields), editable="Demo")
-
-        before = self.output.getvalue()
-        with patch.object(brain, "save", side_effect=AssertionError), \
-                patch.object(brain, "task_command", side_effect=AssertionError):
-            self.assertEqual(request("note", title="Hello", body="World"),
-                             {"result": "Saved: Projects/Demo/Hello.md"})
-            added = request("task", title="Ship")
-            row, = brain.task_rows(self.root, "list", project="Demo")
-            self.assertEqual(added, {"result": brain.format_task(row)})
-            for column in ("doing", "waiting", "open", "done"):
-                result = request(column, id=row["id"])
-                self.assertIn(f"[{column}] Ship", result["result"])
-        self.assertEqual(self.output.getvalue(), before)
-        with redirect_stdout(StringIO()) as output:
-            brain.task_command(self.root, Namespace(action="list", project="Demo", all=True, json=True))
-        self.assertEqual(json.loads(output.getvalue())[0]["column"], "done")

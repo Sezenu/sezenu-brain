@@ -88,14 +88,13 @@ def identify(home, cwd):
 
 
 def register_parsers(actions):
-    for action in ("link", "unlink", "routes", "policy", "global-hooks", "shortcut"):
+    for action in ("link", "unlink", "routes", "policy", "global-hooks"):
         p = actions.add_parser(action, help={
             "link": "Map an existing folder to a project for the global bridge.",
             "unlink": "Forget one global bridge mapping.",
             "routes": "List registered folders and project names.",
             "policy": "Set per-event budgets, role hints, local model or reminders.",
             "global-hooks": "Preview, enable or remove one client-wide bridge.",
-            "shortcut": "Create a dashboard shortcut without changing AI settings.",
         }[action])
         p.add_argument("workspace", type=Path)
         if action in ("link", "unlink"):
@@ -122,8 +121,6 @@ def register_parsers(actions):
             p.add_argument("--config-home", type=Path, help="Explicit client config directory.")
             p.add_argument("--remove", action="store_true")
             p.add_argument("--apply", action="store_true")
-        if action == "shortcut":
-            p.add_argument("--desktop", type=Path)
 
 
 def configure(home, args):
@@ -251,9 +248,6 @@ def manage(args):
     from start import location, workspace
     home = location(args.workspace)
     workspace(home)
-    if args.action == "shortcut":
-        from desktop import create
-        return create(home, args.desktop)
     if args.action == "global-hooks":
         return global_hooks(home, args)
     if args.action == "policy":
