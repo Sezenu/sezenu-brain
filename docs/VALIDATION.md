@@ -4,7 +4,7 @@ Each entry describes its own release. 3.0 removed several features that older en
 
 ## 3.0.0
 
-Windows checks with Python 3.12 ran the developer suite with real processes: 282 tests, 2 skipped. The release package installed a fresh disposable workspace and updated one built from the 2.5.1 tag. In both, local hook events and commands saved a quoted choice about the owner, showed it at the next start as the owner's words, listed it with `known` and removed it with `forget`.
+Windows checks with Python 3.12 ran the developer suite twice, the second time with real processes: each run had 297 tests, 2 skipped, none failed. The release package installed a fresh disposable workspace and updated one built from the 2.5.1 tag. In both, local hook events and commands saved a quoted choice about the owner, marked as cut from inside its sentence, showed it at the next start as a note that quotes the owner, listed it with `known` and removed it with `forget`.
 
 These are synthetic events with fictional notes. No live assistant client, native Linux or macOS run is claimed for this version. That Claude Code and Codex send hooks as documented, the place and format of Claude's auto memory and MCP clients of either protocol era were not checked against the real programs. Screening, the quote check and pasted-text removal are heuristics, checked only on the examples in the tests.
 
