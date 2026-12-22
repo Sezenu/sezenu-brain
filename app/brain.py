@@ -14,7 +14,7 @@ import unicodedata
 from uuid import uuid4
 
 
-VERSION = "2.4.0"
+VERSION = "2.4.1"
 KINDS = ("note", "decision", "preference", "handoff")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_CONTEXT_RESULTS = 20

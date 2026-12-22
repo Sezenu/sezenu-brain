@@ -12,16 +12,60 @@ import sys
 
 
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:  # -I leaves the script folder off the path.
+    sys.path.insert(0, str(HERE))
+try:
+    from recall import Filter, OPT_OUT, _clean, _fold
+except Exception:
+    if __name__ != "__main__":
+        raise
+    raise SystemExit(0)  # A hook must never fail the client.
 MAX_PAYLOAD = 128 * 1024
 MAX_ENVELOPE = 8 * 1024 * 1024
 # Defense in depth only. A notebook must never be used for storing secrets.
-SENSITIVE = re.compile(
+SENSITIVE = Filter(
     r"password|passwd|passphrase|secret|credential|api[ _-]?key|private[ _-]?key|"
     r"access[ _-]?key|token|authorization|bearer\s|cookie\s*[:=]|"
     r"\b(?:pwd|key|auth|pin)\s*[:=]|://[^/\s]+@|"
     r"sk-[a-z0-9_-]{8,}|gh[pousr]_|github_pat_|AKIA[A-Z0-9]{16}|"
-    r"xox[baprs]-|[a-z0-9_+/=-]{32,}", re.I
+    r"xox[baprs]-"
 )
+
+
+def completion_notice(prompt):
+    """True only when the whole prompt is one background-task notice from Claude Code."""
+    text = prompt.strip()
+    start, end = "<task-notification>", "</task-notification>"
+    if not (text.startswith(start) and text.endswith(end)):
+        return False
+    body = text[len(start):-len(end)].strip()
+    closed = body.find(end)
+    if not body.startswith("<task-id>") or (closed >= 0 and start in body[closed:]):
+        return False
+    at = 0
+    tags = re.compile(r"\s*<(task-id|task-type|tool-use-id|output-file|status|summary|event|note|result|usage|worktree)>")
+    while at < len(body):
+        tag = tags.match(body, at)
+        if not tag:
+            return False
+        close = "</" + tag[1] + ">"
+        # A result is free text and may quote its own closing tag.
+        at = (body.rfind if tag[1] == "result" else body.find)(close, tag.end())
+        if at < 0:
+            return False
+        at += len(close)
+    return True
+
+
+# Codex Desktop sends this to an unsaved fork that drafts the next message.
+SUGGESTION = "This is an app-generated request for a suggested next user message."
+
+
+def automated(prompt, argv):
+    """Prompts a client writes itself. They are not the user speaking."""
+    codex = "--client=codex" in argv or ("--client", "codex") in zip(argv, argv[1:])
+    return completion_notice(prompt) or bool(codex and prompt.startswith(SUGGESTION)
+                                             and not OPT_OUT.search(_fold(_clean(prompt))))
 
 
 def checkpoint_name(project):
@@ -296,7 +340,9 @@ def handle(args, payload, event, root, project, mode, work, client):
         if settings["reminders"] and not payload.get("agent_id"):
             worklog.observe(HERE, project, work, payload, client,
                             bool(args.client and settings.get("save_retry") is True), root=root)
-        if (auto and event == "Stop" and not payload.get("agent_id") and not payload.get("stop_hook_active")
+        # Claude Code cannot give a review subagent its grant, so never ask there.
+        if (auto and event == "Stop" and args.client != "claude" and not payload.get("agent_id")
+                and not payload.get("stop_hook_active")
                 and work not in continuity.report(HERE, project)["gaps"]):
             request = autonomy.review_request(vault, project, work)
             if request:
@@ -460,6 +506,9 @@ def main():
         return
     payload = json.loads(data)
     event = payload.get("hook_event_name")
+    # Leave the session's memory state as it is: no mute, unmute or lookup.
+    if event == "UserPromptSubmit" and isinstance(payload.get("prompt"), str) and automated(payload["prompt"], sys.argv[1:]):
+        return
     # Do not forward raw tool inputs, transcripts or execution output into a worker.
     allowed = ("hook_event_name", "cwd", "session_id", "agent_type", "agent_id",
                "tool_name", "tool_error", "is_error", "stop_hook_active")

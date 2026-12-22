@@ -112,8 +112,9 @@ def fingerprint(ticket, text):
 def instruction(home, project, ticket):
     cmd = [sys.executable, "-I", "-B", str(home / "brain.py"), "--vault", str(home / "Brain"),
            "agent-search", "--project=" + project, "--ticket", ticket, "--english"]
-    return ("Run argv before answering. Append one English topic paraphrase. Keep IDs, all quantities, connectivity, names and negation. "
-            "No raw prompt, secrets or external translator. Verify notes. If denied, report it. Never scan folders instead. " + json.dumps(cmd, ensure_ascii=False))
+    # Stay short: the request shares one byte budget with the recalled notes.
+    return ("Run argv before answering. Append an English paraphrase, max 24 words. Keep IDs, all quantities, connectivity, names and negation. "
+            "No raw prompt, secrets or translators. Verify notes. If denied, say so. Never scan folders. " + json.dumps(cmd, ensure_ascii=False))
 
 
 CACHE_SECONDS = 600
@@ -152,7 +153,65 @@ def constraints(ticket, text, *, unspecified=False):
     return hashlib.blake2s(data.encode(), key=bytes.fromhex(ticket), digest_size=16).hexdigest()
 
 
+def requirement(ticket, prompt):
+    """Per-ticket hashes a rewrite must satisfy. Unlisted languages cannot use the strict form."""
+    if not evidence.unlisted(prompt):
+        return constraints(ticket, prompt)
+    ids, numbers, network = evidence.loose(prompt)
+    return json.dumps(dict(ids=seal(ticket, ids), network=network and seal(ticket, network),
+                           numbers=sorted(seal(ticket, n) for n in numbers)))
+
+
+def seal(ticket, value):
+    return hashlib.blake2s(json.dumps(value).encode(), key=bytes.fromhex(ticket), digest_size=16).hexdigest()
+
+
+def satisfied(ticket, stored, query):
+    if not (stored or "").startswith("{"):
+        return stored in (constraints(ticket, query), constraints(ticket, query, unspecified=True))
+    need = json.loads(stored)
+    ids, numbers, network = evidence.loose(query)
+    return (need["ids"] == seal(ticket, ids) and need["network"] in ("", seal(ticket, network))
+            and set(need["numbers"]) <= {seal(ticket, n) for n in numbers})
+
+
+# Short approvals carry no topic to look up: agreement, thanks, "go on" and praise in
+# Arabic, Bulgarian, Czech, Danish, Dutch, Finnish, Greek, Hebrew, Hindi, Hungarian,
+# Indonesian, Italian, Korean, Norwegian, Polish, Romanian, Russian, Swedish, Thai,
+# Turkish, Ukrainian and Vietnamese. Negations are deliberately absent.
+_APPROVALS = """
+نعم|حسنا|تمام|موافق|شكرا|تابع|استمر|ابدأ|هيا|افعل|ممتاز|رائع|من فضلك
+да|добре|съгласен|благодаря|продължи|започвай|хайде|направи го|чудесно|супер|моля
+ano|jo|dobře|souhlasím|děkuji|díky|pokračuj|pokračujte|začni|udělej to|pojďme|super|výborně|skvěle|prosím
+ja|okay|enig|tak|mange tak|fortsæt|start|gør det|lad os|godt|fint|super|perfekt
+ja|prima|akkoord|bedankt|dank je|ga door|ga verder|begin|doe maar|laten we|goed|mooi|top|graag
+kyllä|joo|selvä|sopii|kiitos|jatka|aloita|tee niin|tehdään|hyvä|hienoa|loistavaa
+ναι|εντάξει|σύμφωνοι|ευχαριστώ|συνέχισε|ξεκίνα|κάνε το|πάμε|ωραία|τέλεια|παρακαλώ
+כן|בסדר|מסכים|תודה|המשך|תמשיך|תתחיל|תעשה את זה|יאללה|מעולה|נהדר|בבקשה
+हाँ|ठीक है|सहमत|धन्यवाद|जारी रखो|शुरू करो|कर दो|चलो|अच्छा|बढ़िया|कृपया
+igen|rendben|egyetértek|köszönöm|köszi|folytasd|kezdd|csináld|mehet|gyerünk|jó|szuper|kérlek
+ya|oke|baik|setuju|terima kasih|lanjut|lanjutkan|mulai|silakan|ayo|kerjakan|bagus|mantap|tolong
+sì|va bene|d'accordo|grazie|continua|procedi|inizia|fallo|andiamo|perfetto|ottimo|per favore
+네|그래|좋아|좋아요|감사합니다|고마워|계속|계속해|시작해|해줘|부탁해|완벽해
+ja|greit|enig|takk|tusen takk|fortsett|start|gjør det|la oss|bra|fint|flott|supert
+tak|dobrze|zgoda|dziękuję|dzięki|kontynuuj|dalej|zaczynaj|zrób to|lecimy|super|świetnie|proszę
+da|bine|de acord|mulțumesc|mersi|continuă|începe|fă-o|hai|super|perfect|te rog
+да|хорошо|согласен|спасибо|продолжай|начинай|сделай|давай|отлично|супер|ладно|пожалуйста
+ja|okej|gärna|tack|fortsätt|börja|gör det|kör på|bra|fint|toppen|snälla
+ใช่|ตกลง|ขอบคุณ|ดำเนินการต่อ|เริ่มเลย|ทำเลย|ดีมาก|เยี่ยม
+tamam|evet|olur|devam|devam et|başla|yap|hadi|teşekkürler|süper
+так|добре|згоден|дякую|продовжуй|починай|зроби|давай|чудово|супер|будь ласка
+vâng|được|đồng ý|cảm ơn|tiếp tục|bắt đầu|làm đi|tốt|tuyệt|làm ơn
+"""
+_APPROVAL = re.compile(
+    r"[\s,.!…،、，。]*(?:(?:ok|okay|" + "|".join(sorted(
+        {re.escape(evidence.plain(word)) for word in _APPROVALS.strip().replace("\n", "|").split("|")},
+        key=lambda word: (-len(word), word))) + r")(?:[\s,.!…،、，。]+|$)){1,6}")
+
+
 def routine(prompt):
+    if _APPROVAL.fullmatch(evidence.plain(prompt)):
+        return True
     if re.fullmatch(r"[\s,.!…]*(?:(?:ok(?:ay)?|thanks?|thank you|yes|sure|go ahead|continue|"
                     r"merci|oui|"
                     r"sí|gracias|continúa|danke|ja|weiter|vale|好的|谢谢|ありがとう)(?:[\s,.!…]+|$)){1,6}", prompt, re.I):
@@ -257,7 +316,7 @@ def begin(home, project, session, client, prompt, ticket, key, enforce, info):
         db.execute("INSERT INTO lookups(ticket,session,project,client,issued,status,finished,hits,words,original) VALUES (?,?,?,?,?,'pending',NULL,NULL,NULL,?)",
                    (ticket, session, scope(project), client, now, fingerprint(ticket, prompt)))
         db.execute("""UPDATE lookups SET cache_key=?, can_retry=?, constraints_hash=?, metrics=?
-                      WHERE ticket=?""", (key, enforce, constraints(ticket, prompt), json.dumps(info), ticket))
+                      WHERE ticket=?""", (key, enforce, requirement(ticket, prompt), json.dumps(info), ticket))
         db.execute("DELETE FROM lookups WHERE rowid IN (SELECT rowid FROM lookups ORDER BY rowid DESC LIMIT -1 OFFSET 500)")
 
 
@@ -323,8 +382,10 @@ def reviewed_query(value):
 
 def execute(home, root, args):
     query = args.english
-    if not reviewed_query(query) or not re.fullmatch("[0-9a-f]{24}", args.ticket):
-        raise ValueError("Use a valid ticket and short, non-sensitive English search terms.")
+    if not re.fullmatch("[0-9a-f]{24}", args.ticket):
+        raise ValueError("Use a valid ticket.")
+    if not reviewed_query(query):
+        raise ValueError("Use 1-24 English words, at most 220 characters, with a topic and nothing sensitive.")
     target = scope(args.project)
     with ledger(home) as db:
         row = db and db.execute("SELECT * FROM lookups WHERE ticket=? AND project=?",
@@ -341,7 +402,7 @@ def execute(home, root, args):
     if mode not in ("balanced", "thorough") or (
             automation.preferences(home, args.project)["agent_search"] == "off"):
         raise ValueError("Agent search is disabled.")
-    if row["constraints_hash"] not in (constraints(args.ticket, query), constraints(args.ticket, query, unspecified=True)):
+    if not satisfied(args.ticket, row["constraints_hash"], query):
         raise ValueError("Preserve IDs, every quantity (including written numbers), connectivity and negation. Retry with corrected English terms.")
     info = json.loads(row["metrics"])
     pool = recall.eligible_notes(brain, root, args.project, history=True)

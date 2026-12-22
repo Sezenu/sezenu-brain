@@ -15,38 +15,61 @@ WRITERS = {"edit", "write", "multiedit", "notebookedit", "apply_patch"}
 SHELLS = {"bash", "powershell", "shell", "shell_command", "exec_command"}
 
 
+SKIPPED = {".git", ".hg", "__pycache__", ".sezenu-state", "node_modules", ".venv"}
+SCAN_ENTRIES, SCAN_SECONDS = 4000, 1.
+
+
 def tree_stamp(home, root):
-    """Bounded, metadata-only. Never compare partial scans or follow links."""
+    """Bounded, metadata-only. Never compare partial scans or follow links.
+
+    Names are listed first, so a folder too large to compare gives up before any
+    file is read. This runs around every shell command.
+    """
+    files, todo = [], [(str(root), "")]
+    remaining = SCAN_ENTRIES
+    deadline = time.monotonic() + SCAN_SECONDS
+    mapped = automation.routes(home)
+    vault = os.path.normcase(str(home / "Brain"))
     digest = hashlib.sha256()
     digest.update(str(root).encode("utf8", "surrogatepass"))
-    todo = [root]
-    remaining = 12000
-    deadline = time.monotonic() + 1.5
-    mapped = automation.routes(home)
-    while todo:
-        folder = todo.pop()
-        if folder != root and (any((folder / d).exists() for d in (".git", ".hg"))
-                               or os.path.normcase(str(folder)) in mapped):
-            continue
-        entries = []
-        for path in folder.iterdir():
-            remaining -= 1
-            if remaining < 0 or time.monotonic() > deadline:
-                return None
-            if path.name in {".git", ".hg", "__pycache__", ".sezenu-state", "node_modules", ".venv"}:
+    try:
+        while todo:
+            folder, prefix = todo.pop()
+            if prefix and os.path.normcase(folder) in mapped:
                 continue
-            if path == home / "Brain" or brain.blocked(path):
+            entries = []
+            with os.scandir(folder) as listing:
+                for entry in listing:
+                    if prefix and entry.name in (".git", ".hg"):
+                        entries = None  # A nested repository owns its files and its share of the limit.
+                        break
+                    entries.append(entry)
+                    if len(entries) > remaining or time.monotonic() > deadline:
+                        return None
+            if entries is None:
                 continue
-            entries.append(path)
-        for path in sorted(entries, key=lambda p: p.name):
+            remaining -= len(entries)
+            for entry in entries:
+                if entry.name in SKIPPED:
+                    continue
+                info = entry.stat(follow_symlinks=False)
+                if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & (
+                        stat.FILE_ATTRIBUTE_REPARSE_POINT | stat.FILE_ATTRIBUTE_HIDDEN):
+                    continue
+                if stat.S_ISDIR(info.st_mode):
+                    if os.path.normcase(entry.path) != vault:
+                        todo.append((entry.path, prefix + entry.name + "/"))
+                elif stat.S_ISREG(info.st_mode):
+                    files.append((prefix + entry.name, entry.path))
+        for name, path in sorted(files):
             if time.monotonic() > deadline:
                 return None
-            info = path.lstat()
-            if stat.S_ISDIR(info.st_mode):
-                todo.append(path)
-            elif stat.S_ISREG(info.st_mode):
-                digest.update(str(path.relative_to(root)).encode("utf8", "surrogatepass"))
-                digest.update(f"\0{info.st_size}:{info.st_mtime_ns}:{info.st_mode}:{info.st_ino}\0".encode())
+            # Windows listings can hold stale metadata for open or hard-linked files.
+            info = os.stat(path, follow_symlinks=False)
+            digest.update(name.encode("utf8", "surrogatepass"))
+            digest.update(f"\0{info.st_size}:{info.st_mtime_ns}:{info.st_mode}:{info.st_ino}\0".encode())
+    except OSError:
+        return None  # An unreadable or vanished file cannot be compared. Never fail the hook.
     return digest.hexdigest()
 
 

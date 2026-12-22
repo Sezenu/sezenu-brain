@@ -26,6 +26,18 @@ Treat a vector cache as private notebook data. It can encode information about d
 
 The optional query translator loads a local GGUF file in the hook process. It has no HTTP fallback. Obtain model files and dependencies from trusted sources. Input filters are heuristics across languages. Use [no-memory] before sensitive work, or disconnect the integration. The assistant can still share your prompts and selected context with its own provider.
 
+## Credential screening
+
+Prompts, notes and written text are screened for secret keywords, known credential prefixes and long runs of 32 or more path or base64 characters. This is a heuristic and not a secret scanner. Never put secrets in prompts or notes.
+
+- A long run passes when its parts read as words or names, short numbers or at most two short hex hashes. Ordinary long file paths, UUIDs and tool-call IDs starting with `call_` now pass.
+- A UUID or a `call_` ID used as a key is not caught without a nearby keyword. Neither is a passphrase made of words, or a key typed with spaces between its groups.
+- Some random strings pass, for example a share of keys made of a few blocks of letters in one case.
+- Secret words in the languages added in 2.4.1 count only when a value follows: a colon or equals sign, or a word of six or more characters with a digit. A value without a digit and without a colon is not caught.
+- Some of those words also mean a word, a code or a motto. For them the value always needs a digit: six or more characters after a colon or equals sign, eight or more after a space.
+- A word between the secret word and its value is not covered, as in the equivalent of “password is …” in one of those languages.
+- Very long hex values and task IDs can still be screened although they are not secrets.
+
 ## Lookup verification
 
 The local .sezenu-state/lookups.sqlite3 ledger contains opaque ticket and scope IDs, the client name, timestamps, state, word count and number of hits. While a request is outstanding, a per-ticket fingerprint detects a verbatim copy. It is cleared on completion or retirement. At most 500 requests are kept across projects, with records older than seven days pruned when a new ticket is issued. A local administrator can inspect or change the record. Keep the directory private.
