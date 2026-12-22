@@ -308,3 +308,49 @@ class ForgetAndKnown(Owned):
         self.assertIn("Year &lt;first&gt;.", written)
         self.assertNotIn("<script", written)
         self.cli("known", "--project", "Harbor", "--html", str(self.vault / "Brain.md"), code=2)
+
+
+class McpWrites(Owned):
+    def mcp(self, frames, *options, projects=("Harbor",)):
+        command = [sys.executable, "-I", "-B", str(self.home / "memory_server.py"),
+                   *("--project=" + p for p in projects), *options]
+        out = subprocess.check_output(command, encoding="utf-8", timeout=60,
+                                      input="".join(json.dumps(dict(jsonrpc="2.0", **f)) + "\n" for f in frames))
+        return [json.loads(line) for line in out.splitlines()]
+
+    def request(self, number, method, version="2026-07-28", **params):
+        meta = {"io.modelcontextprotocol/protocolVersion": version, "io.modelcontextprotocol/clientCapabilities": {}}
+        return dict(id=number, method=method, params=dict(params, _meta=meta))
+
+    def call(self, number, name, **arguments):
+        return self.request(number, "tools/call", name=name, arguments=arguments)
+
+    def test_writes_need_the_switch_and_a_listed_project(self):
+        for name in ("Harbor", "Atlas"):
+            self.cli("add", "Seed", "--project", name, "--body", "Seed.")
+        choice = dict(situation="Paint", proposed="Green", chosen="Violet")
+        listing, refused = self.mcp([self.request(1, "tools/list"), self.call(2, "save_choice", project="Harbor", **choice)])
+        self.assertNotIn("save_choice", json.dumps(listing))
+        self.assertIn("error", refused)
+        saved = self.mcp([self.call(1, "save_choice", project="Harbor", **choice),
+                          self.call(2, "save_decision", project="Harbor", title="Colour", decision="Violet."),
+                          self.call(3, "save_handoff", project="Harbor", done="Painted", next="Dry"),
+                          self.call(4, "save_choice", project="Atlas", **choice),
+                          self.call(5, "save_choice", project="Harbor", owner="yes", **choice)], "--write")
+        self.assertEqual([r.get("result", {}).get("isError") for r in saved], [False, False, False, True, None])
+        notes = list(brain.notes(self.vault, self.vault / "Projects"))
+        self.assertEqual(sorted(n.kind for n in notes if n.title != "Seed"), ["choice", "decision", "handoff"])
+        self.assertEqual({n.said for n in notes}, {""})
+        self.assertFalse((self.vault / "Owner").exists())
+
+    def test_both_protocol_eras(self):
+        self.cli("add", "Seed", "--project", "Harbor", "--body", "Seed.")
+        found, listed, wrong = self.mcp([self.request(1, "server/discover"), self.request(2, "tools/list"),
+                                         self.request(3, "tools/list", "2099-01-01")])
+        self.assertEqual(found["result"]["supportedVersions"], ["2026-07-28"])
+        self.assertEqual((listed["result"]["resultType"], listed["result"]["cacheScope"]), ("complete", "private"))
+        self.assertEqual(wrong["error"]["code"], -32022)
+        old = self.mcp([dict(id=1, method="initialize", params=dict(protocolVersion="2025-06-18")),
+                        dict(method="notifications/initialized"), dict(id=2, method="tools/list")])
+        self.assertEqual(old[0]["result"]["protocolVersion"], "2025-06-18")
+        self.assertNotIn("resultType", old[1]["result"])
