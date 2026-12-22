@@ -62,6 +62,8 @@ class ShellTests(unittest.TestCase):
                 self.assertNotIn(b"hidden-", file.read_bytes())
 
     def test_a_commit_and_a_further_edit_of_a_listed_file_change_the_stamp(self):
+        # The test is about what the stamp covers. A busy computer must not turn it into a time limit test.
+        self.enterContext(patch.object(worklog, "GIT_SECONDS", 60.))
         self.git("init", "-q")
         first = worklog.project_stamp(self.home, self.root)
         (self.root / "a.txt").write_text("one")
