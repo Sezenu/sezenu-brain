@@ -223,6 +223,9 @@ def worker(args, payload):
     work = worklog.session(project, args.client or "legacy", payload.get("session_id"))
     if not work:
         return
+    if event == "SessionEnd":
+        import owner
+        owner.drop(HERE, work)  # First: a busy computer can stop this hook before its other work.
     import continuity
     client = args.client or "legacy"
     if event == "PostToolUse" and worklog.muted(HERE, work):
