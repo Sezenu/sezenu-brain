@@ -106,9 +106,9 @@ class ImportReview(unittest.TestCase):
         brain.save_note(self.root, project="Field Notes", title="Compass", kind="note", body="Kept in the left drawer.")
         for client in ("codex", "claude"):
             settings = json.loads(clients.config(self.home, self.home, "Field Notes", client))
-            cmd = settings["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
-            argv = (["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd]
-                    if client == "claude" else 'cmd.exe /d /s /c "' + cmd + '"')
+            handler = settings["hooks"]["UserPromptSubmit"][0]["hooks"][0]
+            cmd = handler["command"]
+            argv = ([cmd, *handler["args"]] if client == "claude" else 'cmd.exe /d /s /c "' + cmd + '"')
             payload = dict(hook_event_name="UserPromptSubmit", session_id="demo", cwd=str(self.home),
                            prompt="Comment chercher sans connexion en avion ?")
             out = subprocess.check_output(argv, input=json.dumps(payload), cwd=self.home, encoding="utf8")

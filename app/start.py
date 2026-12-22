@@ -13,7 +13,7 @@ import shutil
 import sys
 
 from brain import check, open_vault
-from clients import compile_runtime, install_runtime, manage, runtime_files
+from clients import compile_runtime, install_runtime, manage, migrate, runtime_files
 
 
 INSTRUCTIONS = """# Sezenu Brain workspace
@@ -51,6 +51,7 @@ ENGINE = Path(__file__).with_name("brain.py")
 # Add each released engine's LF-normalized digest when preparing its successor.
 PRIOR_INSTRUCTIONS = {"fbd2fadb81e49700e65b4ec1c6ba1ed9048f7c207639520b068d462bcd360a8b", "5af2eed9cf12876b0c35ca12096a0c87c3764266680f03225e157a47e2b99920", "85b579b28476c3e3d017abd50bbfc1278e77650f2efff6ded2210a77ae89dcef", "74f0a23798ba7141616fe96ccfc4daf260f6a00e25f07222328b2424ba64357d"}
 PREVIOUS_ENGINES = {
+    "e2e765046790fa430fd4502a5382cf761f07edad6bbd013080408193f16861bb",  # 2.5.1
     "cf77ac22f2ccfe3743dde0525c240b8311255b4112843f36b8d8f25f8f0d6bcb",  # 2.5.0
     "b30ad4438cd4af3749c2679e16612a9eaa58745c542af26f62262e4a77bc8307",  # 2.4.1
     "cc45fa18e325612ba07663e7817706b1633279c1ef96bff99965dc412da48bb1",  # 2.4.0
@@ -332,6 +333,7 @@ def update(target):
     changes = plan_update(target)
     if not changes:
         print("Already up to date.")
+        migrate(target)
         return
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     saved = target.with_name(f"{target.name}-backup-{stamp}")
@@ -341,6 +343,7 @@ def update(target):
     _apply_update(target, changes, saved)
     compile_runtime(target)
     print(f"Updated {len(changes)} managed files. Kept customized instructions and project settings.")
+    migrate(target)
     from clients import codex_review
     codex_review()
 

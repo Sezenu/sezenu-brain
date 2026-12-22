@@ -82,7 +82,7 @@ class SwitchTests(unittest.TestCase):
         path.parent.mkdir()
         original = clients.config(self.old, self.repo, "Atlas", "claude")
         incomplete = json.loads(original)
-        del incomplete["hooks"]["PostToolUseFailure"]
+        del incomplete["hooks"]["Stop"]
         path.write_bytes(json.dumps(incomplete).encode())
         self.assertNotIn("plan", self.preview())
         path.write_bytes(original)

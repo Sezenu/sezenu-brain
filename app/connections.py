@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -83,6 +84,14 @@ def strict_object(pairs):
     return dict(pairs)
 
 
+def shown(events):
+    """The SessionStart program as one line a person can read."""
+    handler = events["SessionStart"][0]["hooks"][0]
+    if "args" not in handler:
+        return handler["command"]
+    return " ".join(f'"{word}"' if " " in word else word for word in (handler["command"], *handler["args"]))
+
+
 def merge(home, target, project, client, global_home=None, remove=False, apply=None):
     from start import location
     directory = location(global_home or target)
@@ -97,64 +106,39 @@ def merge(home, target, project, client, global_home=None, remove=False, apply=N
             raise ValueError("Choose a dedicated project directory.")
         relative = clients.CLIENTS[client][1]
     path = clients.checked(directory, relative)
-    generated = clients.config(home, None if global_home else directory, project, client)
+    scope = (None, None) if global_home else (directory, project)
+    generated = clients.config(home, *scope, client)
     expected = json.loads(generated)["hooks"]
-    earlier = json.loads(clients.config(home, None if global_home else directory, project,
-                                        client, editor_only=True))["hooks"]
     if path.exists() and (not path.is_file() or path.stat().st_size > 2**20):
         raise ValueError("Invalid or oversized settings.")
     before = path.read_bytes() if path.exists() else None
     doc = json.loads((before if before is not None else b"{}").decode("utf-8-sig"), object_pairs_hook=strict_object)
     if not isinstance(doc, dict) or not isinstance(doc.setdefault("hooks", {}), dict):
         raise ValueError("Expected an object with a hooks object.")
-    if not remove:
-        for event, existing in doc["hooks"].items():
-            if not isinstance(existing, list):
-                raise ValueError("Incompatible hook layout. Integrate manually.")
-            owned = expected.get(event, [])
-            recognized = owned + earlier.get(event, [])
-            if sum(group in recognized for group in existing) > 1:
-                raise ValueError("Repeated Sezenu hook. Review manually.")
-            for group in existing:
-                if group in recognized:
-                    continue
-                encoded = json.dumps(group).casefold()
-                if "integrations.py" in encoded and ("--global-bridge" in encoded or "--project" in encoded):
-                    raise ValueError("Another Sezenu connection exists. Review before merging.")
-    changed = []
-    for event, groups in expected.items():
-        existing = doc["hooks"].get(event, [])
+    for event, existing in doc["hooks"].items():
         if not isinstance(existing, list) or not all(isinstance(group, dict) for group in existing):
             raise ValueError("Incompatible hook layout. Integrate manually.")
-        old_groups = earlier.get(event, [])
-        if old_groups and old_groups != groups and old_groups[0] in existing:
-            if existing.count(old_groups[0]) != 1 or groups[0] in existing:
-                raise ValueError("Duplicate definitions. Review manually.")
-            if remove:
-                existing.remove(old_groups[0])
-            else:
-                existing[existing.index(old_groups[0])] = groups[0]
-        elif remove:
-            if groups[0] not in existing:
+        ours = 0
+        for group in existing:
+            found = clients.owned(home, client, event, group)
+            if found and found[:2] == scope:
+                ours += found[2]
                 continue
-            if existing.count(groups[0]) != 1:
-                raise ValueError("Duplicate definitions. Review manually.")
-            existing.remove(groups[0])
-        else:
-            if groups[0] in existing:
-                continue
-            existing.append(groups[0])
-        if existing:
-            doc["hooks"][event] = existing
-        else:
-            doc["hooks"].pop(event, None)
-        changed.append(event)
+            encoded = json.dumps(group).casefold()
+            if not remove and "integrations.py" in encoded and ("--global-bridge" in encoded or "--project" in encoded):
+                raise ValueError("Another Sezenu connection exists. Review before merging.")
+        if ours > 1 and not remove:
+            raise ValueError("Repeated Sezenu hook. Review manually.")
+    changed, edited, _ = clients.refresh(doc, home, client, ensure=None if remove else scope,
+                                         remove=scope if remove else None)
     data = (json.dumps(doc, indent=2, ensure_ascii=False, allow_nan=False)+"\n").encode()
     if len(data) > 2**20:
         raise ValueError("Merged settings are too large.")
     token = hashlib.sha256(str(path).encode() + (before or b"") + data + generated).hexdigest()[:24]
     info = dict(path=str(path), preview=token, changed=changed, action="remove" if remove else "add",
-                command=expected["SessionStart"][0]["hooks"][0]["command"], applied=False)
+                command=shown(expected), applied=False)
+    if edited:
+        info["edited_left_unchanged"] = edited
     if apply is None or not changed:
         return info
     if token != apply:
@@ -244,6 +228,22 @@ def fresh_session(client):
             return "timed out, run verify-setup again"
 
 
+def claude_version():
+    """The command-line client, when one is on PATH. Desktop apps carry their own copy."""
+    import shutil
+    found = shutil.which("claude")
+    report = dict(required=clients.MINIMUM_CLAUDE, found=None)
+    if found:
+        try:
+            out = subprocess.run([found, "--version"], capture_output=True, text=True, timeout=60).stdout
+        except (subprocess.TimeoutExpired, OSError):
+            return report
+        if match := re.match(r"(\d+)\.(\d+)\.(\d+)", out.strip()):
+            report["found"] = ".".join(match.groups())
+            report["supported"] = tuple(map(int, match.groups())) >= tuple(map(int, clients.MINIMUM_CLAUDE.split(".")))
+    return report
+
+
 def verify(home, project, client, target):
     from start import location
     target = location(target or home)
@@ -257,6 +257,8 @@ def verify(home, project, client, target):
                 observed_client=report["hooks"].get(client), outstanding=len(report["gaps"]))
     if client == "codex":
         result["codex"] = codex_diagnostics(home, project, configured)
+    else:
+        result["claude_code"] = claude_version()
     return result
 
 
@@ -292,13 +294,15 @@ def onboard(args):
         raise ValueError("Choose a dedicated workspace.")
     expected = clients.config(home, home, args.project, args.client)
     file = clients.checked(home, clients.CLIENTS[args.client][1])
-    if file.exists() and (not file.is_file() or file.read_bytes() != expected):
+    if file.exists() and (not file.is_file() or file.read_bytes() != expected and json.loads(
+            file.read_text(encoding="utf-8-sig")) not in [
+            {"hooks": shape} for shape in clients.earlier(home, home, args.project, args.client)]):
         raise ValueError("Settings already exist. Use update and preview merge-hooks separately.")
     target, plan = target_plan(home, args.target, args.project, args.client) if args.target else (None, None)
     print("Update managed files" if existing else "New workspace", home)
     print("Project", args.project, "Client", args.client, "Profile note", bool(args.preference))
     print("Local hooks", file)
-    print(json.loads(expected)["hooks"]["SessionStart"][0]["hooks"][0]["command"])
+    print(shown(json.loads(expected)["hooks"]))
     if target is None:
         print('Only the notebook folder is connected. Add --target "PROJECT_FOLDER" to connect your project folder too.')
     else:
@@ -306,7 +310,8 @@ def onboard(args):
         if settings.is_file():
             owned = json.loads(clients.config(home, target, args.project, args.client))["hooks"]
             current = json.loads(settings.read_text(encoding="utf-8-sig")).get("hooks", {})
-            others = any(group not in owned.get(event, []) for event, groups in current.items() for group in groups)
+            others = any(group not in owned.get(event, []) and not clients.owned(home, args.client, event, group)
+                         for event, groups in current.items() for group in groups)
         print("Project folder hooks", settings)
         print(plan["command"])
         print("Events to add:", ", ".join(plan["changed"]) or "none, already connected")

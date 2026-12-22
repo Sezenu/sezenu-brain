@@ -221,10 +221,18 @@ def save(root, args):
         print(f"Hooks will not show this note. Privacy screening matched {reason}. If the note holds a secret, "
               "remove it from the file. Otherwise save a version without it.")
     if work:
-        if args.command == "handoff":
-            worklog.acknowledge(root, args.project, work, result["source"])
         import autonomy
         import sqlite3
+        if args.command == "handoff":
+            # The note is on disk. A busy ledger must not make the caller save it twice.
+            for last in (False, True):
+                try:
+                    worklog.acknowledge(root, args.project, work, result["source"])
+                    break
+                except (OSError, ValueError, sqlite3.Error) as error:
+                    if last:
+                        print(f"Warning: saved, but this session still counts as unsaved ({error}). "
+                              "Do not save it again.", file=sys.stderr)
         try:
             item = autonomy.enqueue(root, args.project, work, result["source"])
             if item:
@@ -508,6 +516,12 @@ def doctor(root, names=False):
     print(f"Broken links: {broken}\nAmbiguous links: {ambiguous}\nSkipped entries: {len(audit.skipped)}")
     hidden = [n for n in pool if n.kind != "completion" and n.source.startswith("Projects/") and withheld(n)]
     print(f"Withheld from hooks by privacy screening: {len(hidden)}")
+    installed = Path(__file__).resolve().parent
+    if root.resolve() == installed / "Brain" and (installed / "integrations.py").is_file():
+        import integrations
+        missed = integrations.unfinished(installed)
+        print("Unfinished among the last 20 hooks: "
+              + (", ".join(f"{event} {count}" for event, count in sorted(missed.items())) or "none"))
     if names:
         for name in audit.skipped:
             print("Skipped:", name)
