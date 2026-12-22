@@ -1,6 +1,6 @@
 # Workspaces and existing Markdown libraries
 
-Use one installed workspace for several projects. Keep production code and domain skills in their repositories. The local registry controls which project a connected client sees. The engine registry selects relevant guides inside that scope. The library registry exposes approved read-only source material.
+Use one installed workspace for several projects. Keep production code and domain skills in their repositories. The local registry controls which project a connected client sees. The library registry exposes approved read-only source material.
 
 ## Connect the project
 
@@ -16,17 +16,13 @@ From the installed workspace, set and inspect the project.
 ```sh
 python brain.py workspace set --project Channel --kind channel
 python brain.py workspace set --project Channel --rules "/full/path/channel/GUIDE.md" --approve
-python brain.py workspace explain --cwd "/full/path/channel" --prompt "Plan the storyboard"
+python brain.py workspace explain --cwd "/full/path/channel"
 python brain.py workspace show --project Channel
 python brain.py workspace rules --project Channel
 python brain.py workspace list
 ```
 
 Only approve a guide you have inspected. A content change, a different mapping or a newly nested repository invalidates the guide. Reapprove the reviewed version or use --clear-rules. The working directory resolves to the nearest linked ancestor, stopping at a nested repository. Use separate project names for unrelated work. Linking two directories to Channel shares Channel's project memory. Mark a project paused or archived with `workspace set --project Channel --status paused` to suspend automatic hook routing. Restore --status active to resume. Direct local commands remain available.
-
-## Route a task within one repository
-
-An agent can stay at the repository root and ask for a storyboard, then switch to a cover design. Use [engine manifests](ENGINES.md) with separate skill, workflow, agent and reference entries. Folder triggers use explicitly linked roots. For a registered engine, include `@engine:editor` to override keyword selection. Review `engine explain` before enabling broad matches. The client receives bounded pointers and can use `engine show` to fetch a selected document. The hook cannot force a model to follow a suggestion or launch an agent.
 
 ## Copy an existing notebook without replacing it
 
@@ -58,8 +54,8 @@ Use `--path .` only to deliberately expose all searchable collections to that pr
 - **Index** lives beside the originals. It is a derived snapshot of eligible text. It skips recognized opt-outs, private records, protected instructions, credential fields, code and unusable records. It strips front matter and redacts some other content. When one field is sensitive, safe preceding material and later independent sections can remain. A projection can be partial. Inspect the private original if completeness matters. Review the source scope before connecting. These heuristics cannot guarantee removal of private information. Changed index bytes fail the stored approval check. Run verify after a transfer. An offline copy never tracks edits to the source automatically.
 - **Recall** treats imported content as historical evidence. It never turns an old work record into a confirmed new handoff, reopens a task or enables a skill. Search uses bounded local postings, then ranks passages. Exact search tests the selected text without the ordinary candidate cutoff. A returned Library path is a virtual source ID for CLI and read-only MCP access. Use the actual Markdown originals to inspect layout and links.
 - **Coverage** is limited to visible, regular, unlinked Markdown. Up to 5,000 files, 4 MiB per file and 64 MiB total. Long text projections are indexed in overlapping pages of up to 65,536 characters. Individual pages can have different source IDs. Non-Markdown attachments, executable extensions, plugin data, credentials, old session databases and application settings are not migrated as running components.
-- **Explorer** can open the original Markdown folder explicitly. A live dashboard normally shows the native Brain folder. Opening an entire folder is a local view of all its content. A project filter is not an access control. The large graph draws up to 500 nodes and 2,000 edges to keep navigation responsive. Search still uses the loaded notebook.
-- **Recovery** includes internal Engines, Libraries and the local state directory in a verified backup. Restore keeps recovered settings inactive under .recovered-state. Reapprove paths and remount collections before use. Back up external repositories and custom skills separately. Only switch active providers after validating the work you need in a fresh session.
+- **Originals** are plain Markdown. Opening the whole folder in an editor is a local view of all its content. A project filter is not an access control.
+- **Recovery** includes Libraries, the local state directory and an Engines folder left by 2.x in a verified backup. Restore keeps recovered settings inactive under .recovered-state. Reapprove paths and remount collections before use. Back up external repositories and custom skills separately. Only switch active providers after validating the work you need in a fresh session.
 
 ## Refresh a previous projection
 

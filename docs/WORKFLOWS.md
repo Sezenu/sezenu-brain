@@ -16,11 +16,9 @@ python brain.py import "My export" --project "Field Notes" --apply
 python brain.py search "offline" --project "Field Notes"
 ```
 
-The importer copies visible, ordinary Markdown into `Projects/Field Notes/Imported`, retaining subfolders. It skips existing paths, dotfiles, linked items, invalid names, likely secrets, invalid text and files over 4 MiB. A single text or caption file also works. Files are decoded as UTF-8 and whitespace around the content is trimmed. Files under `Projects/NAME/Imported` are always ordinary notes with the file's own time, whatever their header says. The preview names files that claim another kind. Imports are snapshots. No attachments, Obsidian settings or ongoing synchronization. Absolute wiki links from the previous vault may need repair. Run `python brain.py doctor`. Open the original vault directly in Explorer if you only want to browse it.
+The importer copies visible, ordinary Markdown into `Projects/Field Notes/Imported`, retaining subfolders. It skips existing paths, dotfiles, linked items, invalid names, likely secrets, invalid text and files over 4 MiB. A single text or caption file also works. Files are decoded as UTF-8 and whitespace around the content is trimmed. Files under `Projects/NAME/Imported` are always ordinary notes with the file's own time, whatever their header says. The preview names files that claim another kind. Imports are snapshots. No attachments, Obsidian settings or ongoing synchronization. Absolute wiki links from the previous vault may need repair. Run `python brain.py doctor`. Open the original vault in an editor if you only want to browse it.
 
 ## Collect a source
-
-Open `python capture.py --project "Field Notes"` for a small local window. Paste a public link or browse to a file, add a reason and select **Save to inbox**. Requires a graphical desktop and Tk. For terminal-only installations:
 
 ```sh
 python brain.py capture "https://example.org/guide" --title "Guide" --summary "Compare the offline map" --project "Field Notes"
@@ -49,7 +47,7 @@ python brain.py task move TASK_ID waiting --project "Field Notes"
 python brain.py task done TASK_ID --project "Field Notes"
 ```
 
-Replace TASK_ID with the returned ID. Choose `open`, `doing` or `waiting` for incomplete tasks. All three appear in open-task searches. A session start lists doing tasks first and waiting ones last. Moving a card updates its Markdown body. Completion creates a separate record. Open **Explorer.html → Open vault → Brain → Task board**. The standalone board is read-only. The local dashboard can [enable project edits](DESK.md). Reopen the folder in snapshot mode or use the live dashboard.
+Replace TASK_ID with the returned ID. Choose `open`, `doing` or `waiting` for incomplete tasks. All three appear in open-task searches. A session start lists doing tasks first and waiting ones last. Moving a card updates its Markdown body. Completion creates a separate record.
 
 ## Choose what runs
 
@@ -67,7 +65,7 @@ python brain.py index
 | economy | Yes | Off | Yes |
 | manual | Off | Off | Off |
 
-Choose a mode in the editable dashboard or run one mode command in the installed workspace. Reload the page after CLI changes. The legacy name `normal` resolves to Balanced. Thorough spends more context and can repeat evidence. Use it when missing a detail matters more than additional calls. [How Balanced chooses](AUTOMATION.md#verify-an-english-lookup).
+Run one mode command in the installed workspace. The legacy name `normal` resolves to Balanced. Thorough spends more context and can repeat evidence. Use it when missing a detail matters more than additional calls. [How Balanced chooses](AUTOMATION.md#verify-an-english-lookup).
 
 Economy retains subagent summaries but skips prompt retrieval. Manual suppresses all Sezenu hook operations. Modes only affect Sezenu hooks. Client rules, explicit tools and independent assistant memory can still operate. To disable all integration, disconnect hooks and remove the client instructions from use.
 
@@ -84,7 +82,7 @@ The first command prints literal argument arrays for a trusted local assistant w
 
 For Claude Code and Codex, [connect the actual project folder](HOOKS.md). A normal startup event can provide the argument prefix for saving from that folder. Grant access to the workspace only if appropriate. Project filtering is not a filesystem permission boundary.
 
-[Generate a client adapter](CONNECTIONS.md) for on-demand reads or [exchange one project](CONTINUITY.md#exchange-one-project-between-devices) with another device.
+[Generate a client adapter](CONNECTIONS.md) for on-demand reads.
 
 ## Move to another computer
 

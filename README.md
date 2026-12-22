@@ -16,9 +16,9 @@ Paste this into an assistant that can download files and run commands.
 
 **Using Codex?** Open the connected folder and review project trust. Check `/hooks` in the CLI or **Settings → Hooks** in Desktop. Review new or changed Sezenu commands after setup or an update. Start a fresh session. [Check automatic recall](docs/HOOKS.md#codex-after-installation-or-an-update).
 
-Prefer to look around first? [Download the standalone Explorer](https://github.com/Sezenu/sezenu-brain/releases/latest/download/Explorer.html), open it and choose **Try demo**. In **Ask**, try *Why did we choose blue ink?* Follow **Contrast check** from the result.
+Looking for the Explorer, the graph or the dashboard? They are in [v2.5.1](https://github.com/Sezenu/sezenu-brain/releases/tag/v2.5.1). [Tell us](https://github.com/Sezenu/sezenu-brain/discussions) what you used them for.
 
-[Manual setup](docs/SETUP.md) · [Already installed?](docs/CARE.md) · [Switch a local connection](docs/CUTOVER.md)
+[Manual setup](docs/SETUP.md) · [Already installed?](docs/CARE.md) · [Change a local connection](docs/CONNECTIONS.md#keep-existing-hooks)
 
 ## Your first five minutes
 
@@ -34,11 +34,9 @@ Connect a disposable project called **Atlas** during setup, or replace Atlas bel
 
 ![A search reveals the note behind a decision.](assets/recall.gif)
 
-## Recover a conversation
+## Recover a session
 
-A design discussion can change the plan before anyone edits a file. With Autonomous learning enabled, short eligible statements enter a [private review queue](docs/DISTILL.md). Automatic capture is built for English wording. A handoff with `--decision` works in any language. Review a draft before publishing it. Full transcripts stay out of this workflow.
-
-From the installed workspace, find the work ID and inspect [what survived](docs/COVERAGE.md).
+From the installed workspace, find the work ID of a session and inspect [what survived](docs/COVERAGE.md).
 
 ```sh
 python brain.py coverage --project Atlas
@@ -47,15 +45,12 @@ python brain.py recover --project Atlas --work WORK_ID
 
 ## One notebook, many projects
 
-[Link a folder](docs/WORKSPACES.md) where you already work. [Bind a guide](docs/ENGINES.md) to that project. A design question can surface a style guide while a release question points to a checklist. Check the cited file before acting.
+[Link a folder](docs/WORKSPACES.md) where you already work. Approve a project guide, and check the cited file before acting.
 
 | Memory | What travels |
 | --- | --- |
 | [Global](docs/GLOBAL.md) | Set concise replies once. Override that choice for a project that needs detail. |
-| [Project](docs/PROJECT-MEMORY.md) | Decisions and handoffs stay with their project. [Wiki excerpts](docs/WIKI.md) require permission. |
-| [Reviewed lessons](docs/LESSON-REVIEW.md) | A separate session checks a proposed sentence. Relevant lessons reach all active projects by default. |
-
-To pause broad sharing, run `python brain.py lesson-review policy --disable`. [Single-project grants](docs/LESSONS.md) are independent.
+| [Project](docs/PROJECT-MEMORY.md) | Decisions and handoffs stay with their project. |
 
 ![Two projects use separate guides. One agent hands off work and another checks the source before approval.](assets/handoff.svg)
 
@@ -65,23 +60,22 @@ To pause broad sharing, run `python brain.py lesson-review policy --disable`. [S
 | --- | --- |
 | A session starts | Project context and open work, subject to the client and its permissions |
 | A search finds nothing | Balanced may ask your assistant for an English lookup. No extra model required. |
-| A candidate enters review | Autonomous can offer it to a later session. A reviewer still needs to act. |
-| History import, local models and sync | Optional |
+| History import and a local query translator | Optional |
 
-Try *Que se passe-t-il quand le réseau tombe ?* against the English note. [Inspect the lookup](docs/AUTOMATION.md#verify-an-english-lookup) to see whether the agent actually searched. [Check your client](docs/LIVE.md) · [See measured limits](docs/VALIDATION.md)
+Try *Que se passe-t-il quand le réseau tombe ?* against the English note. [Inspect the lookup](docs/AUTOMATION.md#verify-an-english-lookup) to see whether the agent actually searched. [See measured limits](docs/VALIDATION.md)
 
 ## Connect an agent
 
 - **Claude Code and Codex** have [project hooks](docs/HOOKS.md) and [seven skills](skills/README.md). Try `brain-recall` for a decision or `brain-doctor` for a connection check.
 - **Other harnesses** can use [read-only MCP](docs/MCP.md), [client adapters](docs/CONNECTIONS.md), the [CLI](docs/GUIDE.md) or [reviewed exports](docs/WORKFLOWS.md#bring-your-history). Automatic delivery varies by client.
-- **You** can open [Obsidian](docs/OBSIDIAN.md) or the [dashboard](docs/DESK.md). Both are optional.
+- **You** can open the Markdown in any editor or in [Obsidian](docs/OBSIDIAN.md).
 
 ![A workday moves from an open task to a recorded handoff.](assets/workday.gif)
 
-Your assistant may send retrieved notes and paths to its provider. Review [local exclusions](SECURITY.md#local-exclusions) and [learning settings](docs/AUTONOMOUS.md) before connecting.
+Your assistant may send retrieved notes and paths to its provider. Review [local exclusions](SECURITY.md#local-exclusions) before connecting.
 
 ## Bring a case
 
-Recreate a situation with fictional data. Share a [missed note](https://github.com/Sezenu/sezenu-brain/issues/1), a [project boundary](https://github.com/Sezenu/sezenu-brain/issues/2) or a [handoff](https://github.com/Sezenu/sezenu-brain/issues/3). [Send a pull request](CONTRIBUTING.md#your-first-case) or [measure recall privately](docs/BENCHMARK.md). Keep real prompts and logs local.
+Recreate a situation with fictional data. Share a [missed note](https://github.com/Sezenu/sezenu-brain/issues/1), a [project boundary](https://github.com/Sezenu/sezenu-brain/issues/2) or a [handoff](https://github.com/Sezenu/sezenu-brain/issues/3). [Send a pull request](CONTRIBUTING.md#your-first-case). Keep real prompts and logs local.
 
 [Guides](docs/README.md) · [Discussions](https://github.com/Sezenu/sezenu-brain/discussions) · [Report a bug](https://github.com/Sezenu/sezenu-brain/issues/new?template=bug.yml) · [Changes](CHANGELOG.md)

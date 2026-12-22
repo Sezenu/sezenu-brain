@@ -1,5 +1,7 @@
 # What has been checked
 
+Each entry describes its own release. 3.0 removed several features that older entries measured, with their scripts and guides.
+
 ## 2.5.1
 
 One change in the updater, checked on Windows with Python 3.14. The release package updated disposable 2.4.1 and 2.5.0 workspaces, one of them with propagated folder permissions. The developer suite ran once with real processes. The results for 2.5.0 below apply to this version.
@@ -36,13 +38,13 @@ On Windows, fresh Claude Code sessions used a fictional non-English question wit
 
 Codex CLI 0.179.0 on Windows completed a separate live pair. A non-English question triggered a ticketed English search, returning the expected code and source. After editing the note and updating the runtime, a fresh process returned the new code and source without the stale or unrelated markers. Project trust and approval of the eight exact generated definitions were scoped to the test processes. The test used a standalone CLI, a sandbox-accessible Python 3.14 interpreter, inherited access in a disposable folder and workspace-write access to the test workspace. No permanent approval was added. The ledger and answer establish execution and correctness, not exclusive reliance on the lookup.
 
-Earlier trials failed with an untrusted project, unavailable nested Windows sandbox provisioning, an inaccessible interpreter and restrictive replacement file permissions. The updater now stages blank Windows files with destination inheritance and stops on different custom permissions. A configured connection alone does not guarantee that commands can run. Codex Desktop, other clients, Linux and macOS still need separate checks. [Reproduce the trial](LIVE.md).
+Earlier trials failed with an untrusted project, unavailable nested Windows sandbox provisioning, an inaccessible interpreter and restrictive replacement file permissions. The updater now stages blank Windows files with destination inheritance and stops on different custom permissions. A configured connection alone does not guarantee that commands can run. Codex Desktop, other clients, Linux and macOS still need separate checks. Reproduce the trial.
 
 ## 2.1.0
 
 The Windows synthetic replay used 39 questions with supplied English phrases. The expected note ranked first in 30 of 32 positive cases. Four unrelated cases produced zero false injections. Three ambiguous cases had no single target. One rewrite was rejected and no response exceeded the output budget. The question set changed, so earlier scores are not directly comparable.
 
-The [client trial](BENCHMARK.md) simulated both handoff directions, including a changed source and an interrupted edit. Both directions returned current context and an explicit resume on both passes. No stale, private or wrong-project sentinel appeared. These checks do not verify live client delivery, delegation, trust settings or translation quality. Native macOS and Linux execution for this release remains unverified.
+The client trial simulated both handoff directions, including a changed source and an interrupted edit. Both directions returned current context and an explicit resume on both passes. No stale, private or wrong-project sentinel appeared. These checks do not verify live client delivery, delegation, trust settings or translation quality. Native macOS and Linux execution for this release remains unverified.
 
 ## 2.0.1
 
@@ -130,7 +132,7 @@ Windows checks covered cooperating profile writers, interrupted upgrades, confli
 ## 0.5.0 local preview
 
 - The offline Python 3.11 Linux container passed 15 checks across dashboard access, dump preview, setup, client configuration, simulated hook events and MCP. The live browser view updated after another receipt without a page reload.
-- Five local CLI fixtures passed on Windows with Python 3.12. Run **python evaluate.py** in a package or installed workspace. The fixture creates and discards a notebook. These are narrow correctness checks, not a model accuracy score.
+- Five local CLI fixtures passed on Windows with Python 3.12, from a script that is no longer shipped.
 - The current decision and source were returned after replacing an older value. The original remained in history. An unseen topic returned no supported match. A second project's note stayed outside the search. A deleted source disappeared from indexed search. The index file can still contain old terms until rebuilt.
 - A temporary 0.4.0 installation retained a saved note during an upgrade to 0.5.0. Tested a text PDF with pypdf, a synthetic DOCX text fixture, VTT with a public example URL and a reviewed three-line dump.
 - In a browser, the standalone sample opened separately. The live dashboard loaded an isolated vault, found the saved SQLite passage and displayed an additional attributed handoff without a page reload.
@@ -155,7 +157,7 @@ A separate synthetic Obsidian folder on Windows retained its original note after
 
 ## Check it on your device
 
-1. Use [the playground](SETUP.md#try-the-playground) and review the generated hooks.
+1. Use the playground and review the generated hooks.
 2. Open the connected folder in a fresh client session. Ask for the saved decision and open task. Check whether the client delivered startup context before manual retrieval.
 3. Save a new fictional decision and open the Markdown source. Switch clients and ask for the reason in a fresh session. A manual search proves the file is present, not that a hook ran.
 4. Disconnect and confirm the project settings match your previous configuration.

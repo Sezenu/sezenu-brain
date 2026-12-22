@@ -10,7 +10,7 @@ You need Python 3.11 or newer. No account, administrator access or third-party P
 
 ## Instructions for the assistant
 
-1. Ask together for missing choices. Confirm the project name, client, a private staging location, a separate private workspace outside source control and the existing project folder where the user works. Identify existing installations before proposing a new one. Keep history import, sync, global settings and unrelated client integrations out of scope.
+1. Ask together for missing choices. Confirm the project name, client, a private staging location, a separate private workspace outside source control and the existing project folder where the user works. Identify existing installations before proposing a new one. Keep history import, global settings and unrelated client integrations out of scope.
 2. Save [bootstrap.py](https://raw.githubusercontent.com/Sezenu/sezenu-brain/main/bootstrap.py) as a new file in a trusted private directory. Inspect it before execution. Show its origin, the exact command and destination, then obtain permission to run it. Never pipe a download into a shell. Replace the example folder with a new staging path under an existing private directory.
 
    ```sh
@@ -25,7 +25,7 @@ You need Python 3.11 or newer. No account, administrator access or third-party P
    python start.py onboard "WORKSPACE" --project "Atlas" --client codex --target "PROJECT_FOLDER"
    ```
 
-4. Show the preview, including the exact paths and settings affected. Explain that Balanced + Autonomous can retain local excerpts, offer a later session a review and retry a save. The client may send context to its provider. Offer `python start.py install "WORKSPACE"` for a new workspace without hooks. For an existing installation, follow the packaged update instructions only with explicit upgrade approval. Stop on conflicts. Preserve custom files and existing handlers.
+4. Show the preview, including the exact paths and settings affected. Explain that Balanced can request an English lookup and retry a save. The client may send context to its provider. Offer `python start.py install "WORKSPACE"` for a new workspace without hooks. For an existing installation, follow the packaged update instructions only with explicit upgrade approval. Stop on conflicts. Preserve custom files and existing handlers.
 5. Only after approval of the connected setup, run the approved commands and check their output.
 
    ```sh
@@ -38,4 +38,4 @@ You need Python 3.11 or newer. No account, administrator access or third-party P
    python start.py verify-setup "WORKSPACE" --project "Atlas" --client codex --target "PROJECT_FOLDER"
    ```
 
-6. Report installation, isolated readback and observed live hook activity separately. With permission, save a harmless decision for the project. In a fresh session in the project folder ask for its reason and source without giving away the answer. Open the cited note and check Hook Health. State which checks remain unconfirmed.
+6. Report installation, isolated readback and observed live hook activity separately. With permission, save a harmless decision for the project. In a fresh session in the project folder ask for its reason and source without giving away the answer. Open the cited note and check `python brain.py continuity --project "Atlas"`. State which checks remain unconfirmed.

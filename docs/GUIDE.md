@@ -2,7 +2,7 @@
 
 Run these commands in your installed workspace. If you only have the source folder, create a new notebook first with `python brain.py init`. To choose a different notebook, put `--vault "Folder"` before the command.
 
-See [Everyday workflows](WORKFLOWS.md) for imports, captions, project receipts, board columns, recall modes, indexing and multi-device transfer.
+See [Everyday workflows](WORKFLOWS.md) for imports, captions, project receipts, board columns, recall modes, indexing and moving to another computer.
 
 ## Save a decision
 

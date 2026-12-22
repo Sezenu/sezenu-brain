@@ -12,7 +12,7 @@ body:
       options:
         - Installation or update
         - Search, notes or handoffs
-        - Explorer or Obsidian
+        - Obsidian or a Markdown editor
         - Claude Code or Codex
         - Skills or hooks
         - Local MCP server
@@ -32,7 +32,7 @@ body:
     id: steps
     attributes:
       label: How can we reproduce it?
-      description: If possible, start with the Harbor demo and include the smallest failing command.
+      description: If possible, use fictional notes and include the smallest failing command.
     validations:
       required: true
   - type: textarea
