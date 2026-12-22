@@ -192,6 +192,8 @@ def save(root, args):
             raise ValueError("Use an active installation with memory enabled.")
     chain = re.match(r"(?:Supersedes: \[\[[^\]\n]*\]\]\n+)+", body)
     supersedes, body = (chain[0], body[chain.end():]) if chain else ("", body)
+    # All of this is the agent's text. A checked quote of one sentence must not vouch for another.
+    title, body = scrub(title), scrub(body)
     if quote:
         cut = None
         if work:
@@ -224,7 +226,7 @@ def save(root, args):
         similar = related_decisions(list(found.values()), title, body)
     body = supersedes + body
     if getattr(args, "alias", []):
-        aliases = list(dict.fromkeys(args.alias))
+        aliases = list(dict.fromkeys(map(scrub, args.alias)))
         if len(aliases) > 12 or any(len(a) > 80 or "|" in a for a in aliases):
             raise ValueError("Use at most twelve short aliases without the pipe character.")
         body += "\n\nAliases: " + " | ".join(aliases)
@@ -334,8 +336,8 @@ def save_note(root, *, project, title, kind, body, links=(), now=None, said="age
         header += "Home: [[Brain]]\n"
     text = header + "\n" + body + "\n"
     if links:
-        text += "\n## Related\n\n" + "".join(f"- [[{filename(link)}]]\n" for link in links)
-    stem = filename(title if said == "owner" else _CLAIMS.sub("", title))  # The path is shown too.
+        text += "\n## Related\n\n" + "".join(f"- [[{_stem(link)}]]\n" for link in links)
+    stem = _stem(title)  # The path is shown too.
     for number in range(1, 10001):
         suffix = "" if number == 1 else f" ({number})"
         path = folder / f"{stem}{suffix}.md"
@@ -413,9 +415,39 @@ def voice(note):
 _CLAIMS = re.compile(r"(?i)quotes\s+the\s+owner|[\[(]\s*owner\W?s\s+words\s*[\])]|owner\W?s\s+words\s*[:：]")
 
 
+# Characters that show as a gap, and characters that show as nothing.
+_GAPS = frozenset("\u115f\u1160\u2800\u3164\uffa0")
+_MARKS = frozenset("\u034f\u17b4\u17b5\u180b\u180c\u180d\u180f")
+
+
+def _hidden(c):
+    return (c in _MARKS or "\ufe00" <= c <= "\ufe0f" or "\U000e0100" <= c <= "\U000e01ef"
+            or unicodedata.category(c) == "Cf" or unicodedata.category(c) == "Cc" and not c.isspace())
+
+
+def _seen(text):
+    """The text as a reader sees it, so that a hidden character cannot split a label."""
+    table = {ord(c): " " if c in _GAPS else None for c in set(text) if c in _GAPS or _hidden(c)}
+    return text.translate(table) if table else text
+
+
+def scrub(text):
+    """An agent's text without what only the engine may claim. Other text is returned unchanged."""
+    cleaned, found = _CLAIMS.subn("(claim removed)", _seen(text))
+    return cleaned if found else text
+
+
 def unclaimed(note, text):
     """A title or body as shown: an agent's note cannot look like one that quotes the owner."""
-    return text if note.said == "owner" else _CLAIMS.sub("(claim removed)", text)
+    return text if note.said == "owner" else scrub(text)
+
+
+def _stem(title):
+    """A file name without a label, which removing punctuation could otherwise spell."""
+    stem = filename(title)
+    while (cleaned := filename(_CLAIMS.sub("", _seen(stem)))) != stem:
+        stem = cleaned
+    return stem
 
 
 QUOTED = re.compile(r"\A(?:Owner's words|Reported words, not verified): \"(.*)\"[ \t]*$", re.M)
@@ -766,9 +798,10 @@ def read_one(root, args):
         if not items:
             raise ValueError("Unbound or unavailable library note.")
         item = items[0]
-        print(json.dumps(dict(source=item.source,title=item.title,kind=item.kind,said=voice(item),
+        title = unclaimed(item, item.title)
+        print(json.dumps(dict(source=item.source,title=title,kind=item.kind,said=voice(item),
                               created=timestamp(item),text=item.body),ensure_ascii=False)
-              if args.json else f"{item.title} [{item.source}]\n{item.body}")
+              if args.json else f"{title} [{item.source}]\n{item.body}")
         return
     parts = args.source.replace("\\", "/").split("/")
     if not parts[-1].lower().endswith(".md"):
@@ -786,11 +819,12 @@ def read_one(root, args):
     note = read_note(root, path)
     if note is None:
         raise ValueError("Unsafe, oversized or unreadable note.")
+    title = unclaimed(note, note.title)
     if args.json:
-        print(json.dumps(dict(source=note.source, title=note.title, kind=note.kind, said=voice(note),
+        print(json.dumps(dict(source=note.source, title=title, kind=note.kind, said=voice(note),
                               created=timestamp(note), text=note.body), ensure_ascii=False))
     else:
-        print(f"{note.title} [{label(note)}]\n  {note.source}\n{note.body}")
+        print(f"{title} [{label(note)}]\n  {note.source}\n{note.body}")
 
 
 def tasks(pool):
@@ -963,7 +997,7 @@ def retrieve(root, args):
     rows = []
     for note in pins + [n for _, n in ranked[:limit]]:
         pinned = note.source in selected
-        rows.append(dict(source=note.source, title=clipped(note.title, 200), kind=note.kind, said=voice(note),
+        rows.append(dict(source=note.source, title=clipped(unclaimed(note, note.title), 200), kind=note.kind, said=voice(note),
                          created=timestamp(note), pinned=pinned,
                          text=clipped(note.body, 2000) if pinned else (passages.get(note.source) or excerpt(note, query, exact))))
         if note.task_id:

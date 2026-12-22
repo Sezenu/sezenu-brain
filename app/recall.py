@@ -402,8 +402,10 @@ def owner_block(brain, root, limit, sources=None):
             break
         if not _safe(note):
             continue
+        title = brain.unclaimed(note, _clean(note.title))[:70]
         body = brain.clipped(brain.unclaimed(note, _rule(brain, note)), 260)
-        line = f"- [{brain.voice(note)}] {brain.unclaimed(note, _clean(note.title))[:70]}: {body}"
+        # Cleaned again as one text: a title and a body must not join into a quote.
+        line = f"- [{brain.voice(note)}] " + brain.unclaimed(note, f"{title}: {body}")
         if len(line.encode()) < room:
             lines.append(line)
             room -= len(line.encode()) + 1
@@ -484,7 +486,7 @@ def _lines(brain, root, project, event, query, focus, translator, snapshot, stat
         body = _clean(_REPLACES.sub("", excerpts.get(note.source, note.body)))
         if note.kind == "task":
             body = f"Open task {note.task_id}: {body}"
-        same = body.casefold()
+        same = brain.scrub(body).casefold()  # A copy of a quote is saved without its claim.
         # Of two notes with one text, the one that quotes the owner is shown, in the first one's place.
         if body and (same not in found or note.said == "owner" != found[same][0].said):
             found[same] = note, body
