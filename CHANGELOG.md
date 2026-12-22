@@ -6,7 +6,7 @@ The memory now runs itself and knows who said what.
 
 **Your memory**
 
-- Every note and delivered record says `quotes the owner` or `agent's summary`. A note quotes you only when its `--quote` is one run of words in a prompt you typed in that session; a quote cut from inside a sentence is marked with "…". Prompts are kept as keyed hashes, never as text.
+- Every note and delivered record says `quotes the owner` or `agent's summary`. A note quotes you only when its `--quote` is one run of words in a prompt you typed in that session; a quote cut from inside a sentence is marked with "…". Imitated labels are removed from what an agent writes. Prompts are kept as keyed hashes, never as text.
 - Notes about you live in `Brain/Owner/`, reach every connected project and open each session.
 - `choice` records a correction or a different pick. Only a new checked quote that says more than an approval replaces a note that quotes you.
 - `known` shows what memory would send and what it sent. `forget` removes a note and its records.
