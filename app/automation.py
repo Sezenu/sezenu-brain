@@ -8,8 +8,8 @@ import re
 
 import brain
 
-DEFAULTS = dict(start=900, prompt=350, agent=450, hints={}, reminders=True, learning=True, save_retry=True,
-                autonomy="autonomous", review_limit=3, night_hour=3, context_budget=6000, agent_search="retry", model=None, translator=None)
+DEFAULTS = dict(start=900, prompt=350, agent=450, hints={}, reminders=True, save_retry=True,
+                agent_search="retry", model=None, translator=None)
 
 
 def state(home):
@@ -39,15 +39,7 @@ def key(project):
 
 def preferences(home, project):
     data = read(state(home) / ("policy-" + key(project) + ".json"), {})
-    settings = {**DEFAULTS, **data}
-    if settings["autonomy"] != "autonomous":
-        settings["autonomy"] = "assisted"
-        settings["learning"] = data.get("learning") is True
-        settings["save_retry"] = data.get("save_retry") is True
-    for option, low, high in (("review_limit", 0, 20), ("night_hour", 0, 23), ("context_budget", 512, 100000)):
-        if type(settings[option]) is not int or not low <= settings[option] <= high:
-            raise ValueError("Invalid autonomy policy.")
-    return settings
+    return {**DEFAULTS, **data}  # Keys that an earlier release wrote are kept and ignored.
 
 
 def routes(home):
@@ -106,11 +98,6 @@ def register_parsers(actions):
             for name in ("start", "prompt", "agent"):
                 p.add_argument("--" + name, type=int, help="Approximate token allowance (128–4000).")
             p.add_argument("--agent-search", choices=("retry", "warn", "off"), help="English lookup verification in Balanced and Thorough.")
-            p.add_argument("--autonomy", choices=("autonomous", "assisted"))
-            p.add_argument("--review-limit", type=int, help="Maximum independent claims per project per UTC day, 0–20.")
-            p.add_argument("--night-hour", type=int, help="Local maintenance hour, 0–23.")
-            p.add_argument("--context-budget", type=int, help="Soft estimate for cumulative memory output, 512–100000 units.")
-            p.add_argument("--learning", choices=("on", "off"), help="Queue filtered correction excerpts for review.")
             p.add_argument("--save-retry", choices=("on", "off"), help="Request a single continuation for an unrecorded edit.")
             p.add_argument("--reminders", choices=("on", "off"))
             p.add_argument("--hint", action="append", metavar="ROLE=TOPIC")
@@ -133,21 +120,10 @@ def configure(home, args):
             if not 128 <= value <= 4000:
                 raise ValueError("Budget must be 128 to 4000.")
             settings[name] = value
-    if getattr(args, "autonomy", None) and settings["autonomy"] != args.autonomy:
-        settings["autonomy"] = args.autonomy
-        settings["save_retry"] = settings["learning"] = args.autonomy == "autonomous"
-    for option, low, high in (("review_limit", 0, 20), ("night_hour", 0, 23), ("context_budget", 512, 100000)):
-        value = getattr(args, option, None)
-        if value is not None:
-            if not low <= value <= high:
-                raise ValueError(f"{option} must be between {low} and {high}.")
-            settings[option] = value
     if args.agent_search:
         settings["agent_search"] = args.agent_search
-    for flag in ("learning", "save_retry"):
-        value = getattr(args, flag, None)
-        if value is not None:
-            settings[flag] = value == "on"
+    if args.save_retry:
+        settings["save_retry"] = args.save_retry == "on"
     if args.reminders:
         settings["reminders"] = args.reminders == "on"
     if args.translator:
@@ -177,7 +153,7 @@ def configure(home, args):
             settings["hints"][role.casefold()] = topic.strip()
         else:
             settings["hints"].pop(role.casefold(), None)
-    if any(getattr(args, k, None) is not None for k in ("start", "prompt", "agent", "reminders", "agent_search", "model", "translator", "hint", "save_retry", "learning", "autonomy", "review_limit", "night_hour", "context_budget")):
+    if any(getattr(args, k, None) is not None for k in ("start", "prompt", "agent", "reminders", "agent_search", "model", "translator", "hint", "save_retry")):
         write(state(home) / ("policy-" + key(project) + ".json"), settings)
     print(json.dumps(settings, ensure_ascii=False, indent=2))
 

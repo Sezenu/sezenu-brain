@@ -407,9 +407,8 @@ def _records(brain, root, project, event, query, model, focus, translator, excer
     if query:
         import retrieval
         if stats is not None and not pool:
-            from lesson_review import shared
             from vault_library import mounts
-            stats["empty"] = not mounts(root.parent, project) and not shared(root)
+            stats["empty"] = not mounts(root.parent, project)
         matches = retrieval.search(pool, query, root=root, project=project, model=model,
                                    strict=True, limit=2 if event == "SubagentStart" else 12,
                                    translator=translator)
@@ -417,26 +416,6 @@ def _records(brain, root, project, event, query, model, focus, translator, excer
         if stats is not None and event == "UserPromptSubmit":
             import evidence
             ranked, info = evidence.select(pool, query, ranked)
-            if stats.get("adaptive") and not info["conflicts"]:
-                import autonomy
-                import maintenance
-                import lexical
-                fix = stats.get("correction")
-                if fix and "source" in fix:
-                    saved = next((n for n in pool if source_id(n.source) == fix["source"]
-                                  and autonomy.content_id(n) == fix["content"]), None)
-                    if saved and lexical.identifiers(query) <= lexical.identifiers(saved.title+" "+saved.body+" "+(saved.task_id or "")):
-                        ranked = [(1, saved, brain.clipped(_clean(saved.body), 205))] + [r for r in ranked if r[1] != saved][:2]
-                        stats["feedback_used"] = True
-                if len(ranked) == 1:
-                    import sqlite3
-                    try:
-                        linked = maintenance.related(root.parent, project, ranked[0][1], pool, query)
-                    except (ValueError, OSError, sqlite3.Error):
-                        linked = None
-                    if linked and linked != ranked[0][1]:
-                        ranked.append((.1, linked, brain.clipped(_clean(linked.body), 205)))
-                        info["related"] += 1
             stats.update(info, original=sum("Original" in m[3] for m in matches),
                          translated=sum("English" in m[3] for m in matches),
                          semantic=sum("Vector" in m[3] for m in matches),

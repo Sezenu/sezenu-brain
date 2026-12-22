@@ -116,7 +116,7 @@ class SwitchTests(unittest.TestCase):
         self.enterContext(patch.object(integrations, "HERE", self.new))
         self.enterContext(patch.object(worklog, "__file__", str(self.new / "worklog.py")))
         automation.write(automation.state(self.new) / ("policy-" + automation.key("Atlas") + ".json"),
-                         {"agent_search": "off", "autonomy": "assisted", "save_retry": True})
+                         {"agent_search": "off", "save_retry": True})
         args = Namespace(project="Atlas", root=self.repo, client="codex", lexical=False,
                          global_bridge=False)
 

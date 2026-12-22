@@ -10,7 +10,6 @@ import unittest
 from unittest.mock import patch
 
 import automation
-import autonomy
 import brain
 import clients
 import continuity
@@ -118,41 +117,25 @@ class ShellTests(unittest.TestCase):
             self.assertNotRegex("Bash", hooks["PostToolUse"][0]["matcher"])
             self.assertRegex("Edit", hooks["PostToolUse"][0]["matcher"])
 
-    def test_minimum_external_parallel_with_pending_review(self):
+    def test_minimum_external_parallel_session(self):
         project = "猫" * 66 + "aa"
         self.args.project = project
         work = worklog.session(project, "claude", "one")
         continuity.start(self.home, project, worklog.session(project, "codex", "two"), "codex")
         automation.write(automation.state(self.home) / ("policy-" + automation.key(project) + ".json"),
                          {"start": 128})
-        with patch.object(autonomy, "opening", return_value=["pinned " * 100]) as opening:
-            result = self.hook("SessionStart")
-        self.assertFalse(opening.call_args.kwargs["allow_review"])
+        result = self.hook("SessionStart")
         self.assertIn("--project=" + json.dumps(project, ensure_ascii=False), result)
         self.assertIn("--work-id " + work, result)
         self.assertIn("Another session", result)
         self.assertNotIn("Private local argv", result)
         self.assertLessEqual(len(result.encode()), 384)
 
-    def test_small_budget_does_not_reserve_real_review(self):
-        import memory_review
-        author = worklog.session("Map", "codex", "author")
-        continuity.start(self.home, "Map", author, "codex")
-        source = brain.save_note(self.vault, project="Map", title="Dock", kind="decision",
-                                 body="Use a violet beacon.")["source"]
-        self.assertTrue(memory_review.enqueue(self.vault, "Map", author, source))
-        policy = automation.state(self.home) / ("policy-" + automation.key("Map") + ".json")
-        automation.write(policy, {"start": 128})
-        self.assertNotIn("--grant=", self.hook("SessionStart"))
-        automation.write(policy, {"start": 1200})
-        with patch("maintenance.due", side_effect=OSError):
-            self.assertIn("--grant=", self.hook("SessionStart"))
-
     def test_whole_multilingual_blocks(self):
         line = "source " + "路径/" * 60 + "Résumé.md"
         size = len(line.encode())
         self.assertEqual(integrations.pack([line], size - 1), "")
         self.assertEqual(integrations.pack([line], size), line)
-        grant = "--grant=" + "a" * 32
-        self.assertEqual(integrations.pack([line, grant], size + len(grant)), line)
-        self.assertEqual(integrations.pack([line, grant], size + len(grant) + 1), line + "\n" + grant)
+        flag = "--ticket=" + "a" * 24
+        self.assertEqual(integrations.pack([line, flag], size + len(flag)), line)
+        self.assertEqual(integrations.pack([line, flag], size + len(flag) + 1), line + "\n" + flag)

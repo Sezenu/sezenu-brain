@@ -10,7 +10,6 @@ import unittest
 from unittest.mock import patch
 
 import brain
-import learning
 import recall
 
 
@@ -49,17 +48,6 @@ class ProjectScopeTests(unittest.TestCase):
         self.assertIn("Never allow amber release", text)
         self.assertTrue(stats["conflicts"])
         self.assertFalse(stats["strong"])
-
-    def test_pending_learning_stays_out_until_approved(self):
-        text = "I prefer concise answers."
-        key = learning.proposal_key("Atlas", text)
-        with learning.inbox(self.home, "Atlas", True) as db:
-            db.execute("INSERT INTO proposals VALUES (?,?,2,?,'pending')", (key, text, int(time.time())))
-        for event in ("SessionStart", "UserPromptSubmit", "SubagentStart"):
-            self.assertNotIn(text, self.build(event, "concise answers"))
-        learning.decide(self.root, "Atlas", key, "approve")
-        self.assertIn(text, self.build())
-        self.assertNotIn(text, self.build(project="Atlas Beta"))
 
     def test_profile_approval_is_exact_and_startup_only(self):
         data = {"projects": ["Atlas"], "entries": [

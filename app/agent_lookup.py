@@ -265,8 +265,6 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
     ticket = secrets.token_hex(12)
     if ask:
         message = instruction(home, project, ticket)
-        if (stats.get("correction") or {}).get("attempts"):
-            message = "A prior search missed. Try alternate English topic terms, retaining all constraints. " + message
         available = limit - sum(len(line.encode()) + 1 for line in prefix) - EMPTY_SIZE - 160
         if len(message.encode()) > available:
             message = ("Use startup workspace: brain.py agent-search --project=" + json.dumps(project, ensure_ascii=False)
@@ -322,7 +320,7 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
     if ask:
         enforce = not balanced or bool(_ASKS.search(prompt))
         begin(home, project, session, client, prompt, ticket, key if balanced else None,
-              enforce, dict(info, tags=tags, volatile=volatile, has_observation=stats.get("has_observation", False)))
+              enforce, dict(info, tags=tags, volatile=volatile))
     else:
         cancel(home, session)
     if balanced and tags and not info["conflicts"]:
@@ -488,16 +486,6 @@ def execute(home, root, args):
             if row["cache_key"] and fresh and len(fresh) == len(results) and not info["dropped"]:
                 fresh.append(row["cache_key"])
             remember(db, session, fresh, 120 if volatile or len(ranked) > 1 else CACHE_SECONDS)
-        if (not info.pop("has_observation", False) and not info["conflicts"]
-                and (home / "lesson_review.py").is_file()):
-            import lesson_review
-            room = info["budget"] - info["bytes"] - len(encoded().encode()) - 28
-            if room > 0:
-                lesson = lesson_review.context(home, args.project, query, min(room, 300))
-                if lesson:
-                    payload["shared_observations"] = lesson
-                    if len(encoded().encode()) + info["bytes"] > info["budget"]:
-                        del payload["shared_observations"]
         output = encoded()
         info["bytes"] += len(output.encode())
         changed = db.execute("""UPDATE lookups SET status='searched',original=NULL,cache_key=NULL,
@@ -507,11 +495,6 @@ def execute(home, root, args):
         if changed.rowcount != 1:
             raise ValueError("The active turn changed during search.")
         print(output, flush=True)
-    import autonomy
-    try:
-        autonomy.search_result(home, args.project, session, output, len(results), args.ticket)
-    except (ValueError, OSError, sqlite3.Error):
-        pass
 
 
 def audit(home, project, limit=10, include_local=False):

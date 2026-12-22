@@ -16,7 +16,6 @@ import automation
 import brain
 import continuity
 import coverage_report
-import distill
 import integrations
 import start
 import worklog
@@ -67,25 +66,18 @@ class Cycle(unittest.TestCase):
                 self.assertIn("--work-id", self.edit(session=session))
                 self.assertIn('"block"', self.raw("Stop", session))
 
-    def test_only_a_memory_opt_out_discards_drafts(self):
+    def test_only_a_memory_opt_out_discards_unsaved_edits(self):
         work = self.work()
         self.raw("SessionStart")
         self.raw("UserPromptSubmit", prompt="The harbor lamp stays amber because boats expect it.")
-        distill.propose(self.home, "Harbor", work, "The lamp stays amber because boats expect it.")
-        def drafts():
-            return distill.summary(self.home, "Harbor").get(work, {}).get("pending", 0)
-        kept = drafts()
-        self.assertGreater(kept, 0)
         self.edit()
         self.raw("UserPromptSubmit", prompt="Don't store dates as strings, which format did we pick?")
         self.assertTrue(worklog.muted(self.home, work))
         self.raw("UserPromptSubmit", prompt="Rename the lamp module")
-        self.assertGreaterEqual(drafts(), kept)
         self.assertEqual(continuity.report(self.home, "Harbor")["gaps"], [work])
         self.raw("UserPromptSubmit", prompt="x" * 17000 + " please do not remember this")
         self.assertTrue(worklog.muted(self.home, work))
         self.raw("UserPromptSubmit", prompt="ok")
-        self.assertEqual(drafts(), 0)
         self.assertFalse(continuity.report(self.home, "Harbor")["gaps"])
 
     def test_subagent_edit_belongs_to_its_parent(self):
@@ -129,14 +121,14 @@ class Cycle(unittest.TestCase):
         args = integrations.options(["--project=Harbor", "--root=" + str(self.target), "--client=claude"])
         seen = []
         with patch.object(integrations, "HERE", self.home), redirect_stdout(StringIO()), \
-                patch("autonomy.opening", side_effect=lambda *a, **k: seen.append(integrations.READY[0]) or []):
+                patch("coverage_report.hint", side_effect=lambda *a, **k: seen.append(integrations.READY[0]) or ""):
             integrations.worker(args, dict(hook_event_name="SessionStart", session_id="new", cwd=str(self.target)))
         self.assertIn("north pier", seen[0])
         self.assertIn("--work-id " + self.work("new"), seen[0])
 
     def real(self, event, stdout, patch_line="", **fields):
         """A real process: the fast test runner has no time limit and no exit of its own."""
-        run = ("import sys, runpy, time\nsys.path.insert(0, sys.argv[1])\nimport autonomy\n" + patch_line +
+        run = ("import sys, runpy, time\nsys.path.insert(0, sys.argv[1])\nimport coverage_report\n" + patch_line +
                "\nscript = sys.argv[1] + '/integrations.py'\nsys.argv = [script, *sys.argv[2:]]\n"
                "runpy.run_path(script, run_name='__main__')\n")
         payload = dict(hook_event_name=event, session_id="slow", cwd=str(self.target), **fields)
@@ -146,7 +138,7 @@ class Cycle(unittest.TestCase):
 
     def test_a_start_that_runs_out_of_time_still_delivers_once(self):
         self.handoff("Painted the north pier")
-        stall = "autonomy.opening = lambda *a, **k: time.sleep(60)"
+        stall = "coverage_report.hint = lambda *a, **k: time.sleep(60)"
         process, data = self.real("SessionStart", subprocess.PIPE, stall)
         out, _ = process.communicate(data, timeout=30)
         self.assertEqual(process.returncode, 0)
@@ -227,20 +219,6 @@ class Cycle(unittest.TestCase):
         continuity.prune(self.home, "Harbor")
         self.assertEqual(len(continuity.report(self.home, "Harbor")["sessions"]), 20)
 
-    def test_unused_review_offers_do_not_use_up_the_day(self):
-        import memory_review
-        self.raw("SessionStart", "author", client="codex")
-        ref = self.cli("add", "Lamp color", "--project", "Harbor", "--kind", "decision", "--body", "The lamp is amber.",
-                       "--work-id", self.work("author", "codex")).splitlines()[0].removeprefix("Saved: ")
-        self.assertTrue(ref)
-        self.assertNotIn("--grant=", self.text("SessionStart", "busy", source="resume"))
-        self.assertIn("--grant=", self.text("SessionStart", "reader-1", source="startup"))
-        with sqlite3.connect(next((self.home / ".sezenu-state").glob("auto-*.sqlite3"))) as db:
-            db.execute("UPDATE requests SET expires=?", (int(time.time()) - 1,))
-        db.close()
-        self.assertIn("--grant=", self.text("SessionStart", "reader-2", source="startup"))
-        self.assertEqual(memory_review.summary(self.vault, "Harbor")["remaining"], 3)
-
     def test_a_replacement_leaves_one_current_decision(self):
         def add(title, body, *extra):
             out = self.cli("add", title, "--project", "Harbor", "--kind", "decision", "--body", body, *extra)
@@ -262,15 +240,6 @@ class Cycle(unittest.TestCase):
         _, said = add("Lunch menu", "Soup on Mondays.")
         self.assertNotIn("similar topic", said)
         self.cli("add", "Other", "--project", "Harbor", "--body", "x", "--replaces", new, ok=False)
-
-    def test_upkeep_of_a_large_project_waits_without_reading_it(self):
-        import maintenance
-        self.handoff("Painted the north pier")
-        folder = self.vault / "Projects/Harbor"
-        for number in range(701):
-            (folder / f"Buoy {number}.md").write_text("# Buoy", encoding="utf8")
-        with patch.object(brain, "read_note", side_effect=AssertionError):
-            self.assertEqual(maintenance.due(self.vault, "Harbor", hook=True)["status"], "deferred")
 
     def test_large_budget_stays_below_the_client_limit(self):
         automation.write(automation.state(self.home) / ("policy-" + automation.key("Harbor") + ".json"), {"start": 4000})
