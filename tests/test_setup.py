@@ -73,6 +73,25 @@ class SetupTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             start.backup(self.home, self.backup)
 
+    @unittest.skipUnless(start.os.name == "nt", "Windows permissions")
+    def test_propagated_permissions_do_not_stop_an_update(self):
+        import subprocess
+        def icacls(name, *change):
+            subprocess.run(["icacls", str(self.home / name), *change], check=True, capture_output=True)
+        def same(name):
+            return start._windows_dacl(self.home / name) == start._windows_dacl(self.home / "recall.py")
+        icacls("desk.py", "/reset")  # Windows marks these entries as propagated. They grant the same.
+        self.assertTrue(same("desk.py"))
+        icacls("lexical.py", "/inheritance:d")
+        icacls("evidence.py", "/grant", "*S-1-5-11:(M)")
+        self.assertFalse(same("lexical.py"))
+        self.assertFalse(same("evidence.py"))
+        path = self.home / "desk.py"
+        before = path.read_bytes()
+        self.backup.mkdir()
+        start._apply_update(self.home, [(path, before, before + b"# new")], self.backup)
+        self.assertEqual(path.read_bytes(), before + b"# new")
+
     def test_linked_files(self):
         external = self.root / "external"
         external.write_bytes(b"external")

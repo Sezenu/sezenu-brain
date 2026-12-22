@@ -1,5 +1,9 @@
 # What has been checked
 
+## 2.5.1
+
+One change in the updater, checked on Windows with Python 3.14. The release package updated disposable 2.4.1 and 2.5.0 workspaces, one of them with propagated folder permissions. The developer suite ran once with real processes. The results for 2.5.0 below apply to this version.
+
 ## 2.5.0
 
 Windows checks with Python 3.14 ran the developer suite, once with real processes. The release package updated a disposable 2.4.1 workspace and installed a fresh one. An update was stopped at several points and repeated.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.5.1
+
+- Fix updates on Windows that stopped with "Runtime permissions differ from the folder" although the permissions were the same. No file was changed when this happened. Repeat the update command.
+
 ## 2.5.0
 
 **Notes that were found now arrive**
