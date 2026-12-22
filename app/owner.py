@@ -22,7 +22,8 @@ _PUT_IN = re.compile(
     r"local-command-stdout|local-command-caveat|bash-stdout|bash-stderr|ide_[\w-]*)\b[^>]*>(?:.*</\1>|.*\Z)"
     # The editor's own block ends where the request starts. Without that heading, nothing after it was typed.
     r"|(?m:^)#[ \t]+Context from my IDE setup(?:.*(?m:^)##[ \t]+My request for[^\n]*|.*\Z)", re.S | re.I)
-_SENTENCE = re.compile(r"(?<=[.!?…。！？؟])\s+|[\r\n]+")
+_SENTENCE = re.compile(r"(?<=[.!?…。！？؟])\s+|[\r\n]+")  # A full stop or a line break.
+_LETTER = re.compile(r"[^\W\d_]")
 KEPT_SECONDS = 48 * 3600
 MAX_WORDS, MAX_TAGS, TAG = 2000, 5000, 16
 # A quote made only of these agrees with something. It does not say what.
@@ -72,6 +73,23 @@ def _fresh(home, work):
     return [row for row in automation.read(_marker(home, work), []) if row[0] > since]
 
 
+def _sentences(text):
+    """The words of typed text and the word numbers where its sentences start and end.
+
+    A full stop or a line break before a lowercase letter ends no sentence.
+    """
+    words, edges, breaks = [], [0], []
+    for piece in _SENTENCE.split(text):
+        letter = _LETTER.search(piece)
+        if letter:
+            if not letter[0].islower():
+                edges += breaks
+            breaks = []
+        words += brain.normalize(piece)
+        breaks.append(len(words))
+    return words, sorted({*edges, *breaks})  # The end of the text is always an edge.
+
+
 def remember(home, work, prompt):
     """Keep keyed hashes of the three-word runs of one typed prompt, in order. Never the text.
 
@@ -82,11 +100,7 @@ def remember(home, work, prompt):
             brain.check(path).unlink(missing_ok=True)
     parts, room = [], MAX_WORDS
     for text in _PUT_IN.split(prompt)[::2]:
-        words, edges = [], [0]
-        for sentence in _SENTENCE.split(text):
-            words += brain.normalize(sentence)
-            if len(words) > edges[-1]:
-                edges.append(len(words))
+        words, edges = _sentences(text)
         if len(words) > room:
             words, edges = words[:room], [edge for edge in edges if edge < room]  # The cut is not an end.
         room -= len(words)
@@ -206,7 +220,7 @@ def _copy(home, folder, project):
         mark = marks.get(key, [])
         if mark and mark[1] is None or mark[:1] == [digest]:
             continue
-        if any(other[0] == digest for name, other in marks.items() if name != key):
+        if not (mark and mark[1]) and any(other[0] == digest for name, other in marks.items() if name != key):
             marks[key] = [digest, "", ""]  # The same file in another folder of this project.
             automation.write(_marks(home, project), marks)
             continue
@@ -349,7 +363,8 @@ def _records(home, root, source):
                 yield "delivery log", rewrite(path, [[*row[:2], [s for s in row[2] if s != source]] for row in rows])
         elif path.name.startswith("imported-"):
             marks = automation.read(path, {})
-            names = [n for n, mark in marks.items() if mark[1] == source]
+            digests = {mark[0] for mark in marks.values() if mark[1] == source}
+            names = [n for n, mark in marks.items() if mark[0] in digests]  # Each folder that holds this text.
             if names:
                 yield ("built-in import record (the file is not copied again)",
                        rewrite(path, {**marks, **{n: [marks[n][0], None, None] for n in names}}))
