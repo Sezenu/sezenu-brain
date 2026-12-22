@@ -17,7 +17,7 @@ The first preference stays in Notes and reaches no project by itself. Use `--own
 
 ## What memory knows about you
 
-Every saved note says who said it: `quotes the owner` or `agent's summary`. An agent's summary is unchecked. A note quotes you only when it was saved with `--quote` and Sezenu finds those words, three or more, as one run in a prompt you typed in that session. A quote that starts or ends inside a sentence is saved with "…" there, so that "… delete the old backups" does not read as an instruction. Only the quote is checked, not the rest of the note. A file you write into `Brain/Owner/` yourself with a line `Said: owner` is labelled the same way.
+Every saved note says who said it: `quotes the owner` or `agent's summary`. An agent's summary is unchecked. A note quotes you only when it was saved with `--quote` and Sezenu finds those words, three or more, as one run in a prompt you typed in that session. A quote that starts or ends inside a sentence is saved with "…" there, so that "… delete the old backups" does not read as an instruction. A full stop or a line break before a lowercase letter does not end a sentence. Case, accents and punctuation are not compared, so a question can be quoted as a statement. Text written without spaces between words, such as Chinese or Japanese, cannot be checked as a quote. Only the quote is checked, not the rest of the note. A file you write into `Brain/Owner/` yourself with a line `Said: owner` is labelled the same way.
 
 `Brain/Owner/` holds facts about you, one per file. Every connected project reads it. Everything else stays in its project. A session start lists the owner notes first, within their own [allowance](AUTOMATION.md#tune-one-project).
 

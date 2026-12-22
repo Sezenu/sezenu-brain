@@ -6,7 +6,7 @@ Paste this into an assistant that can download public files and run local comman
 
 > Help me install the latest stable Sezenu Brain from https://raw.githubusercontent.com/Sezenu/sezenu-brain/main/INSTALL.md. Follow its verification steps. Ask before running downloaded code or making changes to my workspace or client. Preserve my notes, settings and hooks. Show me how to check recall in a new session.
 
-You need Python 3.11 or newer. No account, administrator access or third-party Python packages are required. If your assistant cannot download files, use [manual setup](docs/SETUP.md).
+You need Python 3.11 or newer, and Claude Code needs 2.1.139 or later. No account, administrator access or third-party Python packages are required. If your assistant cannot download files, use [manual setup](docs/SETUP.md).
 
 ## Instructions for the assistant
 

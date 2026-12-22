@@ -20,12 +20,12 @@ Paste this into an assistant that can download files and run commands.
 
 ## What it does
 
-After setup the hooks and your agent do the saving. You work as usual.
+After setup, hooks deliver the notes and ask your agent to save. You work as usual.
 
 - **Continues where you stopped.** A new session opens with the last handoff, open tasks and current decisions of that project. After compaction a session gets its own handoff back.
-- **Learns from your corrections.** When you say no and pick something else, the agent saves what it proposed, what you chose and your exact words.
+- **Learns from your corrections.** When you say no and pick something else, the agent is asked to save what it proposed, what you chose and the words you typed.
 - **Knows you in every project.** Facts about you live in `Brain/Owner/` and open each session. Everything else stays in its project.
-- **Says who said it.** A note counts as quoting you only if those words are in a prompt you typed in that session. An agent's summary never replaces a note that quotes you.
+- **Says who said it.** `quotes the owner` means that the quoted words, in that order, are in a prompt you typed in that session, or that you marked your own file in `Brain/Owner/` with `Said: owner`. The agent writes the rest of its note. An agent's summary never replaces a note that quotes you.
 - **Finds notes in other languages.** If the first search finds nothing, the hook can ask your agent for an English lookup. No extra model is needed.
 - **Belongs to you.** Plain Markdown files, readable in any editor or in [Obsidian](docs/OBSIDIAN.md). Change agents and keep the memory.
 
@@ -45,6 +45,8 @@ Connect a disposable project called **Atlas**, then try these requests in order.
 
 ## Stay in control
 
+Run these in the installed workspace.
+
 ```sh
 python brain.py known --project Atlas                      # what the next session will receive
 python brain.py forget "Owner/Dates.md" --project Atlas    # preview, then repeat with --apply
@@ -52,14 +54,15 @@ python brain.py doctor                                     # notes, links and ho
 ```
 
 - Add `[no-memory]` to a request to keep it out of memory. Mark a note `private: true` to keep it from hooks, lookups and MCP.
-- Sezenu makes no network request unless you turn on release notices. Your agent does send the notes it receives to its own provider. Review [local exclusions](SECURITY.md#local-exclusions) and [what the labels can and cannot prove](SECURITY.md#who-said-a-note) first.
+- Sezenu contacts GitHub only when you install, update or check for a release, or turn on release notices. Your agent sends the notes it receives to its own provider. Review [local exclusions](SECURITY.md#local-exclusions) and [what the labels can and cannot prove](SECURITY.md#who-said-a-note) first.
+- To check quotes, Sezenu keeps keyed hashes of your prompts in `.sezenu-state` until the session ends. After 48 hours they are no longer used, and a later session start or prompt removes them. It does not keep the text.
 - Notes are unencrypted local files. `forget` does not reach Git history, backups or provider transcripts.
 
 ## Connect an agent
 
 | Agent | How |
 | --- | --- |
-| Claude Code, Codex | [Hooks](docs/HOOKS.md) deliver and save automatically, with [seven skills](skills/README.md). Claude Code 2.1.139 or later. |
+| Claude Code, Codex | [Hooks](docs/HOOKS.md) deliver automatically and ask the agent to save, with [seven skills](skills/README.md). Claude Code 2.1.139 or later. |
 | Any MCP client | [Local MCP server](docs/MCP.md), read-only unless you start it with `--write`. |
 | OpenCode, Hermes, Kiro, Antigravity, OpenBot, Pi | [Generated configuration](docs/CONNECTIONS.md#additional-assistants) for reading on request. |
 | Anything that can run a command | [Command line](docs/GUIDE.md) |
