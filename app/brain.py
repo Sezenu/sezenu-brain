@@ -267,9 +267,15 @@ def current_in(root, project, owner=False):
     return {n.source: n for n in pool if n.kind in REPLACEABLE}
 
 
-def choice_body(proposed, chosen, why=None):
+def choice_body(situation, proposed, chosen, why=None):
     """The chosen thing first: a delivered row shows only the start of a note."""
-    return f"Chosen: {chosen}\nProposed: {proposed}" + (f"\nWhy: {why}" if why else "")
+    return f"Chosen: {chosen}\nProposed: {proposed}\nSituation: {situation}" + (f"\nWhy: {why}" if why else "")
+
+
+def choice_title(chosen):
+    """At most 60 characters, cut between words."""
+    words = " ".join(chosen.split())
+    return words if len(words) <= 60 else words[:61].rsplit(" ", 1)[0][:60]
 
 
 def current_decisions(root, folder):
@@ -1012,6 +1018,7 @@ def main():
     for field in ("situation", "proposed", "chosen"):
         choice.add_argument("--" + field, type=required, required=True)
     choice.add_argument("--why", type=required)
+    choice.add_argument("--title", type=line, help="A short name for the note. Otherwise the start of --chosen.")
     choice.add_argument("--quote", type=line, help="The owner's exact words, typed in this session.")
     choice.add_argument("--owner", action="store_true", help="Holds for every project: keep it in Owner/.")
     choice.add_argument("--replaces", type=line, help="Exact source path of the note this one replaces.")
@@ -1085,8 +1092,8 @@ def main():
     try:
         root = open_vault(args.vault, args.command == "init")
         if args.command == "choice":
-            args.title, args.kind = clipped(" ".join(args.situation.split()), 70), "choice"
-            args.body, args.link = choice_body(args.proposed, args.chosen, args.why), []
+            args.title, args.kind = args.title or choice_title(args.chosen), "choice"
+            args.body, args.link = choice_body(args.situation, args.proposed, args.chosen, args.why), []
         if args.command in ("add", "handoff", "choice"):
             save(root, args)
         elif args.command == "supersede":

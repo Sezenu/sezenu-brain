@@ -138,11 +138,11 @@ class OwnerNotes(Owned):
         self.add("Local paint", "Harbor uses violet paint.", "one")
         source = self.choice("one", "--why", "Birds nest there")
         self.assertEqual(self.note(source).kind, "choice")
-        self.assertIn("Chosen: Heron Pier\nProposed: Pier Two\nWhy: Birds nest there", self.note(source).body)
+        self.assertIn("Chosen: Heron Pier\nProposed: Pier Two\nSituation: Naming the new pier\nWhy: Birds nest there", self.note(source).body)
         for client in ("claude", "codex"):
             here = self.hook(session="two", client=client)
-            self.assertLess(here.index("- Dates:"), here.index("Heron Pier"))
-            self.assertIn("(owner's words)", here)
+            self.assertLess(here.index("Dates:"), here.index("Heron Pier"))
+            self.assertIn("- [quotes the owner] Dates:", here)
             there = self.hook(session="three", client=client, project="Atlas")
             self.assertIn("Year first.", there)
             self.assertNotIn("violet paint", there)
@@ -559,3 +559,23 @@ class Rendering(Owned):
         self.assertTrue(line.startswith("- [quotes the owner] Quoted: Owner's words: "), line)
         self.assertIn("Bells ring at noon only.", line)
         self.assertNotIn("further", line)
+
+
+class Titles(Owned):
+    def test_a_choice_is_named_after_what_was_chosen(self):
+        self.hook()
+        def choice(chosen, *more):
+            out = self.cli("choice", "--project", "Harbor", "--situation", "What to call the pier we build next year",
+                           "--proposed", "Pier Two", "--chosen", chosen, "--work-id", self.work(), *more).stdout
+            return self.note(re.search(r"^Saved: (.+)$", out, re.M)[1].strip())
+        note = choice("Heron Pier")
+        self.assertEqual(note.title, "Heron Pier")
+        self.assertIn("Situation: What to call the pier we build next year", note.body)
+        title = choice("A long name that goes on about herons and lanterns and tides until it is far too long").title
+        self.assertEqual(title, "A long name that goes on about herons and lanterns and tides")
+        self.assertEqual(choice("Heron Pier", "--title", "Pier name").title, "Pier name")
+
+    def test_the_start_text_and_stop_name_the_owner_switch(self):
+        self.assertIn("--owner when it holds for every project", self.hook())
+        self.hook("PostToolUse", tool_name="Edit")
+        self.assertIn("--owner when it holds for every project", self.hook("Stop"))
