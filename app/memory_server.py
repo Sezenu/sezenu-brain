@@ -74,8 +74,8 @@ def save(project, name, args):
     elif name == "save_decision":
         values.update(title=" ".join(args["title"].split()), kind="decision", body=args["decision"])
     else:
-        values.update(title=brain.clipped(" ".join(args["situation"].split()), 70), kind="choice",
-                      body=brain.choice_body(args["proposed"], args["chosen"], args.get("why")))
+        values.update(title=brain.choice_title(args["chosen"]), kind="choice", body=brain.choice_body(
+            args["situation"], args["proposed"], args["chosen"], args.get("why")))
     said = StringIO()
     sys.path.insert(0, str(SCRIPT.parent))
     try:

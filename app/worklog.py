@@ -248,7 +248,8 @@ def observe(home, project, work, payload, client="legacy", retry=False, quiet=Fa
                                                      "additionalContext": message}}))
     elif not payload.get("stop_hook_active"):
         block = continuity.notify(home, project, work, retry)
-        note = " If the owner corrected you or chose otherwise, also save a choice with their exact words."
+        note = (" If the owner corrected you or chose otherwise, also save a choice with their exact words "
+                "(add --owner when it holds for every project).")
         note += " " + OWNERSHIP if changed else ""
         if block:
             print(json.dumps({"decision": "block", "reason": "Sezenu save retry " + work +

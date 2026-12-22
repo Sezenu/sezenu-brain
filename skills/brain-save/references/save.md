@@ -8,7 +8,7 @@ For a cross-language notebook, add two or three short, accurate alternatives wit
 
 ## A correction or a different pick
 
-Save it at that moment, not at the end: `python brain.py choice --project "PROJECT" --situation "WHAT WAS BEING DECIDED" --proposed "YOUR PROPOSAL" --chosen "THEIR PICK" --why "REASON IF GIVEN" --quote "THEIR EXACT WORDS" --work-id ID`. Quote three or more consecutive words exactly as typed, never a translation or a paraphrase. A quote that is not found is saved as an agent's summary; do not reword it to make it pass. `add` takes `--quote` and `--owner` too. `--owner` puts the note in `Owner/`, which every project reads.
+Save it at that moment, not at the end: `python brain.py choice --project "PROJECT" --situation "WHAT WAS BEING DECIDED" --proposed "YOUR PROPOSAL" --chosen "THEIR PICK" --why "REASON IF GIVEN" --quote "THEIR EXACT WORDS" --work-id ID`. Quote three or more consecutive words exactly as typed, never a translation or a paraphrase. A quote that is not found is saved as an agent's summary; do not reword it to make it pass. A quote cut from inside a sentence is shown with "…". The note is named after `--chosen`; give `--title` for a clearer name. `add` takes `--quote` and `--owner` too. `--owner` puts the note in `Owner/`, which every project reads.
 
 `forget "SOURCE" --project "PROJECT"` previews removing a note that the person says is wrong; `--apply` removes it. For a note that was right before and has changed, replace it instead.
 

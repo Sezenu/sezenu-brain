@@ -252,8 +252,8 @@ def pack(lines, limit):
 
 def startup(root, vault, project, work, parallel, reminders, limit):
     lines = opening(root, vault, project, work, parallel, reminders, limit)
-    ask = ("If the owner corrects you or picks something else, in any language, save it with their exact words: "
-           "choice --situation S --proposed A --chosen B --quote WORDS --project=" + json.dumps(project, ensure_ascii=False)
+    ask = ("If the owner corrects you or picks something else, in any language, save it with their exact words "
+           "(add --owner when it holds for every project): choice --situation S --proposed A --chosen B --quote WORDS --project=" + json.dumps(project, ensure_ascii=False)
            + " --work-id " + work)
     if len("\n".join([*lines, ask]).encode()) <= limit:
         lines.insert(1, ask)
