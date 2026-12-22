@@ -555,11 +555,6 @@ def main():
                        help="Windows only. Let a new workspace inherit permissions from its private parent for sandbox access.")
     setup.add_argument("--project", help="Also enable local hooks scoped to this project.")
     setup.add_argument("--client", choices=("both", "claude", "codex"), default="both")
-    demo = actions.add_parser("demo", help="Create the fictional Harbor demo vault.")
-    demo.add_argument("destination", type=Path, nargs="?", default=Path("Sezenu Demo"))
-    trial = actions.add_parser("playground", help="Create a fictional assistant workspace with Weekend Letter hooks.")
-    trial.add_argument("destination", type=Path, nargs="?", default=Path("Sezenu Playground"))
-    trial.add_argument("--client", choices=("both", "claude", "codex"), default="both")
     upgrade = actions.add_parser("update", help="Back up next to the workspace and update stock runtime files.")
     upgrade.add_argument("workspace", type=Path)
     save = actions.add_parser("backup", help="Copy private data and workspace files into a new folder.")
@@ -594,18 +589,6 @@ def main():
             print("Release notices:", args.setting)
         elif args.action == "check":
             release_check()
-        elif args.action == "playground":
-            from harbor import populate
-            from brain import task_command
-            target = location(args.destination)
-            install(target)
-            populate(target / "Brain")
-            task_command(target / "Brain", argparse.Namespace(
-                action="add", project="Weekend Letter", title="Confirm the last ferry",
-                body="Check the Saturday departure with the ferry operator before publication.", json=False))
-            manage(argparse.Namespace(action="connect", workspace=target,
-                                      project="Weekend Letter", client=args.client, target=None))
-            print(f'Open {target} in a fresh session. Ask: "Which headline did we choose for Weekend Letter, and what is still open?"')
         elif args.action == "install":
             if args.project is not None:
                 from brain import component
@@ -622,11 +605,8 @@ def main():
             backup(args.workspace, args.backup_dir)
         elif args.action == "restore":
             restore(args.backup_dir, args.new_workspace)
-        elif args.action in ("connect", "status", "disconnect"):
-            manage(args)
         else:
-            from harbor import build
-            build(args.destination)
+            manage(args)
     except (OSError, ValueError) as exc:
         parser.error("\n".join([str(exc), *getattr(exc, "__notes__", ())]))
 
