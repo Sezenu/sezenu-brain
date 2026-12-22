@@ -18,7 +18,7 @@ From the extracted package you can disable the default save continuation:
 python start.py policy "WORKSPACE" --project Atlas --save-retry off
 ```
 
-The off setting keeps reminders advisory. If an English lookup already needs a retry the reminder shares that continuation. Clients control actual execution. Terminal edits, unsupported tools, missing trust, crashes or disabled hooks can escape detection. A work ID is a correlation token, not an authentication mechanism.
+The off setting keeps reminders advisory. If an English lookup already needs a retry the reminder shares that continuation. Clients control actual execution. Changes made without an edit tool are compared [once per turn](HOOKS.md#changes-without-an-edit-tool). Ignored files, missing trust, crashes or disabled hooks can escape detection. A work ID is a correlation token, not an authentication mechanism.
 
 In the editable dashboard, Settings → Hook Health shows last observed events, failures, lexical fallback and unresolved edits. An empty row means the local ledger has no observation. Errors before routing, a killed process or inaccessible storage may never appear there. A successful event does not establish that a client displayed context or used a source. Run [verify-setup](../GET-STARTED.md) and test a fresh live session.
 
