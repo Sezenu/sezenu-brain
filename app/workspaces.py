@@ -1,7 +1,6 @@
 """Local workspaces. Folder routes, approved project guides and library scope are independent."""
 import hashlib
 import json
-import os
 from pathlib import Path
 import stat
 

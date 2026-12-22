@@ -407,6 +407,7 @@ def handle(args, payload, event, root, project, mode, work, client):
             except (ValueError, OSError):
                 pass
     if not text:
+        context_result(event, header)  # A helper gets its scope line even without notes.
         return
     if header:
         text = header + "\n" + text

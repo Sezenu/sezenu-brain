@@ -1,5 +1,4 @@
 """Private routing table, per-project budgets and optional global hook setup."""
-import argparse
 import hashlib
 import json
 import os

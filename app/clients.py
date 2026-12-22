@@ -65,10 +65,11 @@ def checked(root, relative):
 
 def runtime_files():
     yield "bootstrap.py", (HERE.parent / "bootstrap.py").read_bytes()
-    for filename in ("update.py", "global_memory.py", "coverage_report.py", "integrations.py", "welcome.py", "memory_server.py", "workspaces.py", "vault_library.py", "workspace_tools.py", "index_store.py",
-                     "release_info.py", 
-                     "automation.py", "worklog.py", "continuity.py", "safe_write.py", "agent_lookup.py", "session_import.py", "session_sources.py", "evidence.py", "recall.py",
-                     "lexical.py", "retrieval.py", "languages.json"):
+    for filename in ("update.py", "global_memory.py", "coverage_report.py", "integrations.py", "welcome.py",
+                     "memory_server.py", "workspaces.py", "vault_library.py", "workspace_tools.py",
+                     "index_store.py", "release_info.py", "automation.py", "worklog.py", "continuity.py",
+                     "safe_write.py", "agent_lookup.py", "session_import.py", "session_sources.py",
+                     "evidence.py", "recall.py", "lexical.py", "retrieval.py", "languages.json"):
         yield filename, (HERE / filename).read_bytes()
     for name, guides in SKILL_GUIDES.items():
         for relative in ("SKILL.md", *(f"references/{guide}.md" for guide in guides)):
