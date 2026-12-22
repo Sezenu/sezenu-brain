@@ -1,6 +1,6 @@
 # Connect another assistant to one project
 
-Sezenu Brain includes a local, read-only [Model Context Protocol server](../app/memory_server.py). Use it when an assistant supports **local stdio tools**. It does not require a listening port, API key or background service. An AI client may send tool results to its provider.
+Sezenu Brain includes a local [Model Context Protocol server](../app/memory_server.py). It is read-only unless you start it with `--write`. It speaks protocol 2026-07-28 and the earlier handshake versions back to 2024-11-05. Use it when an assistant supports **local stdio tools**. It does not require a listening port, API key or background service. An AI client may send tool results to its provider.
 
 [Generate a client-specific fragment](CONNECTIONS.md#additional-assistants) or follow the generic setup below. The server skips notes flagged by the hook privacy filter. Review your project before connecting.
 
@@ -42,7 +42,21 @@ Claude Code and Codex also have [dedicated skills](../skills/README.md) and [nat
 | `memory_open_tasks` | Optional `limit` | Unfinished tasks with IDs |
 | `memory_read` | Exact returned `source`, optional `offset` | Note body in pages of up to 8,000 characters. Continue with `next_offset` until it is null. |
 
-Lists default to five results and accept limits from one through twenty. The project is fixed when the process starts. Tools cannot choose a different project or write notes. Start a separate process for another project only if you intend to expose its contents too.
+Results include the notes about you in `Owner/`. Each record's `kind` says who said it.
+
+## Let a client save notes
+
+Add `--write` to the server arguments (`--print-config --write` prints them). Three more tools appear.
+
+| Tool | Input |
+| --- | --- |
+| `save_handoff` | `project`, `done`, `next`, optional `decision` |
+| `save_decision` | `project`, `title`, `decision`, optional `replaces` |
+| `save_choice` | `project`, `situation`, `proposed`, `chosen`, optional `why` |
+
+`project` must be one named by `--project` when the server started. Repeat `--project` for more than one. The read tools use the first. Every saved note is an agent's summary: MCP cannot quote you, write to `Owner/` or replace your own words.
+
+Lists default to five results and accept limits from one through twenty. The read project is fixed when the process starts. Name another project only if you intend to expose its contents too.
 
 Search can return a task that has since been completed. Use `memory_open_tasks` for current status within its result limit. For the full list run `python brain.py task list --project "Weekend Letter"` in the workspace.
 

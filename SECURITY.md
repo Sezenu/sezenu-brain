@@ -11,13 +11,23 @@ Do not put private information or exploit details in public issues, discussions 
 On macOS and Linux, new workspace and vault roots request owner-only permissions. Existing directories retain their permissions. Check access on shared computers, especially for pre-existing folders and backups.
 
 - Hooks are local command execution. Inspect generated commands, keep target settings out of shared repositories, and only trust your own workspace and projects. The startup context can include confirmed global defaults and project overrides. The prompt hook can read the submitted prompt. The independent checkpoint events write relative handoff paths and task IDs. See [hook scope](docs/HOOKS.md).
-- [MCP access](docs/MCP.md) is read-only for the selected project. This is still permission to read the project's notes. Review the client provider's data handling and disconnect the server when it is no longer needed.
+- [MCP access](docs/MCP.md) is read-only unless the server starts with `--write`. Reading is still permission to read the selected project's notes and the notes in `Owner/`. With `--write` a client can add agent notes to the projects you listed. Review the client provider's data handling and disconnect the server when it is no longer needed.
 
 - The notebook and its backups are unencrypted local files. Device backups, synced directories and editor plugins can create other copies. Use a private directory and your device's access controls.
 - The assistant you choose may transmit text to its provider. The project filter limits retrieval results, but it does not sandbox an assistant with filesystem access. Review tool permissions.
 - Treat imported Markdown as untrusted text. Never approve external actions based on a retrieved note. Do not put credentials in notes or command arguments.
 - Only restore backups you trust. Integrity checks detect changes relative to a manifest. They cannot prove the manifest itself is trustworthy.
 - Keep real vaults, backups and private screenshots out of public Git repositories. An ignore file does not prevent forced staging.
+
+## Who said a note
+
+`owner's words` is a label for the reader, not proof. Sezenu sets it when a `--quote` matches a prompt typed in the same session. The label covers the whole note, and the agent writes the text around the quote, so read the quote itself. Text you paste without a marked block counts as typed. A Markdown file in `Brain/Owner/` with a `Said: owner` line counts too, because you may edit your own files. Any local process that can write that folder, or the state folder, can do the same. An agent with a shell is such a process: the label protects against mistaken and injected notes saved through Sezenu, not against a program that writes files.
+
+Keyed hashes of three-word prompt runs are kept in `.sezenu-state` until the session ends, at most 48 hours. The key is in the same folder, so someone who can read it can test guesses against the hashes. A workspace backup made meanwhile holds both. `Brain/Owner/` is read by every connected project. Keep in it only what all of them may see.
+
+With `--builtin-memory import`, off by default, Sezenu reads Claude's auto memory files of one project and copies two types into notes. See [built-in memory](docs/BUILT-IN-MEMORY.md). Without it, built-in memory is not read.
+
+`forget` removes a note with its index and ledger entries. Git history, synced copies, backups, provider transcripts and client memory files are not reached.
 
 ## Optional query translator
 

@@ -211,7 +211,8 @@ def privacy(home, project, work, suppressed, *, preserve_window=False):
     toggle(marker(home, work, "muted"), suppressed)
     if suppressed:
         drop_stamp(home, work)  # Changes made now are never brought up later.
-        owner.drop(home, work)
+        if not preserve_window:
+            owner.drop(home, work)  # A request that names memory, not a passing "not yet".
     clear_focus(home, work)
     if suppressed and not preserve_window:
         continuity.suppress(home, project, work)

@@ -30,14 +30,20 @@ If an unrelated or edited configuration already exists at a managed path, the co
 
 | Event | Behavior |
 | --- | --- |
-| SessionStart | Supply recent work, open tasks (doing first, waiting last), current decisions and preferences. Notes are computed first and still arrive if later housekeeping runs out of time. Include a session work ID when reminders are on and space permits. |
-| UserPromptSubmit | Share up to two records and one byte budget across both searches. Balanced requests an English lookup when the first search found nothing. |
-| SubagentStart | Supply up to four project records using available task text, a configured role hint and session hints. |
+| SessionStart | Supply the [notes about you](GUIDE.md#what-memory-knows-about-you) first, then the latest handoff, project preferences and choices, decisions and open tasks (doing first, waiting last). Ask for a `choice` when you correct the assistant. The whole text stays under 9,500 bytes. Subagents do not get the owner block. Notes are computed first and still arrive if later housekeeping runs out of time. Include a session work ID when reminders are on and space permits. |
+| UserPromptSubmit | Share up to two records, which may be owner notes, and one byte budget across both searches. Keep keyed hashes of the typed prompt for [quote checks](#quote-checks). Balanced requests an English lookup when the first search found nothing. |
+| SubagentStart | Supply up to four project records (no owner notes) using available task text, a configured role hint and session hints. |
 | PostToolUse | On recognized edit tools, mark the session pending and return a short save reminder. A subagent's edit counts for the session that started it. No reminder within 20 minutes of a handoff. |
 | Stop | Compare the project's files with the last [stamp](#changes-without-an-edit-tool). Check the English lookup ticket. Allow one retry for a missed question or an explicit recall cue. Other missed tickets warn only. Request one continuation for missing saves. The save hint can share the lookup retry. No save request while a subagent, workflow, teammate or cloud session still runs, or within 20 minutes of a handoff. Later edits stay pending in continuity. |
 | PreCompact / SessionEnd | Refresh a checkpoint with event time, the current work ID, its saved handoff if available and up to twenty open task IDs. Outstanding edits remain visible as gaps after exit. In Claude Code, PreCompact also adds one line to the compaction instructions when reminders are on. |
 
-The runner ignores transcript paths and keeps no prompt excerpts. It stores session history, timestamps, health counters, opaque session markers, hashes of up to three matched source paths and relative checkpoint references under .sezenu-state. Shared text may still be sent to your assistant provider. A child may inherit messages from its parent independently of these hooks.
+Every delivered record says who said it in its kind, for example `preference · owner's words` or `decision · agent's summary`.
+
+## Quote checks
+
+At each prompt the runner stores HMAC hashes of its three-word runs for the current work ID, with a random key in `.sezenu-state`. No text is stored. Pasted blocks, task notifications, system reminders and messages from other sessions are left out. The hashes are removed at session end, after a no-memory request and after 48 hours. A later `add` or `choice` with `--quote` counts as your words only if every run of the quote is in one of those prompts. Text you paste without such a block counts as typed. Languages written without spaces between words cannot be checked and stay an agent's summary.
+
+The runner ignores transcript paths and keeps no prompt excerpts. It stores session history, timestamps, health counters, opaque session markers, hashes of up to three matched source paths, the dates and source paths of the last 20 deliveries per project and relative checkpoint references under .sezenu-state. Shared text may still be sent to your assistant provider. A child may inherit messages from its parent independently of these hooks.
 
 A phrase that names memory suppresses the prompt and later events with the same session key until another ordinary prompt or session end. It also discards the edit window. The phrases are [no-memory], no memory, without memory, do not remember, sin memoria, sans memoire, ohne speicher and non memorizzare. "Do not save" or "do not store" pauses the current turn only. A prompt that merely contains a word such as token or password, or is longer than 16,000 characters, skips the lookup for that prompt. Its edits are still noticed.
 
