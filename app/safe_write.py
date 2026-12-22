@@ -1,6 +1,7 @@
 """Replace a reviewed ordinary file without discarding a racing edit."""
 import os
 from pathlib import Path
+import stat
 import tempfile
 
 import brain
@@ -9,12 +10,17 @@ import brain
 def replace(path, expected, content):
     if brain.check(path).stat().st_nlink != 1 or path.read_bytes() != expected:
         raise ValueError("The file changed. Preview again.")
-    stage = Path(tempfile.mkdtemp(dir=path.parent, prefix=".sezenu-recovery-"))
-    previous, ready = stage / "previous", stage / "new"
+    # The new file is a sibling, so it takes the folder's Windows permissions.
+    handle, name = tempfile.mkstemp(dir=path.parent, prefix=".sezenu-", suffix=".tmp")
+    ready = Path(name)
+    stage = previous = None
     try:
-        with ready.open("xb") as f:
+        with os.fdopen(handle, "wb") as f:
             f.write(content)
-        ready.chmod(0o600)
+        if os.name != "nt":
+            ready.chmod(stat.S_IMODE(path.stat().st_mode))
+        stage = Path(tempfile.mkdtemp(dir=path.parent, prefix=".sezenu-recovery-"))
+        previous = stage / "previous"
         # Do not displace anything if this filesystem cannot publish via hard links.
         probe = stage / "probe"
         os.link(ready, probe)
@@ -32,7 +38,7 @@ def replace(path, expected, content):
         # Retain that inode (not just a byte copy) so late saves remain recoverable.
         return previous
     except (ValueError, OSError) as exc:
-        if previous.exists() or previous.is_symlink():
+        if previous and (previous.exists() or previous.is_symlink()):
             try:
                 if not path.exists() and not brain.blocked(previous) and previous.is_file():
                     os.link(previous, path)
@@ -44,7 +50,8 @@ def replace(path, expected, content):
         raise
     finally:
         ready.unlink(missing_ok=True)
-        try:
-            stage.rmdir()
-        except OSError:
-            pass
+        if stage:
+            try:
+                stage.rmdir()
+            except OSError:
+                pass

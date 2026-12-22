@@ -15,7 +15,8 @@ WRITERS = {"edit", "write", "multiedit", "notebookedit", "apply_patch"}
 SHELLS = {"bash", "powershell", "shell", "shell_command", "exec_command"}
 
 
-SKIPPED = {".git", ".hg", "__pycache__", ".sezenu-state", "node_modules", ".venv"}
+SKIPPED = {".git", ".hg", "__pycache__", ".sezenu-state", "node_modules", ".venv", "target", "build", "dist", "coverage",
+           ".next", ".gradle", ".dart_tool", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".turbo", ".cache"}
 SCAN_ENTRIES, SCAN_SECONDS = 4000, 1.
 
 
@@ -181,7 +182,7 @@ def end(home, project, work):
         toggle(marker(home, work, "muted"), False)
 
 
-def observe(home, project, work, payload, client="legacy", retry=False, root=None):
+def observe(home, project, work, payload, client="legacy", retry=False, root=None, quiet=False):
     event = payload["hook_event_name"]
     if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
         tool = str(payload.get("tool_name", "")).lower()
@@ -194,7 +195,7 @@ def observe(home, project, work, payload, client="legacy", retry=False, root=Non
         elif event != "PostToolUse" or tool not in WRITERS or failed:
             return
         first = continuity.edit(home, project, work, client)
-        if first:
+        if first and not quiet and not continuity.just_saved(home, project, work):
             intro = "Sezenu Brain detected an edit."
             if shell:
                 intro = ("Project metadata changed during a " + ("failed " if failed else "") +

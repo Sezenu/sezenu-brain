@@ -22,6 +22,7 @@ def register(actions):
     setup.add_argument("--preference", type=brain.line)
     setup.add_argument("--inherit-access", action="store_true")
     setup.add_argument("--apply", action="store_true")
+    setup.add_argument("--target", type=Path)
     for name in ("adapter", "merge-hooks", "verify-setup"):
         p = actions.add_parser(name)
         p.add_argument("workspace", type=Path)
@@ -208,32 +209,46 @@ def codex_diagnostics(home, project, configured):
     return report
 
 
-def verify(home, project, client, target):
-    from start import location
-    target = location(target or home)
+def hooks_configured(home, project, client, target):
     local = clients.checked(target, clients.CLIENTS[client][1])
-    configured = False
     expected = json.loads(clients.config(home, target, project, client))["hooks"]
-    if local.is_file():
-        hooks = json.loads(local.read_text(encoding="utf-8-sig")).get("hooks", {})
-        configured = all(g[0] in hooks.get(k, []) for k, g in expected.items())
+    if not local.is_file():
+        return False
+    hooks = json.loads(local.read_text(encoding="utf-8-sig")).get("hooks", {})
+    return all(g[0] in hooks.get(k, []) for k, g in expected.items())
+
+
+def fresh_session(client):
+    """Return True, False or a plain note when the computer could not finish the check."""
     # Exercise a separate disposable notebook. Never run an existing user's configured command.
     import start
     from contextlib import redirect_stdout
     from io import StringIO
-    with tempfile.TemporaryDirectory() as temp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         demo = Path(temp).resolve()/"Fresh workspace"
         with redirect_stdout(StringIO()):
             start.install(demo)
         marker = os.urandom(6).hex()
-        subprocess.run([sys.executable, "-I", "-B", demo/"brain.py", "handoff", "--project", "Trial",
-                        "--done", "Calibration "+marker, "--next", "Confirm receipt"], cwd=demo, check=True,
-                       capture_output=True, timeout=10)
-        event = json.dumps(dict(hook_event_name="SessionStart", session_id="fresh-"+marker, cwd=str(demo)))
-        proc = subprocess.run([sys.executable, "-I", "-B", demo/"integrations.py", "--project=Trial",
-                               "--root="+str(demo), "--client="+client], cwd=demo, input=event.encode(),
-                              capture_output=True, timeout=10)
-        passed = marker.encode() in proc.stdout
+        try:
+            subprocess.run([sys.executable, "-I", "-B", demo/"brain.py", "handoff", "--project", "Trial",
+                            "--done", "Calibration "+marker, "--next", "Confirm receipt"], cwd=demo, check=True,
+                           capture_output=True, timeout=60)
+            event = json.dumps(dict(hook_event_name="SessionStart", session_id="fresh-"+marker, cwd=str(demo)))
+            proc = subprocess.run([sys.executable, "-I", "-B", demo/"integrations.py", "--project=Trial",
+                                   "--root="+str(demo), "--client="+client], cwd=demo, input=event.encode(),
+                                  capture_output=True, timeout=60)
+            return marker.encode() in proc.stdout
+        except subprocess.CalledProcessError:
+            return False
+        except (subprocess.TimeoutExpired, OSError):
+            return "timed out, run verify-setup again"
+
+
+def verify(home, project, client, target):
+    from start import location
+    target = location(target or home)
+    configured = hooks_configured(home, project, client, target)
+    passed = fresh_session(client)
     import continuity
     report = continuity.report(home, project)
     matches = all(clients.checked(home, name).is_file() and (home/name).read_bytes() == data
@@ -243,6 +258,19 @@ def verify(home, project, client, target):
     if client == "codex":
         result["codex"] = codex_diagnostics(home, project, configured)
     return result
+
+
+def target_plan(home, target, project, client):
+    """Refuse an unsafe or conflicting project folder before anything is written."""
+    from start import location
+    folder = location(target)
+    if (not folder.is_dir() or folder.is_relative_to(home) or home.is_relative_to(folder)
+            or folder in (clients.HERE, clients.HERE.parent)):
+        raise ValueError("Choose an existing project folder separate from the workspace.")
+    settings = clients.checked(folder, clients.CLIENTS[client][1])
+    if settings.parent.exists() and not settings.parent.is_dir():
+        raise ValueError(f"Expected a folder at {settings.parent}. Review it first.")
+    return folder, merge(home, folder, project, client)
 
 
 def onboard(args):
@@ -266,10 +294,24 @@ def onboard(args):
     file = clients.checked(home, clients.CLIENTS[args.client][1])
     if file.exists() and (not file.is_file() or file.read_bytes() != expected):
         raise ValueError("Settings already exist. Use update and preview merge-hooks separately.")
+    target, plan = target_plan(home, args.target, args.project, args.client) if args.target else (None, None)
     print("Update managed files" if existing else "New workspace", home)
     print("Project", args.project, "Client", args.client, "Profile note", bool(args.preference))
     print("Local hooks", file)
     print(json.loads(expected)["hooks"]["SessionStart"][0]["hooks"][0]["command"])
+    if target is None:
+        print('Only the notebook folder is connected. Add --target "PROJECT_FOLDER" to connect your project folder too.')
+    else:
+        settings, others = Path(plan["path"]), False
+        if settings.is_file():
+            owned = json.loads(clients.config(home, target, args.project, args.client))["hooks"]
+            current = json.loads(settings.read_text(encoding="utf-8-sig")).get("hooks", {})
+            others = any(group not in owned.get(event, []) for event, groups in current.items() for group in groups)
+        print("Project folder hooks", settings)
+        print(plan["command"])
+        print("Events to add:", ", ".join(plan["changed"]) or "none, already connected")
+        print("Settings file:", ("exists with other handlers, which stay" if others else "exists, no other handlers")
+              if settings.is_file() else "new file")
     if not args.apply:
         if args.client == "codex":
             clients.codex_review()
@@ -286,11 +328,28 @@ def onboard(args):
         if not any(n.kind == "preference" and n.body == args.preference for n in pool):
             brain.save_note(vault, project=args.project, title="Working preference", kind="preference", body=args.preference)
     clients.manage(Namespace(action="connect", workspace=home, target=None, project=args.project, client=args.client))
+    if target:
+        # Preview again so a change made during installation is checked before writing.
+        plan = merge(home, target, args.project, args.client)
+        merged = merge(home, target, args.project, args.client, apply=plan["preview"])
+        if "recovery" in merged:
+            print("Recovery copy of the earlier settings (keep private):", merged["recovery"])
+        print("Keep the project folder settings private. They contain local paths.")
+    print("Installed and connected.")
     result = verify(home, args.project, args.client, home)
+    if target:
+        result["target_hooks"] = hooks_configured(home, args.project, args.client, target)
     print(json.dumps(result, indent=2))
-    if not all(result.get(key) for key in ("local_hooks", "runtime_matches", "synthetic_fresh_session")):
-        raise ValueError("Installation checks incomplete. Review verify-setup before continuing.")
-    print("Open the workspace in a fresh client session. Review hook trust and verify actual recall.")
+    keys = ("local_hooks", "runtime_matches", "synthetic_fresh_session", *(["target_hooks"] if target else []))
+    failed = [key for key in keys if result[key] is not True]
+    if failed:
+        again = f'python start.py verify-setup "{home}" --project "{args.project}" --client {args.client}'
+        if target:
+            again += f' --target "{target}"'
+        print(f"Check not passed: {', '.join(failed)}, so run {again} to repeat it.")
+        raise SystemExit(1)
+    where = f"the project folder {target}" if target else "the workspace"
+    print(f"Open {where} in a fresh client session. Review hook trust and verify actual recall.")
 
 
 def run(args):

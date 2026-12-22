@@ -143,14 +143,18 @@ def build(root, project, model, *, refresh=False):
         with closing(reader(path)):
             pass
     else:
-        with tempfile.TemporaryDirectory(dir=root, prefix=".vector-") as tmp:
-            staged = Path(tmp) / "new"
+        # A sibling takes the folder's Windows permissions. A private temporary folder would not.
+        handle, name = tempfile.mkstemp(dir=root, prefix=".vector-", suffix=".tmp")
+        os.close(handle)
+        staged = Path(name)
+        try:
             with closing(sqlite3.connect(staged)) as db:
                 db.executescript(f"""PRAGMA application_id={APP_ID};
                 CREATE TABLE vectors (source TEXT, hash TEXT, revision TEXT, data BLOB,
                     PRIMARY KEY(source,hash)) WITHOUT ROWID;""")
-            os.chmod(staged, 0o600)
             os.link(staged, path)
+        finally:
+            staged.unlink(missing_ok=True)
     stats = dict(notes=len(pool), encoded=0, reused=0, removed=0)
     with closing(sqlite3.connect(path)) as db:
         db.execute("pragma trusted_schema=off")

@@ -80,8 +80,10 @@ def search(pool, query, *, root, project=None, english="", translator=None, mode
         return []
     if identifiers:
         # Technical keys are identity constraints, never fuzzy search hints.
-        pool = [n for n in pool if identifiers.intersection(lexical.identifiers(
-            " ".join((n.title, n.body, n.task_id or ""))))]
+        found = [(n, lexical.identifiers(" ".join((n.title, n.body, n.task_id or "", *n.search_aliases)))) for n in pool]
+        identifiers = lexical.binding(identifiers, set().union(*(ids for _, ids in found)))
+        if identifiers:
+            pool = [n for n, ids in found if identifiers & ids]
     if not pool:
         return []
     variants = [query]
@@ -92,7 +94,7 @@ def search(pool, query, *, root, project=None, english="", translator=None, mode
         if not compatible(query, english):
             english = ""
     if (english and not recall.suppressed(english) and english.casefold() != query.casefold()
-            and not lexical.topicless(english) and not (lexical.identifiers(english) - identifiers)):
+            and not lexical.topicless(english) and not (lexical.identifiers(english) - lexical.identifiers(query))):
         variants.append(english)
     scores = {}
     def add(note, passage, strength, channel):
@@ -105,7 +107,9 @@ def search(pool, query, *, root, project=None, english="", translator=None, mode
     for j, variant in enumerate(variants):
         matches = lexical.rank(pool, variant, strict=strict, root=root, limit=max(limit, 12))
         for i, (score, note, passage) in enumerate(matches):
-            strength = score / max(matches[0][0], .001) / (1 + .25 * i)
+            strength = score / max(matches[0][0], .001)
+            if model or len(variants) > 1:
+                strength /= 1 + .25 * i  # Rank fusion. A single list keeps its real gaps.
             add(note, passage, strength, "English" if j else "Original")
     if model and not identifiers and (not strict or len(query) <= 1500):
         from vector_index import identity

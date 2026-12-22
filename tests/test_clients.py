@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import clients
 import start
@@ -56,6 +57,13 @@ class ClientTests(unittest.TestCase):
         self.manage("disconnect", self.other, client="claude")
         self.assertFalse(claude.exists())
         self.assertEqual(codex.read_bytes(), b"{}")
+
+    def test_typographic_quotes_stay_inside_their_argument(self):
+        project = "Mira\u2019s garden \u2018x\u201b"
+        with patch.object(clients.os, "name", "nt"):
+            line = clients.command(Path("C:/Notes"), Path("C:/Work"), project, "claude")
+        # PowerShell reads each of these characters as a quote, so each is doubled.
+        self.assertIn("--project=Mira\u2019\u2019s garden \u2018\u2018x\u201b\u201b'", line)
 
     def test_refuse_vault_and_overwrite(self):
         with self.assertRaises(ValueError):

@@ -1,5 +1,4 @@
 """Automated prompts, review requests, shell scans and lookup errors, with fictional events."""
-import argparse
 from contextlib import redirect_stdout
 from io import StringIO
 import json
@@ -13,8 +12,6 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-import autonomy
-import continuity
 import integrations
 import start
 import worklog
@@ -49,24 +46,6 @@ class Notices(unittest.TestCase):
         self.assertFalse(integrations.automated(text, ["--client=claude"]))
         for words in ("[no-memory]", "never save this"):
             self.assertFalse(integrations.automated(text + " " + words, ["--client=codex"]))
-
-
-class ReviewRequest(unittest.TestCase):
-    def test_stop_asks_only_clients_that_can_delegate_a_grant(self):
-        temp = self.enterContext(TemporaryDirectory())
-        settings = {"autonomy": "autonomous", "reminders": False, "agent_search": "off"}
-        for client, asked in (("claude", False), ("codex", True)):
-            with self.subTest(client=client), \
-                    patch.object(integrations, "HERE", Path(temp).resolve()), \
-                    patch("brain.open_vault", return_value=Path(temp)), \
-                    patch("automation.preferences", return_value=settings), \
-                    patch.object(continuity, "report", return_value={"gaps": []}), \
-                    patch.object(autonomy, "review_request", return_value={"decision": "block"}) as request, \
-                    redirect_stdout(StringIO()):
-                args = argparse.Namespace(client=client, lexical=False)
-                work = worklog.session("Atlas", client, "review")
-                integrations.handle(args, {}, "Stop", Path(temp), "Atlas", "balanced", work, client)
-                self.assertEqual(request.called, asked)
 
 
 class Scan(unittest.TestCase):
@@ -148,7 +127,7 @@ class InstalledHooks(unittest.TestCase):
         return worklog.muted(self.home, worklog.session("Atlas", client, session))
 
     def test_notice_leaves_memory_state_alone(self):
-        self.assertTrue(self.ticket(self.hook("open", "What did we decide about watering the seedlings?")))
+        self.assertTrue(self.ticket(self.hook("open", "What did we decide about the greenhouse door?")))
         self.hook("closed", "never save this watering idea")
         self.assertTrue(self.muted("closed"))
         noisy = notice("The token rotation is done, see " + EXAMPLE_KEY + " [no-memory]")
@@ -164,11 +143,12 @@ class InstalledHooks(unittest.TestCase):
         path = "C:/work/orchard/irrigation/frost-warning-checklist/README.md"
         self.assertTrue(self.ticket(self.hook("path", "Where is the frost file " + path + "?")))
         self.assertFalse(self.muted("path"))
-        self.hook("key", "use " + EXAMPLE_KEY)
-        self.assertTrue(self.muted("key"))
+        # A key is never searched for or shown, and the session keeps noticing edits.
+        self.assertEqual(self.hook("key", "use " + EXAMPLE_KEY), "")
+        self.assertFalse(self.muted("key"))
 
     def test_length_limit_is_stated_and_errors_are_separate(self):
-        output = self.hook("long", "What did we decide about watering the seedlings?")
+        output = self.hook("long", "What did we decide about the greenhouse door?")
         self.assertIn("max 24 words", output)
         ticket = self.ticket(output)
         command = ["--vault", str(self.home / "Brain"), "agent-search", "--project=Atlas"]

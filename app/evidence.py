@@ -209,7 +209,7 @@ class _Candidate:
 def _candidate(row, terms, ids, linked=False):
     _, note, passage = row
     text = note.title + " " + passage
-    if ids and ids.isdisjoint(lexical.identifiers(text + " " + (note.task_id or ""))):
+    if ids and ids.isdisjoint(lexical.identifiers(" ".join((text, note.task_id or "", *note.search_aliases)))):
         return None
     words = lexical.topic_terms(text)
     for alias in getattr(note, "search_aliases", ()):
@@ -275,6 +275,10 @@ def select(pool, query, ranked, limit=3):
         return [], stats
     ids = lexical.identifiers(query)
     eligible = {n.source: n for n in pool}
+    named = ids
+    if ids:
+        ids = lexical.binding(ids, set().union(*(lexical.identifiers(" ".join((n.title, n.body, n.task_id or "", *n.search_aliases)))
+                                                 for _, n, _ in ranked[:12])))
     items, seen = [], set()
     for row in ranked[:12]:
         score, note, passage = row
@@ -320,7 +324,7 @@ def select(pool, query, ranked, limit=3):
     anchor = anchor and all(w.isascii() for w in lead.hits)
     anchor = anchor and all(len(c.hits) < len(lead.hits) for c in items)
     stats["strong"] = (
-        len(terms) >= 2 and not ids and not re.search(r"\d", query)
+        len(terms) >= 2 and not named and not re.search(r"\d", query)
         and not constraints(query)[2] and not lead.negated and not conflicts
         and (lead.hits == terms or (anchor and not quantities(query)))
         and all(c.hits != terms and c.row[0] < .8 * lead.row[0] for c in items)

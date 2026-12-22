@@ -9,7 +9,7 @@
 | Work across repositories | [Workspaces](WORKSPACES.md) · [Engines](ENGINES.md) · [Skills](../skills/README.md) |
 | Use memory | [Daily](DAILY.md) · [Command line](GUIDE.md) · [Workflows](WORKFLOWS.md) · [Continuity](CONTINUITY.md) |
 | Recover a session | [Coverage and recovery](COVERAGE.md) · [Discussion drafts](DISTILL.md) |
-| Choose what travels | [Global defaults](GLOBAL.md) · [Project memory](PROJECT-MEMORY.md) · [Reviewed lessons](LESSON-REVIEW.md) |
+| Choose what travels | [Global defaults](GLOBAL.md) · [Project memory](PROJECT-MEMORY.md) · [Reviewed lessons](LESSON-REVIEW.md) · [Built-in memory](BUILT-IN-MEMORY.md) |
 | Share context selectively | [Repository wiki](WIKI.md) · [Cross-project lessons](LESSONS.md) |
 | Configure automation | [Autonomous](AUTONOMOUS.md) · [Recall policy](AUTOMATION.md) · [Local exclusions](../SECURITY.md#local-exclusions) |
 | Bring your material | [Session import](SESSION-IMPORT.md) · [Capture](CAPTURE.md) · [Connectors](CONNECTORS.md) |

@@ -20,10 +20,12 @@ def _closure(row, cutoff):
         return "unknown"
 
 
-def report(home, project):
+def report(home, project, outstanding=False):
     import distill
     history = continuity.report(home, project)["sessions"]
     queue = distill.summary(home, project)
+    if outstanding:
+        history = [r for r in history if r["pending"] or queue.get(r["work_id"], {}).get("pending")]
     cutoff = datetime.now(timezone.utc) - timedelta(hours=8)
     counts = Counter(dict.fromkeys(("no_edit", "pending", "gap", "saved", "skipped",
                                     "untracked", "unclean", "pending_distill"), 0))
@@ -97,7 +99,7 @@ def hint(home, project, work, limit):
     try:
         if worklog.muted(home, work):
             return ""
-        rows = report(home, project)["sessions"]
+        rows = report(home, project, outstanding=True)["sessions"]
         for row in rows:
             if row["work_id"] == work or row["status"] == "skipped":
                 continue

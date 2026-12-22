@@ -2,6 +2,8 @@
 
 ## Keep existing hooks
 
+For a first setup, `onboard --target "PROJECT_FOLDER"` previews and applies this same merge. See [GET-STARTED.md](../GET-STARTED.md). Use the commands below to change a connection later.
+
 Use the verified package outside the workspace. The ordinary connect command still refuses mixed settings. Use the separate preview to merge owned handlers into a JSON settings file. Stop other writers first.
 
 ```sh

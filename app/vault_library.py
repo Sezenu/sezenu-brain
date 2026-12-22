@@ -77,7 +77,7 @@ VALUE = re.compile(
     r"(?:\b(?:api[ _-]?key|password|passwd|pwd|pin|passphrase|auth(?:orization)?|credentials?|"
     r"(?:access[ _-]?)?token|private[ _-]?key|cookie|secret|passcode|senha)\b"
     r"\s*[\x22'\x60*_]*\s*(?:[:=|]|\bis\b|\bwas\b)|\bbearer\s+|"
-    r"-----BEGIN [^\n]*PRIVATE KEY-----|://[^/\s]+@|(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-)[\w-]{8,})",
+    r"-----BEGIN [^\n]*PRIVATE KEY-----|://[^/\s]+@|(?:gh[pousr]_|github_pat_|(?<![a-z0-9])sk-|xox[baprs]-)[\w-]{8,})",
     re.I)
 BOUNDARY = re.compile(r"(?<=[.!?。！？])\s+")
 TECHNICAL = re.compile(
@@ -173,7 +173,7 @@ def project_text(raw, rel, mtime, *, labels=None):
         text = raw.decode("utf-8-sig").replace("\r\n","\n").replace("\r","\n")
     except UnicodeDecodeError:
         return None
-    if ("\0" in text or recall.OPT_OUT.search(recall._fold(recall._clean(text)))
+    if ("\0" in text or recall.opted_out(text)
             or PRIVATE.search(text) or Path(rel).name.casefold() in {"agents.md","claude.md","skill.md"}):
         return None
     if re.search(r"-----BEGIN [^\n]*PRIVATE KEY-----", text):

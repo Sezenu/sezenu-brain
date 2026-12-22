@@ -18,7 +18,7 @@ import start
 
 class ReliabilityTests(unittest.TestCase):
     def setUp(self):
-        self.base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.base = Path(self.enterContext(tempfile.TemporaryDirectory(ignore_cleanup_errors=True))).resolve()
         self.saved = self.base / "backup"
         self.saved.mkdir()
         self.output = self.enterContext(redirect_stdout(StringIO()))
@@ -173,6 +173,15 @@ extensions.profile(Path(sys.argv[1]), Namespace(action="allow", project=sys.argv
         self.assertEqual((recovery / "original" / path.name).read_bytes(), b"old")
         self.assertEqual((recovery / "rollback" / path.name).read_bytes(), b"new")
         self.assertIn("restore denied", " ".join(caught.exception.__notes__))
+
+    def test_dashboard_opens_beside_an_unreadable_file(self):
+        import dashboard
+        notes = self.root / "Notes"
+        (notes / "Wide.md").write_bytes("# Wide\n\nTide table".encode("utf-16"))
+        (notes / "Broken.md").write_bytes(b"# Broken\xfd\xfe\n")
+        shown = dict(json.loads(dashboard.snapshot(self.root)))
+        self.assertIn("Tide table", shown["Notes/Wide.md"])
+        self.assertNotIn("Notes/Broken.md", shown)
 
     def test_task_title_cannot_inject_metadata(self):
         for title in (" ", "first\nsecond", "first\rsecond"):

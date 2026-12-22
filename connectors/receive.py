@@ -1,9 +1,11 @@
 """Short-lived loopback service. Use a trusted authenticated TLS proxy for phone access."""
 import argparse
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import hmac
 from pathlib import Path
 import secrets
+from socket import SHUT_WR
 import sys
 import time
 
@@ -35,7 +37,8 @@ def reader(vault, project):
             raise ValueError("Use a short single-line query.")
         if brain.open_vault(root, False) != root or brain.project_folder(root, name) != folder:
             raise ValueError("Project changed.")
-        hits = insights.candidates(list(brain.notes(root, folder)), query)
+        pool, _ = brain.without_private_terms(list(brain.notes(root, folder)))
+        hits = insights.candidates(pool, query)
         return "\n\n".join(
             f"{note.title[:160]} [{note.source[:500]}]\n{brain.clipped(brain.excerpt(note, brain.terms(query)), 320)}"
             for note in hits[:3]) or "No supported match."
@@ -55,6 +58,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+    def finish(self):
+        super().finish()
+        if getattr(self, "command", None) == "POST":
+            # Closing over unread input resets the connection on Windows and can drop the reply.
+            with suppress(OSError):
+                self.connection.shutdown(SHUT_WR)
+                self.connection.settimeout(.5)
+                for _ in range(16):
+                    if not self.connection.recv(65536):
+                        break
 
     def send_error(self, code, *args):
         self.reply(code)

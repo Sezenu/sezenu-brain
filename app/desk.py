@@ -4,7 +4,6 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 import re
-import tempfile
 
 import brain
 from integrations import MODES, SENSITIVE
@@ -85,12 +84,10 @@ def request(root, payload, editable=None, encoder=None, ollama=None):
         if not (header.startswith("# ") and meta.startswith("Kind: note  \nCreated: ") and
                 "\nProject: [[" in meta and separator and separator2):
             raise ValueError("This note has a custom format. Use your Markdown editor.")
-        with tempfile.TemporaryDirectory(dir=folder, prefix=".edit-") as temp:
-            staged = Path(temp) / "revision"
-            brain.create(staged, header + separator + meta + separator2 + body + "\n")
-            if brain.check(path).read_bytes() != original:
-                raise ValueError("Concurrent edit. Refresh the note first.")
-            staged.replace(path)
+        revised = (header + separator + meta + separator2 + body + "\n").encode()
+        if len(revised) > brain.MAX_BYTES:
+            raise ValueError("Notes must be at most 4 MiB including metadata.")
+        brain.publish(path, revised, lambda: brain.check(path).read_bytes() == original)
         return {"result": "Note updated."}
     if op in ("note", "inbox", "decision") and title and body:
         if op == "inbox":

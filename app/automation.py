@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import re
-import tempfile
 
 import brain
 
@@ -31,13 +30,7 @@ def write(path, value):
     data = (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode()
     if len(data) > 256 * 1024:
         raise ValueError("Automation settings exceed the local limit.")
-    with tempfile.TemporaryDirectory(dir=path.parent) as temp:
-        staged = Path(temp) / "setting"
-        staged.write_bytes(data)
-        staged.chmod(0o600)
-        if read(path, None) != before:
-            raise ValueError("Automation settings changed. Review before retrying.")
-        staged.replace(path)
+    brain.publish(path, data, lambda: read(path, None) == before)
 
 
 def key(project):
@@ -61,11 +54,32 @@ def routes(home):
     return read(state(home) / "routes.json", {})
 
 
+def main_checkout(folder, registered):
+    """The registered checkout that owns a linked Git worktree. Both of Git's pointers must agree."""
+    pointer = folder / ".git"
+    try:
+        if not pointer.is_file() or pointer.stat().st_size > 4096:
+            return None
+        match = re.fullmatch(r"gitdir: ([^\r\n]+)\s*", pointer.read_text(encoding="utf8"))
+        private = Path(match[1]) if match else None
+        if (not private or not private.is_absolute() or private.parent.name != "worktrees"
+                or private.parent.parent.name != ".git"
+                # Look at the name first. A crafted pointer must not reach another drive or a network share.
+                or os.path.normcase(str(private.parents[2])) not in registered or (private / "gitdir").stat().st_size > 4096):
+            return None
+        back = Path((private / "gitdir").read_text(encoding="utf8").strip())
+        return private.parents[2].resolve(strict=True) if os.path.samefile(back, pointer) else None
+    except (OSError, ValueError):
+        return None
+
+
 def identify(home, cwd):
     """Return an exact registered ancestor. Stop at nested repository boundaries."""
     mapping = routes(home)
     for candidate in [cwd, *cwd.parents]:
         entry = mapping.get(os.path.normcase(str(candidate)))
+        if not entry and (owner := main_checkout(candidate, mapping)):
+            entry = mapping.get(os.path.normcase(str(owner)))
         if entry:
             return candidate, brain.component(entry)
         if (candidate / ".git").exists() or (candidate / ".hg").exists():

@@ -22,32 +22,63 @@ time today try update use work yes yesterday yep sure great got fine proceed ahe
 """.split())
 _WORD = re.compile(r"[^\W_]+(?:-[^\W_]+)*")
 _ID = re.compile(r"(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*-[0-9][a-z0-9]*|[a-f0-9]{12})\Z")
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _DASH = str.maketrans("‐‑‒–—−", "------")
 _MAX_DICT = 65536
+# Scripts written without spaces. A run becomes overlapping pairs, so a word matches inside a sentence.
+_DENSE = re.compile("([\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+)")
+_KANA = re.compile("[\u3040-\u309f]+")
 
 
 def _fold(text):
+    if text.isascii():
+        return text.lower()
     folded = unicodedata.normalize("NFKD", text.casefold().translate(_DASH))
-    return unicodedata.normalize("NFC", "".join(c for c in folded if not unicodedata.combining(c)))
+    marks = {ord(c): None for c in set(folded) if unicodedata.combining(c)}
+    return unicodedata.normalize("NFC", folded.translate(marks))
 
 
 def _tokens(text):
     for match in _WORD.finditer(_fold(text)):
-        word = match[0]
-        if len(word) <= 96:
-            if _ID.fullmatch(word):
-                yield word
-            else:
-                yield from word.split("-")
+        for word in (match[0],) if match[0].isascii() else _DENSE.split(match[0]):
+            if _DENSE.fullmatch(word):
+                if len(word) <= 2 or _KANA.fullmatch(word):
+                    if len(word) <= 96:
+                        yield word
+                else:
+                    yield from (word[i:i + 2] for i in range(len(word) - 1))
+            elif 0 < len(word) <= 96:
+                word = word.strip("-")
+                # A date is one word. Its year alone would match every dated title.
+                if _ID.fullmatch(word) or _DATE.fullmatch(word):
+                    yield word
+                else:
+                    yield from filter(None, word.split("-"))
 
 
 def identifiers(query):
     return {w for w in _tokens(query) if _ID.fullmatch(w)}
 
 
+_STANDARDS = {"utf", "sha", "iso", "aes", "rsa", "tls", "ecma", "ipv", "ubuntu"}
+
+
+def binding(ids, known):
+    """IDs that must match: present here, a task ID, or a sibling of a key series in use.
+
+    Without any OPS-n in these notes OPS-72 is unknown and stays quiet through the other rules,
+    and a standard such as UTF-8 stays an ordinary word.
+    """
+    series = {key.rpartition("-")[0] for key in known} - _STANDARDS
+    return {key for key in ids if "-" not in key or key.rpartition("-")[0] in series
+            or key in known and key.rpartition("-")[0] not in _STANDARDS}
+
+
 def _useful(word):
+    if len(word) == 2 and _KANA.fullmatch(word):
+        return False  # Particles and endings inside a longer Japanese run.
     return word not in _GENERIC and (not word.isascii() or
-                                     (len(word) >= 2 and not word.isdecimal()) or len(word) == 12)
+                                     len(word) >= (3 if word.isdecimal() else 2))
 
 
 def topic_terms(query):
@@ -81,7 +112,7 @@ def _groups(root):
             return []
         return [row for row in rows[:256] if isinstance(row, list) and 2 <= len(row) <= 24
                 and all(isinstance(s, str) and 0 < len(s) <= 80 and s.isprintable()
-                        and 1 <= len(list(_tokens(s))) <= 5 and not identifiers(s) for s in row)]
+                        and 1 <= len(list(_tokens(s))) <= 24 and not identifiers(s) for s in row)]
     except (OSError, ValueError, RecursionError):
         return []
 
@@ -99,7 +130,7 @@ def _scan(text, table):
     i = 0
     while i < len(words):
         if table:
-            for size in range(min(5, len(words) - i), 0, -1):
+            for size in range(min(24, len(words) - i), 0, -1):
                 key = tuple(words[i:i + size])
                 if key in table:
                     yield " ".join(key), table[key]
@@ -248,6 +279,7 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
         words = title.union(*(part for _, part in parts))
         frequency.update(words)
         docs.append((note, title, parts, words))
+    ids = binding(ids, {w for w in frequency if _ID.fullmatch(w)})
     candidates = set(terms[:80]) | set(terms[-80:]) | ids | (frequency.keys() & set(terms))
     mapping = _matches(candidates, frequency)
     counts = Counter()
@@ -295,8 +327,10 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
                         w in named and counts[w] == 1 and hits[w] == 1 for w in hits):
                     word = next(iter(hits))
                     if (len(terms) > 3 or counts[word] > max(1, len(docs) // 5)
-                            or (word.isascii() and len(word) < 6 and hits[word] != .85)
-                            or (len(terms) > 1 and word not in headings and len(word) < 9)):
+                            or (word.isascii() and len(word) < 6 and hits[word] != .85
+                                and not (word.isdecimal() and (len(word) > 3 or word in headings)))
+                            or (len(terms) > 1 and word not in headings and len(word) < 9
+                                and not (word.isdecimal() and len(word) > 3))):
                         continue
                 elif len(hits) < min(3, (len(selected) + 2) // 3):
                     continue

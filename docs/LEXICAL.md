@@ -2,9 +2,9 @@
 
 Search uses the notes the caller has already selected. It keeps no index, contacts no service and does not change the notes. Results contain a score relative to this query and pool, the original note and its highest-scoring passage. Equal scores preserve input order.
 
-The matcher folds Unicode case, accents and dash variants. It splits compounds at punctuation and keeps issue IDs such as `OPS-72` and 12-character hexadecimal task IDs intact. A full ID requires an exact match in the title, aliases, task ID or body. Several IDs request any of them. A family prefix such as `OPS-` can also find `OPS-72`.
+The matcher folds Unicode case, accents and dash variants. It splits compounds at punctuation and keeps issue IDs such as `OPS-72` and 12-character hexadecimal task IDs intact. A full ID requires an exact match in the title, aliases, task ID or body when that ID or its series exists in the project. Otherwise it does not block other matches, so UTF-8 or SHA-256 can appear in a question. Numbers of three or more digits are search terms. Several IDs request any of them. A family prefix such as `OPS-` can also find `OPS-72`.
 
-Short conversational requests in the default query language are filtered. Other scripts can be searched directly. When spellings differ, the matcher can use a shared stem or a single edit, including a transposition. These are heuristics. They can confuse related words and cannot translate text or reliably segment every script.
+Short conversational requests in the default query language are filtered. Other scripts can be searched directly. When spellings differ, the matcher can use a shared stem or a single edit, including a transposition. These are heuristics. They can confuse related words and cannot translate text. Japanese and Chinese text is indexed as character pairs, and Latin words inside it are found. Thai is not segmented.
 
 Strict mode favors nearby evidence. A rare standalone term can qualify. Longer prompts require several terms in the same passage or its heading. Pasted text is reduced to at most 12 matched terms by document frequency. Repeating a term in one note cannot increase its frequency score.
 
@@ -29,7 +29,7 @@ Create a UTF-8 file at `Brain/glossary.json`. Each row lists equivalent spelling
 }
 ~~~
 
-Use a distinct first term per group and avoid overlapping groups. The longest phrase wins. The first row wins if a spelling occurs twice. An alias can contain up to five tokens and 80 printable characters. Each row takes 2 to 24 entries. IDs are excluded. Only the first 256 rows are considered. Invalid rows are ignored. A malformed file, file over 64 KiB, linked path or multiply linked file disables glossary expansion.
+Use a distinct first term per group and avoid overlapping groups. The longest phrase wins. The first row wins if a spelling occurs twice. An alias can contain up to 24 tokens and 80 printable characters. Each row takes 2 to 24 entries. IDs are excluded. Only the first 256 rows are considered. Invalid rows are ignored. A malformed file, file over 64 KiB, linked path or multiply linked file disables glossary expansion.
 
 The Python helper `aliases(text, root=vault_path)` returns up to 12 alternatives in glossary order, excluding terms already present. It reads only the vault glossary. Changes take effect on the next call.
 

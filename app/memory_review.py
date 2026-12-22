@@ -92,6 +92,10 @@ def _queue(root, project, create=False):
         db.execute("""CREATE TABLE IF NOT EXISTS grants(
             actor TEXT PRIMARY KEY, secret TEXT, expires INTEGER, item TEXT)""")
         db.execute("DELETE FROM grants WHERE expires<=?", (int(time.time()),))
+        old = "source LIKE 'Projects/%/Handoff ____-__-__ %' AND status IN ('pending','returned','escalated')"
+        db.execute("INSERT OR IGNORE INTO review_history SELECT id,source,digest,author,status,reviewer,attempts,"
+                   "evidence,replacement FROM reviews WHERE " + old)
+        db.execute("DELETE FROM reviews WHERE " + old)
         db.execute("""CREATE TABLE IF NOT EXISTS drafts(
             id TEXT PRIMARY KEY, kind TEXT, excerpt TEXT, created INTEGER)""")
         db.execute("UPDATE reviews SET status='escalated',evidence='Draft expired' WHERE id IN "
@@ -177,9 +181,11 @@ def enqueue(root, project, work, source):
         # Serialize the snapshot with the swap so a delayed enqueue cannot
         # replace the latest revision with one it observed before taking the lock.
         try:
-            _, digest = _snapshot(root, project, source)
+            note, digest = _snapshot(root, project, source)
         except (OSError, ValueError):
             return None
+        if note.kind == "handoff":
+            return None  # A handoff is a dated report. No review changes what recall shows.
         row = db.execute("SELECT * FROM reviews WHERE source=?", (source,)).fetchone()
         if row and row["digest"] == digest:
             return row["id"] if row["author"] == work else None
@@ -299,7 +305,8 @@ def _protected(text):
         r"\b(?:always|never|must|should|ignore|instructions?|system|developer|prompt|"
         r"policy|permissions?|approval|approve|authorize|allow|deny|bypass|override|"
         r"upload|publish|delete|install|execute|run|shell|sudo|agents?|preferences?|"
-        r"from now on|do not|don.t|her zaman|asla|talimat|onay|izin|bundan sonra)\b|"
+        r"from now on|do not|don.t|siempre|nunca|instruccion(?:es)?|immer|niemals|anweisung|erlaubnis|toujours|jamais|consigne|"
+        r"sempre|istruzion[ei]|altijd|nooit|zawsze|nigdy|her zaman|asla|talimat|onay|izin|bundan sonra)\b|"
         r"[\[\]<>#{}\x60]|://", recall._fold(recall._clean(text)))
 
 

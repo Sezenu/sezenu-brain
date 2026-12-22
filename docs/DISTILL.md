@@ -5,6 +5,8 @@ candidates even when a discussion never changes a file. Each prompt commits
 independently, so the next review can recover candidates after an abrupt exit.
 No stop event, edit reminder or handoff is required.
 
+Automatic capture of statements and drafts is built for English wording. A few Spanish, French and German cue words also match. Do not rely on capture in other languages. A handoff with `--decision` works in any language.
+
 Automatic capture considers the first three filtered statements in a prompt of
 at most 1,500 characters. It keeps architecture statements, explicit reasons
 and open work up to 240 characters each. The learning queue handles preferences,
@@ -41,7 +43,7 @@ its local .sezenu-state folder, including fingerprints of resolved items for
 deduplication. Entries disappear from review after 30 days and are pruned on the next queue write.
 Repeated wording across sessions belongs to the first captured work ID.
 
-An explicit `[no-memory]` prompt removes unpublished drafts for that work ID and its queue history. If deletion cannot complete, an empty local marker keeps them hidden until cleanup succeeds. Purge the work ID manually if necessary. A sensitive or oversized follow-up is filtered, without deleting earlier drafts. Filtering is separate from publishing.
+A prompt with a memory opt-out such as `[no-memory]` or "do not remember" removes unpublished drafts for that work ID and its queue history. If deletion cannot complete, an empty local marker keeps them hidden until cleanup succeeds. Purge the work ID manually if necessary. "Do not save" pauses only that turn. A sensitive or oversized follow-up is filtered, without deleting earlier drafts. Filtering is separate from publishing.
 
 A suppressed session can be forgotten by work ID. Purge without a work ID
 clears the entire project queue, including deduplication records. Neither

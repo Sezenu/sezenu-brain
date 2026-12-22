@@ -48,8 +48,8 @@ Opting back in restores participation. Removing an override uncovers the current
 default. Removing a default leaves overrides in place. Scope follows the
 case-insensitive project name. Review participation after a rename or name reuse.
 
-Only active projects with automatic recall can receive preference lines. The
-byte budget includes each label and newline. Overrides are considered first.
+Only active projects with automatic recall can receive preferences. They arrive
+as one "Owner defaults:" line. The byte budget includes its label and separators. Overrides are considered first.
 A missing or invalid store produces no automatic preference context.
 
 ## Local storage

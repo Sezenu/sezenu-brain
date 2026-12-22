@@ -1,10 +1,12 @@
 """Loopback notebook. Writes and model calls require explicit startup options."""
 import argparse
+from contextlib import suppress
 import hashlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
 import secrets
+from socket import SHUT_WR
 import stat
 import sys
 import time
@@ -33,7 +35,10 @@ def snapshot(root, *, usage=None):
                 size += info.st_size
                 if info.st_size > brain.MAX_BYTES or size > brain.VIEW_BYTES or len(result) >= brain.VIEW_FILES:
                     raise ValueError("Vault exceeds viewer limits.")
-                result.append([path.relative_to(root).as_posix(), path.read_text(encoding="utf-8-sig")])
+                try:
+                    result.append([path.relative_to(root).as_posix(), brain.decode(path.read_bytes())])
+                except UnicodeError:
+                    continue  # One unreadable file must not close the whole notebook. Doctor counts it.
     visit(root)
     if usage is not None:
         usage.extend([len(result), size])
@@ -68,6 +73,17 @@ def server_for(root, editable=None, encoder=None, ollama=None, session_plan=None
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
+
+        def finish(self):
+            super().finish()
+            if getattr(self, "command", None) == "POST":
+                # Closing over unread input resets the connection on Windows and can drop the reply.
+                with suppress(OSError):
+                    self.connection.shutdown(SHUT_WR)
+                    self.connection.settimeout(.5)
+                    for _ in range(16):
+                        if not self.connection.recv(65536):
+                            break
 
         def do_POST(self):
             address = f"127.0.0.1:{self.server.server_port}"

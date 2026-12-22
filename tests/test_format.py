@@ -17,6 +17,9 @@ CASES = [
     ("Brain.md", brain.MARKER + "\n# Brain\n\nHome", "Home"),
     ("Projects/Atlas/Task.md", HEADER.replace("decision", "task")[:-1] + "Task ID: 123456789abc\n\nStatus: doing", "Status: doing"),
     ("Notes/Task.md", HEADER.replace("decision", "task") + "Task ID: 123456789abc\n\nBody", "Task ID: 123456789abc\n\nBody"),
+    ("Projects/Atlas/Tagged.md", "---\ntags:\n  - ink\n---\n" + HEADER + "Text", "Text"),
+    ("Projects/Atlas/Imported/Claim.md", HEADER.replace("decision", "handoff") + "Text", "Text"),
+    ("Notes/Rule.md", "---\ntags: [ink]\n---\n\n# Own page\n\nText", "---\ntags: [ink]\n---\n\n# Own page\n\nText"),
     ("Notes/Long.md", "\ufeff# Plain\r\rBody\r\r## Related\r\rUseful prose", "Body\n\nRelated\n\nUseful prose"),
 ]
 

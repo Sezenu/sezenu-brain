@@ -103,6 +103,7 @@ class ImportReview(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "win32", "Windows command quoting")
     def test_windows_compatibility(self):
+        brain.save_note(self.root, project="Field Notes", title="Compass", kind="note", body="Kept in the left drawer.")
         for client in ("codex", "claude"):
             settings = json.loads(clients.config(self.home, self.home, "Field Notes", client))
             cmd = settings["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]

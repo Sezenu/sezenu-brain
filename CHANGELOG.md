@@ -1,5 +1,58 @@
 # Changelog
 
+## 2.5.0
+
+**Notes that were found now arrive**
+
+- Give the English lookup request its own allowance. It used to take the space of the note it asked about, so a match often arrived as a bare title, gave way to a weaker note or did not arrive.
+- Balanced asks for a lookup only when the first search found nothing. A project without notes and an ordinary English instruction no longer ask.
+- Put a date on every record, so an older decision can be told from a newer one.
+
+**Starting and continuing a session**
+
+- Prepare notes before housekeeping and deliver them even if the time limit is reached. A start uses one process instead of two, screens only the notes it can show and no longer slows down with every past session.
+- After compaction or resume, show the session its own last handoff before the newest one from another session. Claude Code also keeps the work ID in its summary.
+- If the newest handoff is withheld by screening, show the previous one and say so.
+- Show work in progress before newer open tasks. Remove standing reminders from the start text.
+- Share memory with a linked Git worktree of a connected project.
+
+**Saving**
+
+- Notice edits made by subagents, and edits after a prompt that mentions a word such as token.
+- "I don't remember what we decided" and "no memory leaks" no longer count as a request to skip memory.
+- Do not ask for a handoff while a helper is still working or within 20 minutes of the last one.
+- Say so when a saved note will be withheld from hooks, and why. `doctor --names` lists such notes.
+- Name current decisions on a similar topic when saving a decision. Replace one with `add --replaces` or `supersede`.
+- Handoffs no longer enter the review queue, and no client is asked to delegate a review at the end of a turn.
+
+**Search**
+
+- Find Japanese and Chinese text, port and error numbers, and hand-written notes by file name.
+- A standard such as UTF-8 in a question no longer hides every note without it.
+- Keep the kind, date and task state of a note after Obsidian adds properties to it. Read UTF-16 notes.
+
+**Safety and updates**
+
+- An interrupted update can be repeated with the same command. It used to report "Already current" while memory was silent.
+- A finished update no longer fails on a cleanup error, and an open session no longer stops a backup.
+- Read files under Imported as ordinary notes. An imported file could present itself as the latest handoff or replace a decision.
+- Apply private terms to `context`, `search`, `recent` and phone questions. Label and indent notes in their output.
+- Keep folder permissions when rewriting tasks, notes and settings on Windows. Quote typographic apostrophes in hook commands.
+- Answer a refused request on the local servers instead of dropping the connection.
+
+**Setup**
+
+- Connect the project you work in with `onboard --target PROJECT_FOLDER`, in the same preview and apply.
+- A slow computer no longer ends a finished setup with a traceback. The result names the check to repeat.
+
+**Before you update**
+
+- Saved notes that only talk about tokens, passwords or keys are now recalled. A note with a value is still withheld. To keep the stricter rule, add the words to your [private terms](SECURITY.md#credential-screening).
+- "Do not save this yet" pauses the current turn and keeps drafts. Use `[no-memory]` to discard them.
+- Imported decisions and preferences become ordinary notes. Save the ones you rely on again.
+- If you use the optional index, run `python brain.py index` once. Import a Japanese or Chinese collection again to search it.
+- An unchanged AGENTS.md and CLAUDE.md in the workspace are replaced by a much shorter version.
+
 ## 2.4.1
 
 - Stop treating ordinary long paths, UUIDs, joined names and tool-call IDs as credentials, so they no longer mute a session or hide a note. Some random strings still pass screening. [What screening misses](SECURITY.md#credential-screening).

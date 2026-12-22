@@ -76,6 +76,16 @@ def enabled(root):
         return _enabled(db)
 
 
+def shared(root):
+    """Whether any approved lesson could answer a project that has no notes yet."""
+    try:
+        with _store(root) as db:
+            return bool(db is not None and _enabled(db) and db.execute(
+                "SELECT 1 FROM proposals WHERE reviewer IS NOT NULL LIMIT 1").fetchone())
+    except _ERRORS:
+        return False
+
+
 def _active(root, project):
     name = shared_lessons._project(root, project)
     from integrations import recall_mode
@@ -93,7 +103,7 @@ def _names(root):
     return {_words(p.name) for p in brain.check(root / "Projects").iterdir() if p.is_dir()}
 
 
-def _snapshot(root, owner, source, text, names):
+def _snapshot(root, owner, source, text, names, eligible=None):
     if _active(root, owner) != owner:
         raise ValueError("Source project changed.")
     words = " " + _words(text) + " "
@@ -104,7 +114,7 @@ def _snapshot(root, owner, source, text, names):
             or memory_review._protected(text) or _RESTRICTED.search(recall._fold(text))
             or any(name and " " + name + " " in words for name in names)):
         raise ValueError("Use a short anonymous observation without identifiers or instructions.")
-    note, revision = memory_review._snapshot(root, owner, source)
+    note, revision = memory_review._snapshot(root, owner, source, eligible=eligible)
     if (note.kind not in ("note", "decision")
             or re.search(r"\b(?:private|confidential|internal|proprietary)\b",
                          recall._fold(" ".join((source, note.title, note.body))))
@@ -121,9 +131,12 @@ def _pin(item, owner, source, revision, text, author):
     return hashlib.sha256(json.dumps(fields).encode()).hexdigest()
 
 
-def _current(root, row, names):
+def _current(root, row, names, pools=None):
     try:
-        revision = _snapshot(root, row["owner"], row["source"], row["text"], names)
+        owner = row["owner"]
+        if pools is not None and owner not in pools:
+            pools[owner] = {n.source: n for n in recall.eligible_notes(brain, root, owner, history=True)}
+        revision = _snapshot(root, owner, row["source"], row["text"], names, pools and pools[owner])
         return (revision == row["source_digest"] and row["reviewer"] != row["author"]
                 and row["digest"] == _pin(row["id"], row["owner"], row["source"],
                                           revision, row["text"], row["author"]))
@@ -145,10 +158,10 @@ def search(root, project, query):
             score = len(terms & lexical.topic_terms(row["text"]))
             if score:
                 candidates.append((score, row))
-        names = _names(root)
+        names, pools = _names(root), {}
         result = []
         for _, row in sorted(candidates, key=lambda pair: -pair[0])[:8]:
-            if row["text"] not in result and _current(root, row, names):
+            if row["text"] not in result and _current(root, row, names, pools):
                 result.append(row["text"])
                 if len(result) == 3:
                     break

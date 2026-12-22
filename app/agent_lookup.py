@@ -224,6 +224,26 @@ def routine(prompt):
 WARNING = "Possible conflicting notes. Check current sources before acting."
 EMPTY_SIZE = len(b'{"results":[]}')
 PREVIEW = 240
+_ENGLISH = re.compile(r"\b(?:the|this|that|with|and|into|your|my)\b", re.I)
+_COMMAND = re.compile(r"\s*(?:(?:please|now|also|then|ok|okay|next)\W+)*(?:add|apply|build|bump|change|check|clean|commit|convert|"
+                      r"create|delete|document|extract|fix|format|implement|improve|install|make|merge|move|open|push|refactor|"
+                      r"remove|rename|replace|revert|rewrite|run|set|simplify|sort|split|start|stop|try|update|upgrade|use|write)\s", re.I)
+# "Commit les changements" starts with an English verb and is not English.
+_OTHER = re.compile(r"\b(?:de|del|der|die|das|den|dem|des|und|beim|im|vom|zum|zur|les|le|la|du|une|et|dans|pour|el|los|las|para|con|"
+                    r"en|il|lo|gli|dei|della|per|het|een|van|voor|os|um|uma|na|no|do|da|dos)\b")
+_ASKS = re.compile(r"[?？؟]|\b(?:recall|remember|previous(?:ly)?|decided?|earlier|agreed?|chose|chosen|discussed|settled|"
+                   r"left off|last time|usual|as before|convention)\b", re.I)
+
+
+def needed(prompt, rows, stats):
+    """Balanced asks for a second search only when the first one has no answer to show."""
+    if stats.get("conflicts"):
+        return True
+    if rows or stats.get("empty") or routine(prompt):
+        return False
+    # An English instruction was already searched in English. A question may use other words.
+    english = _ENGLISH.search(prompt) or _COMMAND.match(prompt) and not _OTHER.search(prompt)
+    return bool(_ASKS.search(prompt) or not english or evidence.unlisted(prompt))
 
 
 def plan(home, project, session, client, prompt, text, budget, mode, snapshot, policy, stats=None):
@@ -235,8 +255,7 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
     normalized = " ".join(unicodedata.normalize("NFC", prompt).split())
     key = scope(json.dumps([session, normalized, snapshot, budget]))
     repeat = balanced and key in seen and not stats.get("conflicts")
-    ask = policy != "off" and eligible(prompt) and not (
-        balanced and (repeat or routine(prompt) or (rows and stats.get("strong") and not stats.get("conflicts"))))
+    ask = policy != "off" and eligible(prompt) and (not balanced or (not repeat and needed(prompt, rows, stats)))
     # Do not displace one side of a known disagreement with a speculative second pass.
     if balanced and stats.get("opposed") and len(rows) >= 2:
         ask = False
@@ -254,6 +273,9 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
                        + " --ticket " + ticket + " --english <English topic preserving IDs, numbers and negation>. No secrets.")
         if len(message.encode()) <= available:
             prefix.insert(0, message)
+            # The request is an instruction, not evidence. It must not push out the notes it asks about.
+            stats["request"] = len(message.encode()) + 1
+            limit += stats["request"]
         else:
             ask = False
     lines = prefix[:]
@@ -271,11 +293,19 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
         if not tags and row[-1].startswith("Library/") and len("\n".join(candidate).encode()) > limit - reserve:
             # Keep a source pointer even when a long archive excerpt cannot fit.
             for length in (96, 48, 0):
-                compact = [row[0],brain.clipped(row[1],32),brain.clipped(row[2],length) if length else "",row[3]]
+                compact = [row[0],brain.clipped(row[1],32),brain.clipped(row[2],length) if length else "",*row[3:]]
                 candidate = lines + ["Archive evidence only. Check source with recall-detail.",
                                      json.dumps(compact,ensure_ascii=False)]
                 if len("\n".join(candidate).encode()) <= limit-reserve:
                     tag = passage_key(row[-1],compact[2])
+                    break
+        elif not tags and len("\n".join(candidate).encode()) > limit - reserve:
+            # Shorten the best match. Dropping it would let a weaker one take its place.
+            for title, length in ((70, 200), (70, 140), (48, 100), (32, 70), (32, 40)):
+                compact = [row[0], brain.clipped(row[1], title), brain.clipped(row[2], length), *row[3:]]
+                candidate = lines + [recall.HEADER, json.dumps(compact, ensure_ascii=False)]
+                if len("\n".join(candidate).encode()) <= limit - reserve:
+                    tag = passage_key(row[-1], compact[2])
                     break
         if len(tags) >= slots - int(ask and not stats.get("opposed")) or len("\n".join(candidate).encode()) > limit - reserve:
             dropped += 1
@@ -290,7 +320,7 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
                 dropped=dropped, delivered=len(tags), bytes=len(context.encode()), budget=limit,
                 slots=slots, verified=False)
     if ask:
-        enforce = not balanced or bool(re.search(r"[?？؟]|\b(?:recall|remember|previous|decided|earlier)\b", prompt, re.I))
+        enforce = not balanced or bool(_ASKS.search(prompt))
         begin(home, project, session, client, prompt, ticket, key if balanced else None,
               enforce, dict(info, tags=tags, volatile=volatile, has_observation=stats.get("has_observation", False)))
     else:
@@ -437,10 +467,15 @@ def execute(home, root, args):
             if info["delivered"] >= info["slots"]:
                 info["dropped"] += 1
                 continue
-            entry = dict(source=n.source, title=("Historical · " if n.kind == "handoff" else "") + n.title[:70], passage=brain.clipped(part, PREVIEW))
+            entry = dict(source=n.source, title=("Historical · " if n.kind == "handoff" else "") + n.title[:70],
+                         date=(brain.timestamp(n) or "")[:10], passage=brain.clipped(part, PREVIEW))
             results.append(entry)
-            if len(encoded().encode()) + info["bytes"] > info["budget"]:
-                entry.pop("passage")
+            over = len(encoded().encode()) + info["bytes"] - info["budget"]
+            if over > 0:
+                kept = entry["passage"].encode()[:max(0, len(entry["passage"].encode()) - over - 8)]
+                entry["passage"] = brain.clipped(kept.decode("utf-8", "ignore"), PREVIEW)
+                if len(kept) < 60 or len(encoded().encode()) + info["bytes"] > info["budget"]:
+                    entry.pop("passage")
             if len(encoded().encode()) + info["bytes"] > info["budget"]:
                 results.pop()
                 info["dropped"] += 1

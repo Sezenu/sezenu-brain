@@ -21,6 +21,14 @@ The released start.py checks managed files for local edits and backs up the work
 before replacing files. If it reports a customization, compare your edits with the release
 before retrying. Keep backups private and verify a familiar decision after upgrading.
 
+brain.py is replaced last, so you can repeat an interrupted update with the same command. If brain.py
+itself is missing, the updater names the saved copy to put back. A failed backup removes its own
+incomplete copy. Local state written by another open session does not stop a backup. A changed note
+or setting still does.
+
+If you use the optional index, run `python brain.py index` once after the update. Existing Libraries
+collections keep their old search terms until you import them again.
+
 If your installation lacks update.py, use the update command from a verified release
 folder first, replacing the example path with your installed workspace.
 

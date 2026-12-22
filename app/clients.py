@@ -87,6 +87,17 @@ def install_runtime(root):
     print(f"Workspace skills: {len(SKILLS)} each for Claude Code and Codex.")
 
 
+def compile_runtime(root):
+    """Hooks start often and never write bytecode. Python checks each file's hash and ignores a stale one."""
+    import compileall
+    import py_compile
+    for name in ("brain.py", *(name for name, _ in runtime_files() if name.endswith(".py") and "/" not in name)):
+        try:
+            compileall.compile_file(root / name, quiet=2, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
+        except (OSError, ValueError):
+            return  # Only speed is lost.
+
+
 def command(workspace, target, project, client, legacy=False, previous=False):
     args = [sys.executable, "-I", "-B", "-X", "utf8", str(workspace / "integrations.py")]
     if target is None:
@@ -100,7 +111,8 @@ def command(workspace, target, project, client, legacy=False, previous=False):
     if os.name != "nt":
         return shlex.join(args)
     if client == "claude":
-        return "& " + " ".join("'" + a.replace("'", "''") + "'" for a in args)
+        # PowerShell also ends a quoted string at typographic single quotes.
+        return "& " + " ".join("'" + re.sub("(['\u2018-\u201b])", r"\1\1", a) + "'" for a in args)
     # Codex uses cmd.exe for the default Windows command shell.
     if any(any(c in a for c in '"%!') for a in args):
         raise ValueError('Windows hook paths and project names cannot contain double quotes, % or !.')

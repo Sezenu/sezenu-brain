@@ -91,12 +91,7 @@ def run(root, args):
         body = args.body
         if SENSITIVE.search(args.title + " " + body) or re.search(r"^Supersedes:", body, re.M):
             raise ValueError("Remove sensitive text or reserved metadata.")
-        if args.replaces:
-            prior = next((n for n in decisions if n.source == args.replaces), None)
-            if not prior:
-                raise ValueError("Select a current decision in this project.")
-            body = f"Supersedes: [[{prior.source[:-3]}]]\n\n" + body
-        return brain.save(root, Namespace(command="add", kind="decision", title=args.title,
+        return brain.save(root, Namespace(command="add", kind="decision", title=args.title, replaces=args.replaces,
                                           project=args.project, body=body, link=[]))
     if args.command == "ask":
         import retrieval

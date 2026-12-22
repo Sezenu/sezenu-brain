@@ -224,40 +224,6 @@ def run(root, args):
                       unresolved=len(continuity.report(root.parent, project)["gaps"]))
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
-def reviewer_hint(root, project, work, role="", child_id=None, client=None, task=None):
-    """Delegate through the connected host only. Never start a provider in a hook."""
-    import memory_review
-    queue = memory_review.summary(root, project)
-    if not queue["enabled"]:
-        return ""
-    if child_id:
-        if not queue["pending"] or not queue["remaining"]:
-            return ""
-        if role not in ("reviewer", "memory-reviewer", "memory_reviewer", "astra_reviewer"):
-            return ""
-        with ledger(root.parent, project) as db:
-            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='requests'").fetchone():
-                return ""
-            reservation = db.execute("SELECT item FROM requests WHERE parent=? AND expires>? ORDER BY rowid DESC LIMIT 1",
-                                     (work, time.time())).fetchone()
-            if not reservation or not isinstance(task, str) or not re.search(r"(?<![\w-])" + re.escape(reservation[0]) + r"(?![\w-])",task):
-                return ""
-            item = reservation[0]
-            db.execute("UPDATE requests SET expires=0 WHERE item=?", (item,))
-        reviewer = worklog.session(project, client, "review:" + work + ":" + child_id)
-        if not reviewer:
-            return ""
-        with continuity.ledger(root.parent) as db:
-            continuity.touch(db, project, reviewer, client)
-        grant = memory_review.grant(root, project, reviewer, item)
-        return ("Only if assigned independent memory review, run memory-review claim --project="
-                + json.dumps(project) + " --id " + item + " --reviewer " + reviewer + " --grant=" + grant + " . Verify evidence. Never delegate again.")
-    if queue["pending"] and queue["remaining"]:
-        return ("Pending memory review. If delegated review is permitted, assign ONE independent reviewer (role reviewer or memory-reviewer) and include the item ID in its task. "
-                "Use its own work ID for memory-review claim. Never approve your own work or recurse.")
-    return ""
-
-
 def opening(root, project, work, *, allow_review=True):
     import maintenance
     import memory_review
@@ -266,20 +232,15 @@ def opening(root, project, work, *, allow_review=True):
     gaps = summary["gaps"]
     if gaps:
         lines.append(f"{len(gaps)} unresolved edit windows. Check continuity --project={json.dumps(project)}. Never invent progress.")
-    mine = next((r for r in summary["sessions"] if r["work_id"] == work), None)
-    if mine and mine["source"]:
-        lines.append("Resume this thread with continuity --resume " + work + " --project=" + json.dumps(project))
     queue = memory_review.summary(root, project)
     if queue["returned"] or queue["escalated"]:
         lines.append("Review memory-review status before relying on returned notes. Escalate protected changes to the owner.")
     if allow_review and queue["pending"] and queue["remaining"]:
-        item = reserve(root, project, work, own=False)
+        item = reserve(root, project, work)
         if item:
             grant = memory_review.grant(root, project, work, item)
             lines.append("Independently review one earlier session. Use the project CLI prefix (or python brain.py here) and append memory-review claim --project="
                          +json.dumps(project)+" --id "+item+" --reviewer "+work+" --grant="+grant+" . Never re-delegate this claim.")
-    lines.append("Autonomous. Record verified results with this work ID. For a missed lookup found manually, "
-                 "use autonomy --feedback corrected --source SOURCE with the same project and work ID.")
     try:
         report = maintenance.due(root, project, hook=True)
     except (OSError, ValueError, sqlite3.Error):
@@ -290,8 +251,8 @@ def opening(root, project, work, *, allow_review=True):
     return lines
 
 
-def reserve(root, project, work, *, own):
-    """Request one independent review per item, within the same daily dispatch cap."""
+def reserve(root, project, work):
+    """Offer one independent review. Only claims count toward the daily limit, never an unused offer."""
     import memory_review
     queue = memory_review.summary(root, project)
     if not queue["pending"] or not queue["remaining"]:
@@ -301,34 +262,16 @@ def reserve(root, project, work, *, own):
             return None
         candidates = [r["id"] for r in queue_db.execute(
             "SELECT id,author FROM reviews WHERE status='pending' ORDER BY rowid LIMIT 100")
-            if (r["author"] == work) == own and not worklog.muted(root.parent, r["author"])]
+            if r["author"] != work and not worklog.muted(root.parent, r["author"])]
     if not candidates:
         return None
     import datetime
     day = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     with ledger(root.parent, project) as db:
         db.execute("CREATE TABLE IF NOT EXISTS requests(item TEXT PRIMARY KEY, day TEXT, parent TEXT, expires INTEGER)")
-        db.execute("DELETE FROM requests WHERE day<>?", (day,))
-        if not own:
-            for item in candidates:
-                # A client with no assignment field cannot deliver the child grant.
-                # Transfer its unused reservation once to a later independent session.
-                if db.execute("""UPDATE requests SET parent=NULL, expires=0
-                        WHERE item=? AND parent IS NOT NULL AND parent<>? AND expires>0
-                        AND expires<=?""",
-                              (item, work, int(time.time()))).rowcount:
-                    return item
-        if db.execute("SELECT count(*) FROM requests").fetchone()[0] >= automation.preferences(root.parent, project)["review_limit"]:
+        db.execute("DELETE FROM requests WHERE day<>? OR expires<=?", (day, int(time.time())))
+        if db.execute("SELECT count(*) FROM requests").fetchone()[0] >= queue["remaining"]:
             return None
         for item in candidates:
-            if db.execute("INSERT OR IGNORE INTO requests VALUES (?,?,?,?)", (item, day, work if own else None, int(time.time()) + 300)).rowcount:
+            if db.execute("INSERT OR IGNORE INTO requests VALUES (?,?,NULL,?)", (item, day, int(time.time()) + 300)).rowcount:
                 return item
-
-
-def review_request(root, project, work):
-    item = reserve(root, project, work, own=True)
-    if not item:
-        return None
-    return {"decision":"block", "reason": "Sezenu review " + work + ". " + reviewer_hint(root,project,work)
-            + " Use --id " + item + " for project " + json.dumps(project) +
-            ". If unavailable, leave it queued. Do not repeat the initial task."}

@@ -1,6 +1,6 @@
 # Diagnose without exposing notes
 
-Begin in the installed workspace. Run `python brain.py --version`, then `python brain.py doctor`. Doctor reports counts. Exit 1 indicates link or file issues. Exit 2 indicates an invalid vault or command. Check the Brain.md marker, UTF-8 encoding, duplicates and project name. Link examples inside code blocks can be counted too.
+Begin in the installed workspace. Run `python brain.py --version`, then `python brain.py doctor`. Doctor reports counts, and `--names` lists files on a private screen. Exit 1 indicates link or file issues. Exit 2 indicates an invalid vault or command. Check the Brain.md marker, UTF-8 encoding, duplicates and project name. Link examples inside code blocks can be counted too.
 
 From the verified release folder, run `python start.py status "WORKSPACE" --project "PROJECT"`. Repeat the same --target and --client options used at connect time. If configured, check the client's trust and hook review screens and start a fresh session. Configuration is not evidence that a hook ran. A checkpoint can corroborate a past event.
 

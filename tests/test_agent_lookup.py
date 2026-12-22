@@ -9,6 +9,8 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+import agent_lookup
+import recall
 import start
 
 
@@ -110,9 +112,11 @@ class AgentSearch(unittest.TestCase):
             self.assertNotIn("agent-search", context)
             self.assertFalse(self.hook(prompt=question, session=level))
             self.assertFalse(self.hook(prompt="Please run the tests"))
+            for text in (prompt, exact):
+                context = self.hook(prompt=text, session=level + text)["hookSpecificOutput"]["additionalContext"]
+                self.assertIn("Storage.md", context)
+                self.assertNotIn("agent-search", context)
         self.assertFalse(self.report())
-        self.pending(prompt)
-        self.pending(exact)
         self.cli("mode", "thorough", "--project", "Atlas")
         self.pending(question)
         self.assertEqual(self.hook("Stop")["decision"], "block")
@@ -135,18 +139,21 @@ class AgentSearch(unittest.TestCase):
         self.pending(text)
 
     def test_advisory_and_duplicate_passage(self):
-        ticket = self.pending("Investigate SQLite database options")
+        self.pending("Vérifie la base de données pour les avions")
         self.assertIn("systemMessage", self.hook("Stop"))
+        self.cli("mode", "thorough", "--project", "Atlas")
         ticket = self.pending("Which SQLite database?")
         answer = self.cli("agent-search", "--project", "Atlas", "--ticket", ticket, "--english", "offline search")
         self.assertEqual(json.loads(answer)["results"], [])
         self.assertEqual(self.report()[0]["hits"], 1)
+        self.cli("mode", "balanced", "--project", "Atlas")
         self.hook("PreCompact")
         self.assertIn("Storage.md", str(self.hook(prompt="Where is SQLite offline search?")))
 
     def test_integrity_detail_and_shared_budget(self):
         self.cli("add", "SR-417", "--project", "Atlas", "--body", "SR-417 retain backups for 7 days.")
         self.cli("add", "SR-418", "--project", "Atlas", "--body", "SR-418 retain backups for 30 days.")
+        self.cli("mode", "thorough", "--project", "Atlas")
         ticket = self.pending("SR-417 durante 7 días?")
         args = ("agent-search", "--project", "Atlas", "--ticket", ticket, "--english")
         for invalid in ("SR-418 retention 7 days", "SR-417 retention 30 days", "retention 7 days"):
@@ -156,7 +163,7 @@ class AgentSearch(unittest.TestCase):
         item = self.report()[0]
         self.assertTrue(item["verified"])
         self.assertLessEqual(item["bytes"], item["budget"])
-        self.assertLessEqual(item["delivered"], 2)
+        self.assertLessEqual(item["delivered"], 3)
         self.assertNotIn("tags", item)
         detail = ("recall-detail", "--project", "Atlas", "--source")
         self.assertIn("7 days", self.cli(*detail, "Projects/Atlas/SR-417.md"))
@@ -164,6 +171,61 @@ class AgentSearch(unittest.TestCase):
             self.cli(*detail, bad, ok=False)
         ticket = self.pending("No public release?")
         self.cli("agent-search", "--ticket", ticket, "--project", "Atlas", "--english", "public release", ok=False)
+
+    def test_a_match_arrives_with_its_text_and_without_a_request(self):
+        reason = ("Atlas uses SQLite because trains lose signal and the timetable must work offline. "
+                  "The depot script copies the file to every tablet each morning, so a lost signal in a tunnel "
+                  "never blocks a departure.")
+        self.cli("add", "Timetable storage", "--project", "Atlas", "--kind", "decision", "--body", reason)
+        context = self.hook(prompt="Why did Atlas choose SQLite for the timetable? Show me the source.")
+        context = context["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("because trains lose signal", context)
+        self.assertNotIn("agent-search", context)
+        # Thorough always asks. The request must not push the note out.
+        self.cli("mode", "thorough", "--project", "Atlas")
+        context = self.hook(prompt="Why did Atlas choose SQLite for the timetable? Show me the source.", session="other")
+        context = context["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("because trains lose signal", context)
+        self.assertIn("agent-search", context)
+
+    def test_no_request_without_something_to_find(self):
+        for text in ("Rename the settings page to Preferences.", "Write a unit test for the delay filter.",
+                     "Fix typo in README", "Remove unused imports"):
+            self.assertFalse(self.hook(prompt=text))
+        for text in ("Follow the convention we chose for error codes", "Commit les changements du module",
+                     "Fix den Bug beim Import"):
+            self.pending(text)
+        self.pending("Which color is the greenhouse door?")
+        self.pending("Mets à jour la page des réglages")
+        for path in (self.home / "Brain/Projects/Atlas").glob("*.md"):
+            path.unlink()
+        self.assertFalse(self.hook(prompt="Mets à jour la page des réglages", session="empty"))
+
+    def test_best_match_is_shortened_rather_than_replaced(self):
+        best = ["decision", "Moved tile storage", "Map tiles moved to RocksDB. " + "The old engine was slow. " * 8,
+                "Projects/Atlas/Moved tile storage.md"]
+        weak = ["decision", "Tile storage", "Tiles use SQLite.", "Projects/Atlas/Tile storage.md"]
+        text = "\n".join([recall.HEADER, *(json.dumps(row) for row in (best, weak))])
+        for budget in (110, 120, 140, 350):
+            with self.subTest(budget=budget):
+                result = agent_lookup.plan(self.home, "Atlas", "a" * 24, "codex", "Which engine stores tiles?", text,
+                                           budget, "balanced", "", "retry", {})
+                self.assertLessEqual(len(result.encode()), budget * 3)
+                self.assertIn("RocksDB", result)
+                self.assertIn("Moved tile storage.md", result.split("\n")[1])
+
+    def test_long_passage_is_shortened_not_removed(self):
+        for number in range(3):
+            self.cli("add", f"Flight log {number}", "--project", "Atlas",
+                     "--body", f"Entry {number}. Offline flight search uses the cabin index. " + "Checked the seat map. " * 9)
+        ticket = self.pending("Quelle recherche marche en avion ?")
+        answer = json.loads(self.cli("agent-search", "--ticket", ticket, "--project", "Atlas",
+                                     "--english", "offline flight search cabin"))
+        rows = [row for row in answer["results"] if row["title"].startswith("Flight log")]
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertIn("cabin", row.get("passage", ""))
+            self.assertRegex(row["date"], r"^20\d\d-\d\d-\d\d$")
 
     def test_short_queries_and_conflicting_decisions(self):
         for text in ("API-123", "好的", "sí", "merci"):

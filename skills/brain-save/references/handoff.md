@@ -10,4 +10,4 @@ Use the installed workspace's Python 3.11+ interpreter. Substitute literal argum
 
 If the current hook provides a work ID, include exactly that ID when saving. Use `python brain.py continuity --project PROJECT` to inspect gaps. Resume a specific thread with `--resume WORK_ID` and check for edits newer than the saved work. Use `--skip WORK_ID` only for a deliberately skipped save. Do not assume that the newest project handoff belongs to this session.
 
-In Autonomous mode, write the handoff before compaction if the memory budget cue appears. A persistent gap is not a completed save. For auto-review use only an independent reviewer when the live client permits it. Include the exact review item ID in the delegated assignment. If delegation is unavailable, leave it for another session instead of approving your own work.
+In Autonomous mode, write the handoff before compaction if the memory budget cue appears. A persistent gap is not a completed save. Handoffs are not queued for review. Never approve your own work.

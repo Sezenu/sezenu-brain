@@ -5,8 +5,10 @@ import re
 import string
 import time
 import unittest
+from unittest.mock import patch
 
 import agent_lookup
+import brain
 import evidence
 import integrations
 import recall
@@ -143,6 +145,52 @@ class Screening(unittest.TestCase):
                      "пароль", "密码", "パスワード", "clave privada"):
             with self.subTest(word=word):
                 self.assertTrue(recall.suppressed("where is the " + word))
+
+    def test_saved_notes_may_discuss_secrets_but_not_hold_them(self):
+        def shown(body, title="Plan", **extra):
+            return recall._safe(brain.Note("Projects/Atlas/Plan.md", title, "note", 1.0, body, **extra))
+        for body in ("Refresh tokens rotate on every use and live for fourteen days.",
+                     "Password reset links expire after one hour.",
+                     "The API key for the weather service is read from the environment.",
+                     "Authorization is checked in the service layer.", "Bearer tokens travel in a header.",
+                     "The token is rotated weekly.", "The password is hashed with bcrypt before it is saved.",
+                     "The token is invalid. Log in again.", "max_tokens: 4096", "Set max_tokens to 4096", "Secretary: Dana", "sort_key = created_at", "The tokenizer: a fast one",
+                     "Primary key: bookings use a UUID.", "We do not remember why the pier closed.",
+                     "Merged in commit " + "0123456789abcdef0123" * 2 + ".", "git clone https://user@example.test/harbor",
+                     "Never store full card numbers.", "Do not save drafts on every keystroke.",
+                     "The export has no memory leak.", "Moved the task-scheduler out of the desk-booking-form."):
+            with self.subTest(body=body):
+                self.assertTrue(shown(body))
+        for body in ("password: swordfish", "The password is swordfish", "The password is swordfish. Change it soon.",
+                     '{"clientId": "atlas-web", "clientSecret": "marigold-lantern"}', "export PGPASSWORD=marigold-lantern",
+                     "SECRET_KEY=marigold-lantern", "jwtSecret: marigold", "os.environ['DB_PASSWORD'] = 'marigold'",
+                     "| user | password |\n| --- | --- |\n| admin | marigold |", "<password>marigold</password>",
+                     "The password for staging is Marigold7! and it was changed.", "redis://:marigold@cache.example.test",
+                     "login --password marigold", "token: 482913", "https://" + "a1b2" * 5 + "@example.test/harbor",
+                     "Ask it\nDo not remember this", 'password "marigold"', "# Harbor\n\n## Credentials\n\nadmin / marigold",
+                     "sk_live_" + "a1b2" * 4, "glpat-" + "a1b2" * 4, "Das Passwort lautet Marigold7",
+                     "The pin was `blue`", "password is blue-lamp7 for now", "password swordfish9", "| token | 8f3k2l9d |",
+                     "**Token**: lantern", "Passwort: hallo1", "пароль: луна7", "密码:abc123", "pin: 4821",
+                     "Authorization: Basic abc", "bearer a1b2c3d4e5", "-----BEGIN RSA PRIVATE KEY-----",
+                     "[no-memory] plan", "Do not remember this plan", "AKIAIOSFODNN7EXAMPLE", *CREDENTIALS[:2]):
+            with self.subTest(body=body):
+                self.assertFalse(shown(body))
+        self.assertFalse(shown("swordfish", "Wi-Fi password"))
+        self.assertTrue(shown("Send a link that works once.", "Reset password"))
+        self.assertFalse(shown("harbor plan", properties="tags: [no-memory]"))
+        with patch.object(recall, "_PRIVATE_TERMS", ("token",)):
+            self.assertFalse(shown("Refresh tokens rotate on every use."))
+
+    def test_words_that_only_look_like_a_key_or_an_opt_out(self):
+        for text in ("fix the task-scheduler module", "update the risk-assessment page", "check disk-usage-report",
+                     "I don't remember what we decided about the lamp", "we never save on Fridays",
+                     "the parser has no memory leaks", "it works without memory pressure"):
+            with self.subTest(text=text):
+                self.assertFalse(recall.suppressed(text))
+        for text in ("Keep the calendar in SQLite. Please check it\nDo not remember this", "This is for us, not for them, and we\nnever save this",
+                     "we do not save this conversation", "Do not\nremember any of it", "use sk-" + "a1" * 6, "[no-memory] hello", "no memory please", "work without memory"):
+            with self.subTest(text=text):
+                self.assertTrue(recall.suppressed(text))
 
     def test_carried_over_expressions(self):
         policy = {"SENSITIVE": r"harbor ledger|[a-z0-9_+/=-]{32,}", "OPT_OUT": r"\bskip the journal\b"}
