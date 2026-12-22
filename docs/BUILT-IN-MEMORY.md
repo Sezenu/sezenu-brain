@@ -15,6 +15,7 @@ From then on a Claude Code session start copies new or changed files from that p
 - `feedback` files become notes of the project. `user` files become notes in `Owner/`, which every connected project reads. Other types are not read beyond their front matter.
 - Each copy is marked `Said: agent` with an `Origin:` line, because Claude wrote the text.
 - Private marks and [credential screening](../SECURITY.md#credential-screening) apply.
+- With several connected folders of one project, each folder keeps its own copies, and an identical file is copied once.
 - A copy you edited is not overwritten. A copy you removed with `forget` is not made again.
 - One start reads at most 40 files of 64 KB for about one second.
 - Nothing is found for a folder inside a larger Git repository or for a Git worktree used as the connected folder, or if you moved auto memory with `autoMemoryDirectory` or `CLAUDE_CODE_PROJECT_DIR_NAME`.
