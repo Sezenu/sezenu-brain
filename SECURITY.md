@@ -29,6 +29,8 @@ With `--builtin-memory import`, off by default, Sezenu reads Claude's auto memor
 
 `forget` removes a note with its index and ledger entries. Git history, synced copies, backups, provider transcripts and client memory files are not reached.
 
+During a no-memory turn the hooks are silent and the session's work ID is refused. A save that you ask for without a work ID, and MCP `save_handoff` on a server started with `--write`, still write.
+
 ## Optional query translator
 
 The optional query translator loads a local GGUF file in the hook process. It has no HTTP fallback. Obtain model files and dependencies from trusted sources. Input filters are heuristics across languages. Use [no-memory] before sensitive work, or disconnect the integration. The assistant can still share your prompts and selected context with its own provider.

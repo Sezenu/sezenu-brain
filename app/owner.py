@@ -206,9 +206,19 @@ def _log(home, project):
 
 def delivered(home, project, event, sources):
     if sources:
-        rows = automation.read(_log(home, project), [])
+        rows = _rows(_log(home, project))
         rows.append([datetime.now(timezone.utc).isoformat(timespec="seconds"), event, list(dict.fromkeys(sources))])
         automation.write(_log(home, project), rows[-20:])
+
+
+def _rows(path):
+    """The delivery log. A damaged one counts as empty."""
+    try:
+        rows = automation.read(path, [])
+    except ValueError:
+        return []
+    return rows if isinstance(rows, list) and all(
+        isinstance(row, list) and len(row) == 3 and isinstance(row[2], list) for row in rows) else []
 
 
 def rows_sources(text):
@@ -289,7 +299,7 @@ def _records(home, root, source):
         return lambda: automation.write(path, value)
     for path in sorted(state.glob("*.json")) if state.is_dir() else ():
         if path.name.startswith("delivered-"):
-            rows = automation.read(path, [])
+            rows = _rows(path)
             if any(source in row[2] for row in rows):
                 yield "delivery log", rewrite(path, [[*row[:2], [s for s in row[2] if s != source]] for row in rows])
         elif path.name.startswith("imported-"):
@@ -352,7 +362,7 @@ def known(home, root, args):
         ("Notes about you", listed(brain.current_notes(list(brain.owner_notes(root))))),
         ("Current decisions", listed(decisions)),
         ("Recent deliveries", [f"{when} {event}: {', '.join(sources)}"
-                               for when, event, sources in reversed(automation.read(_log(home, project), []))]),
+                               for when, event, sources in reversed(_rows(_log(home, project)))]),
     ]
     for title, lines in sections:
         print(f"\n## {title}\n")

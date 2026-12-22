@@ -351,7 +351,7 @@ def handle(args, payload, event, root, project, mode, work, client):
         pass
     changed = False
     if (event == "Stop" and settings["reminders"] and not payload.get("agent_id") and not payload.get("waiting")
-            and worklog.restamp(HERE, root, work) and not payload.get("stop_hook_active")):
+            and not payload.get("stop_hook_active") and worklog.restamp(HERE, root, work)):
         try:
             changed = worklog.unrecorded(HERE, project, work, client)
         except (ValueError, OSError, sqlite3.Error):
