@@ -100,7 +100,7 @@ The memory now runs itself and knows who said what.
 
 - Apply portable preferences to participating projects. Override a key locally or opt a project out.
 - Keep unscoped Markdown preferences out of project startup and context. Existing notes remain in place. [Review older preferences](docs/PROJECT-MEMORY.md) before choosing which defaults to carry forward.
-- Deliver a generalized lesson automatically after independent review in another session. This is **on by default** for all active projects. No existing note or ordinary review approval is promoted automatically. [Review the policy and controls](docs/LESSON-REVIEW.md).
+- Deliver a generalized lesson automatically after independent review in another session. This is **on by default** for all active projects. No existing note or ordinary review approval is promoted automatically. Review the policy and controls.
 - Keep normal project paths from accidentally triggering credential screening across directory boundaries.
 - Return to the notebook hub when choosing All projects in the graph. Keep that choice through refresh.
 
@@ -112,7 +112,7 @@ The memory now runs itself and knows who said what.
 - Read relevant lines from a linked repository wiki with explicit permission for that folder.
 - Share a reviewed lesson with one project. The original source stays outside the destination’s lesson results.
 
-**Upgrade note.** Autonomous projects with learning enabled can retain additional short excerpts. Review [retention and controls](docs/DISTILL.md) before connecting. Wiki excerpts and lessons require separate opt-in. Existing notebook files stay in place.
+**Upgrade note.** Autonomous projects with learning enabled can retain additional short excerpts. Review retention and controls before connecting. Wiki excerpts and lessons require separate opt-in. Existing notebook files stay in place.
 
 ## 2.2.0
 
@@ -135,7 +135,7 @@ The memory now runs itself and knows who said what.
 
 ## 2.0.1
 
-This release brings together the changes since 0.3.0. Read the [Autonomous defaults](docs/AUTONOMOUS.md) before connecting agents and the [upgrade instructions](docs/SETUP.md#update-an-existing-workspace) before replacing a previous installation.
+This release brings together the changes since 0.3.0. Read the Autonomous defaults before connecting agents and the [upgrade instructions](docs/SETUP.md#update-an-existing-workspace) before replacing a previous installation.
 
 - Keep eligible sentences from mixed-content summaries and independent sections from longer documents. Preserve record-level privacy and opt-out exclusions.
 - Index long projections in overlapping pages. Existing archives stay pinned until a fresh collection is explicitly approved.

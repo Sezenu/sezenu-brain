@@ -10,10 +10,10 @@ A preference saved without a project stays in `Notes/`. Starting a project sessi
 
 ## What reaches a session
 
-- Startup draws from the selected project, including the latest handoff, open tasks, current decisions and preferences. An explicitly allowed profile can also contribute screened entries at startup. The People section stays out.
+- Startup draws from the selected project, including the latest handoff, open tasks, current decisions and preferences. [Notes about you](GUIDE.md#what-memory-knows-about-you) in `Brain/Owner/` are listed first, in every connected project.
 - A topic search can include evidence from an archive mounted for that project. Verify the source before relying on a match.
-- A delegated search uses the selected project's evidence. A remembered source identifier cannot pull a sibling project's note into the child session. The startup profile is excluded.
-- Pending learning proposals stay out of recall. An approved project preference becomes eligible in the project where it was saved.
+- A delegated search uses the selected project's evidence. A remembered source identifier cannot pull a sibling project's note into the child session. A subagent gets no list of owner notes.
+- A saved preference or choice is eligible at once in the project where it was saved, or in every project if it is in `Owner/`.
 
 When project decisions disagree, check both sources. A newer timestamp alone does not retire the older decision. An explicit same-project replacement can supersede it. Use `add --kind decision --replaces SOURCE`, or `supersede --project PROJECT --new SOURCE --old SOURCE` for a decision already saved. A limited context budget may omit evidence.
 
