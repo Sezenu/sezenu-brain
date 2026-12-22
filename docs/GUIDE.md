@@ -17,7 +17,7 @@ The first preference stays in Notes and reaches no project by itself. Use `--own
 
 ## What memory knows about you
 
-Every saved note says who said it: `owner's words` or `agent's summary`. An agent's summary is unchecked. A note is the owner's words only when it was saved with `--quote` and Sezenu finds those words, three or more in a row, in a prompt you typed in that session. A file you write into `Brain/Owner/` yourself with a line `Said: owner` also counts.
+Every saved note says who said it: `quotes the owner` or `agent's summary`. An agent's summary is unchecked. A note quotes you only when it was saved with `--quote` and Sezenu finds those words, three or more, as one run in a prompt you typed in that session. A quote that starts or ends inside a sentence is saved with "…" there, so that "… delete the old backups" does not read as an instruction. Only the quote is checked, not the rest of the note. A file you write into `Brain/Owner/` yourself with a line `Said: owner` is labelled the same way.
 
 `Brain/Owner/` holds facts about you, one per file. Every connected project reads it. Everything else stays in its project. A session start lists the owner notes first, within their own [allowance](AUTOMATION.md#tune-one-project).
 
@@ -28,7 +28,7 @@ python brain.py choice --project "Newsletter" --situation "Naming the autumn iss
 python brain.py add "Dates" --project "Newsletter" --owner --kind preference --body "Write the year first." --quote "year first please" --work-id WORK_ID
 ```
 
-`--owner` stores the note in `Owner/`, otherwise it stays in the project. A newer note replaces an older one only with `--replaces "SOURCE"`. An agent's note never replaces your own words. It is saved beside them.
+`--owner` stores the note in `Owner/`, otherwise it stays in the project. A choice is named after `--chosen`, or after `--title`. A newer note replaces an older one only with `--replaces "SOURCE"`. A note that quotes you is replaced only by one with its own checked quote of four words or more that says more than an approval such as "yes, go ahead". Otherwise the new note is saved beside it. `supersede` follows the same rule.
 
 To see what memory would send at the next start, your notes, current decisions and the source paths of recent deliveries:
 

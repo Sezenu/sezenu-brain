@@ -190,29 +190,38 @@ def save(root, args):
         worklog.validate(args.project, work)
         if root.resolve() != Path(__file__).resolve().parent / "Brain" or worklog.muted(root.parent, work):
             raise ValueError("Use an active installation with memory enabled.")
-    chain = re.match(r"Supersedes: \[\[[^\]\n]*\]\]\n+", body)
+    chain = re.match(r"(?:Supersedes: \[\[[^\]\n]*\]\]\n+)+", body)
     supersedes, body = (chain[0], body[chain.end():]) if chain else ("", body)
     if quote:
+        cut = None
         if work:
             import owner
-            said = "owner" if owner.verify(root.parent, work, quote) else "agent"
+            cut = owner.verify(root.parent, work, quote)
+        said = "agent" if cut is None else "owner"
+        shown = f"{'… ' if cut and cut[0] else ''}{quote}{' …' if cut and cut[1] else ''}"
         marked = "Owner's words" if said == "owner" else "Reported words, not verified"
-        body = f'{marked}: "{quote}"\n\n{body}'
-    similar, kept = [], None
+        body = f'{marked}: "{shown}"\n\n{body}'
+    similar, kept, over = [], None, None
     replaced = getattr(args, "replaces", None)
-    if replaced:
-        current = current_in(root, args.project, about)
-        if replaced not in current or not may_replace(kind, current[replaced].kind):
-            raise ValueError("Select a current decision, preference or choice in the same folder. "
-                             "A plain note replaces only a plain note.")
-        if current[replaced].said == "owner" and said != "owner":
-            kept = replaced
-        else:
-            supersedes = f"Supersedes: [[{replaced[:-3]}]]\n\n"
+    current = current_in(root, args.project, about) if replaced or supersedes and (args.project or about) else {}
+    if replaced and (replaced not in current or not may_replace(kind, current[replaced].kind)):
+        raise ValueError("Select a current decision, preference or choice in the same folder. "
+                         "A plain note replaces only a plain note.")
+    # A Supersedes line written into the body counts like --replaces.
+    for target in [replaced] if replaced else [name + ".md" for name in re.findall(r"\[\[([^\]\n]*)\]\]", supersedes)[:1]]:
+        if target in current and current[target].said == "owner":
+            if may_quote_over(said, quote):
+                over = target
+            else:
+                kept = target
+    if kept:
+        supersedes = ""
+    elif replaced:
+        supersedes = f"Supersedes: [[{replaced[:-3]}]]\n\n"
     elif kind == "decision" and args.project and not about and not supersedes:
         folder = project_folder(root, args.project)
-        current = current_decisions(root, folder) if folder.is_dir() else {}
-        similar = related_decisions(list(current.values()), title, body)
+        found = current_decisions(root, folder) if folder.is_dir() else {}
+        similar = related_decisions(list(found.values()), title, body)
     body = supersedes + body
     if getattr(args, "alias", []):
         aliases = list(dict.fromkeys(args.alias))
@@ -225,7 +234,10 @@ def save(root, args):
     if quote and said != "owner":
         print("The quote is not in a prompt typed in this session, so this is saved as an agent's summary.")
     if kept:
-        print(f"The owner's words stay current: {kept}. This note is kept beside them as an agent's summary.")
+        print(f"A note that quotes the owner stays current: {kept}. Replacing it needs a quote typed in this session "
+              "of four words or more that says more than an approval. This note is saved beside it.")
+    if over:
+        print(f"Replaced a note that quotes the owner: {over}")
     for note in similar:
         print(f"Still current on a similar topic: {note.source} ({(timestamp(note) or '')[:10]}). If the new decision "
               f"replaces it, run: supersede --project {json.dumps(args.project, ensure_ascii=False)} "
@@ -285,8 +297,10 @@ def supersede(root, args):
     new, old = current.get(args.new), current.get(args.old)
     if not new or not old or new is old or old.created > new.created or new.body.startswith("Supersedes: "):
         raise ValueError("Name two current decisions of this project, the later one as --new.")
-    if old.said == "owner" and new.said != "owner":
-        raise ValueError("The older decision holds the owner's words. An agent's summary cannot replace it.")
+    quote = QUOTED.match(new.body)
+    if old.said == "owner" and not may_quote_over(new.said, quote and quote[1]):
+        raise ValueError("The older decision quotes the owner. Replacing it needs a newer one with a checked quote "
+                         "that says more than an approval.")
     path = check(root / new.source)
     original = path.read_bytes()
     text = decode(original).replace("\r\n", "\n")
@@ -312,7 +326,7 @@ def save_note(root, *, project, title, kind, body, links=(), now=None, said="age
     text = header + "\n" + body + "\n"
     if links:
         text += "\n## Related\n\n" + "".join(f"- [[{filename(link)}]]\n" for link in links)
-    stem = filename(title)
+    stem = filename(title if said == "owner" else _CLAIMS.sub("", title))  # The path is shown too.
     for number in range(1, 10001):
         suffix = "" if number == 1 else f" ({number})"
         path = folder / f"{stem}{suffix}.md"
@@ -383,7 +397,27 @@ class Note:
 
 
 def voice(note):
-    return "owner's words" if note.said == "owner" else "agent's summary"
+    return "quotes the owner" if note.said == "owner" else "agent's summary"
+
+
+# What only the engine may claim: its labels and the line before a checked quote.
+_CLAIMS = re.compile(r"(?i)quotes\s+the\s+owner|[\[(]\s*owner\W?s\s+words\s*[\])]|owner\W?s\s+words\s*[:：]")
+
+
+def unclaimed(note, text):
+    """A title or body as shown: an agent's note cannot look like one that quotes the owner."""
+    return text if note.said == "owner" else _CLAIMS.sub("(claim removed)", text)
+
+
+QUOTED = re.compile(r"\A(?:Owner's words|Reported words, not verified): \"(.*)\"[ \t]*$", re.M)
+
+
+def may_quote_over(said, quote):
+    """Only a checked quote that says more than an approval replaces what quotes the owner."""
+    if said != "owner" or not quote:
+        return False
+    import owner
+    return owner.substantial(quote.strip("… "))
 
 
 def label(note):

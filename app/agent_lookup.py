@@ -458,8 +458,8 @@ def execute(home, root, args):
             if info["delivered"] >= info["slots"]:
                 info["dropped"] += 1
                 continue
-            entry = dict(source=n.source, kind=brain.label(n), title=("Historical · " if n.kind == "handoff" else "") + n.title[:70],
-                         date=(brain.timestamp(n) or "")[:10], passage=brain.clipped(part, PREVIEW))
+            entry = dict(source=n.source, kind=brain.label(n), title=("Historical · " if n.kind == "handoff" else "") + brain.unclaimed(n, n.title)[:70],
+                         date=(brain.timestamp(n) or "")[:10], passage=brain.clipped(brain.unclaimed(n, part), PREVIEW))
             results.append(entry)
             over = len(encoded().encode()) + info["bytes"] - info["budget"]
             if over > 0:
@@ -523,8 +523,9 @@ def detail(root, args):
     for note in pool:
         if note.source == args.source:
             end = args.offset + 1200
-            print(json.dumps(dict(source=note.source, kind=brain.label(note), title=note.title[:100],
-                                  passage=note.body[args.offset:end],
+            print(json.dumps(dict(source=note.source, kind=brain.label(note),
+                                  title=brain.unclaimed(note, note.title)[:100],
+                                  passage=brain.unclaimed(note, note.body[args.offset:end]),
                                   next_offset=end if end < len(note.body) else None), ensure_ascii=False))
             return
     folder = brain.project_folder(root, args.project)

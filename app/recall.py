@@ -350,9 +350,14 @@ def _progress(note):
 SHOWN = {"handoff": 2, "preference": 3, "choice": 3, "decision": 2, "task": 3, "note": 4}
 
 
+def _quoting_first(note):
+    """Among preferences and choices, those that quote the owner come first."""
+    return note.kind in ("preference", "choice") and note.said != "owner"
+
+
 def _summary(pool):
     for kind, count in list(SHOWN.items())[:5]:
-        found = [n for n in pool if n.kind == kind]
+        found = sorted((n for n in pool if n.kind == kind), key=_quoting_first)
         yield from (sorted(found, key=_progress) if kind == "task" else found)[:count]
 
 
@@ -363,10 +368,20 @@ def source_id(source):
 def _first(pool, wanted):
     """Screen only as many notes as a start can show, plus the wanted ones."""
     found = Counter()
-    for note in sorted(pool, key=lambda n: _progress(n) if n.kind == "task" else 0):
+    for note in sorted(pool, key=lambda n: (_progress(n) if n.kind == "task" else 0, _quoting_first(n))):
         if (found[note.kind] < SHOWN.get(note.kind, 0) or source_id(note.source) in wanted) and _safe(note):
             found[note.kind] += 1
             yield note
+
+
+def _rule(brain, note):
+    """The first paragraph of a note about the owner, after a short form of its quote line if it has one."""
+    body = _REPLACES.sub("", note.body).strip()
+    lead = []
+    if quoted := brain.QUOTED.match(body):
+        lead = [quoted[0][:quoted.start(1)] + brain.clipped(quoted[1], 130) + '"']
+        body = body[quoted.end():].strip()
+    return _clean(" ".join([*lead, re.split(r"\n[ \t]*\n", body, maxsplit=1)[0]]))
 
 
 def with_owner(start, block):
@@ -387,8 +402,8 @@ def owner_block(brain, root, limit, sources=None):
             break
         if not _safe(note):
             continue
-        body = brain.clipped(_clean(_REPLACES.sub("", note.body)), 260)
-        line = f"- {_clean(note.title)[:70]}: {body} ({brain.voice(note)})"
+        body = brain.clipped(brain.unclaimed(note, _rule(brain, note)), 260)
+        line = f"- [{brain.voice(note)}] {brain.unclaimed(note, _clean(note.title))[:70]}: {body}"
         if len(line.encode()) < room:
             lines.append(line)
             room -= len(line.encode()) + 1
@@ -464,19 +479,22 @@ def _records(brain, root, project, event, query, focus, translator, excerpts, sn
 
 def _lines(brain, root, project, event, query, focus, translator, snapshot, stats, *, own=None):
     excerpts = {}
-    seen = set()
+    found = {}
     for note in _records(brain, root, project, event, query, focus, translator, excerpts, snapshot, stats, own):
         body = _clean(_REPLACES.sub("", excerpts.get(note.source, note.body)))
         if note.kind == "task":
             body = f"Open task {note.task_id}: {body}"
-        if not body or body.casefold() in seen:
-            continue
-        seen.add(body.casefold())
+        same = body.casefold()
+        # Of two notes with one text, the one that quotes the owner is shown, in the first one's place.
+        if body and (same not in found or note.said == "owner" != found[same][0].said):
+            found[same] = note, body
+    for note, body in found.values():
+        body = brain.unclaimed(note, body)
         if note.kind == "handoff" and len(body) > 450:
             body = body[:220] + " … " + body[-220:]
         elif note.kind != "handoff":
             body = brain.clipped(body, 240 if stats is not None else 210)
-        label = _clean(note.title)[:70]
+        label = brain.unclaimed(note, _clean(note.title))[:70]
         if query and note.kind == "handoff":
             label = "Historical · " + label
         yield [brain.label(note), label, body, (brain.timestamp(note) or "")[:10], _clean(note.source)]

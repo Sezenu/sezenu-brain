@@ -14,7 +14,7 @@ Save it at that moment, not at the end: `python brain.py choice --project "PROJE
 
 ## A changed decision
 
-If a decision changed, add `--replaces "SOURCE"` with the old decision's exact path. The same works for a preference or a choice. A summary of yours never replaces the person's own words. For a decision already saved, run `python brain.py supersede --project "PROJECT" --new SOURCE --old SOURCE`. A link alone leaves both current. Return the path actually saved and flag any unresolved conflict. A plan is not a completed action.
+If a decision changed, add `--replaces "SOURCE"` with the old decision's exact path. The same works for a preference or a choice. A note that quotes the person is replaced only with a new quote of theirs, four words or more, that says more than an approval. For a decision already saved, run `python brain.py supersede --project "PROJECT" --new SOURCE --old SOURCE`. A link alone leaves both current. Return the path actually saved and flag any unresolved conflict. A plan is not a completed action.
 
 ## Boundaries
 

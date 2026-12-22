@@ -19,13 +19,29 @@ import brain
 # Text a client or a paste put into the prompt. The owner did not type it.
 _PUT_IN = re.compile(
     r"<(pasted[_-]content|task-notification|system-reminder|cross-session-message|teammate-message|agent-message|"
-    r"local-command-stdout|local-command-caveat|bash-stdout|bash-stderr)\b[^>]*>(?:.*</\1>|.*\Z)", re.S | re.I)
+    r"local-command-stdout|local-command-caveat|bash-stdout|bash-stderr|ide_[\w-]*)\b[^>]*>(?:.*</\1>|.*\Z)"
+    # The editor's own block ends where the request starts. Without that heading, nothing after it was typed.
+    r"|(?m:^)#[ \t]+Context from my IDE setup(?:.*(?m:^)##[ \t]+My request for[^\n]*|.*\Z)", re.S | re.I)
+_SENTENCE = re.compile(r"(?<=[.!?…。！？؟])\s+|[\r\n]+")
 KEPT_SECONDS = 48 * 3600
-MAX_TAGS = 6000
+MAX_WORDS, MAX_TAGS, TAG = 2000, 5000, 16
+# A quote made only of these agrees with something. It does not say what.
+_ASSENT = frozenset("""a absolutely agree agreed ahead all alright and approved awesome carry continue cool correct
+definitely do exactly fine for go good great happy i is it just let lets lgtm like looks love me nice now ok okay on
+perfect please proceed right s sound sounds sure thank thanks that the then this to totally very we with works yeah
+yep yes you""".split())
 
 
-def _runs(text):
-    words = brain.normalize(text)[:2000]
+def substantial(quote):
+    """More than an approval: enough to replace something that quotes the owner."""
+    import agent_lookup
+    import lexical
+    words = brain.normalize(quote)
+    return (len(words) >= 4 and not set(words) <= _ASSENT
+            and not agent_lookup.routine(quote) and not lexical.topicless(quote))
+
+
+def _runs(words):
     return [" ".join(words[i:i + 3]) for i in range(len(words) - 2)]
 
 
@@ -57,27 +73,50 @@ def _fresh(home, work):
 
 
 def remember(home, work, prompt):
-    """Keep keyed hashes of the three-word runs of one typed prompt. Never the text."""
+    """Keep keyed hashes of the three-word runs of one typed prompt, in order. Never the text.
+
+    Each part between pasted blocks keeps the word numbers where its sentences start and end.
+    """
     for path in automation.state(home).glob("*.quotes"):
         if path.stat().st_mtime < time.time() - KEPT_SECONDS:
             brain.check(path).unlink(missing_ok=True)
-    runs = [run for part in _PUT_IN.split(prompt)[::2] for run in _runs(part)]
-    if not runs:
+    parts, room = [], MAX_WORDS
+    for text in _PUT_IN.split(prompt)[::2]:
+        words, edges = [], [0]
+        for sentence in _SENTENCE.split(text):
+            words += brain.normalize(sentence)
+            if len(words) > edges[-1]:
+                edges.append(len(words))
+        if len(words) > room:
+            words, edges = words[:room], [edge for edge in edges if edge < room]  # The cut is not an end.
+        room -= len(words)
+        if len(words) >= 3:
+            parts.append(["".join(_tags(home, _runs(words))), edges])
+    if not parts:
         return
-    tags = sorted(set(_tags(home, runs)))
-    rows = [row for row in _fresh(home, work) if row[1] != tags] + [[time.time(), tags]]
-    while len(rows) > 1 and sum(len(row[1]) for row in rows) > MAX_TAGS:
+    rows = [row for row in _fresh(home, work) if row[1] != parts] + [[time.time(), parts]]
+    while len(rows) > 1 and sum(len(tags) // TAG for _, found in rows for tags, _ in found) > MAX_TAGS:
         rows.pop(0)
     automation.write(_marker(home, work), rows)
 
 
 def verify(home, work, quote):
-    """True when every run of a quote of three words or more is in one prompt of this session."""
-    runs = _runs(quote)
-    if not runs:
-        return False
-    wanted = set(_tags(home, runs))
-    return any(wanted <= set(tags) for _, tags in _fresh(home, work))
+    """Where one prompt of this session holds these words as one run: (starts inside, ends inside), or None."""
+    words = brain.normalize(quote)
+    if not 3 <= len(words) <= MAX_WORDS:
+        return None  # Never check only a part of a quote.
+    wanted = "".join(_tags(home, _runs(words)))
+    best = None
+    for _, parts in _fresh(home, work):
+        for tags, edges in parts:
+            at = tags.find(wanted)
+            while at >= 0:
+                if not at % TAG:
+                    start = at // TAG
+                    cut = (start not in edges, start + len(words) not in edges)
+                    best = cut if best is None or sum(cut) < sum(best) else best
+                at = tags.find(wanted, at + 1)
+    return best
 
 
 def drop(home, work):
@@ -360,7 +399,7 @@ def known(home, root, args):
         start = "Automatic recall is off for this project."
 
     def listed(pool):
-        return [f"{(brain.timestamp(n) or '')[:10]} {brain.voice(n)} | {n.title} | {n.source}"
+        return [f"{(brain.timestamp(n) or '')[:10]} {brain.voice(n)} | {brain.unclaimed(n, n.title)} | {n.source}"
                 for n in sorted(pool, key=lambda n: -n.created) if recall._safe(n)]
     decisions = brain.current_decisions(root, folder).values() if folder.is_dir() else ()
     sections = [
