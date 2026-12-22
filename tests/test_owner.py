@@ -385,3 +385,43 @@ class Upkeep(Owned):
         with redirect_stdout(StringIO()) as out:
             clients.migrate(self.home)
         self.assertIn(str(settings), out.getvalue())
+
+
+class ImportedTwice(Owned):
+    def test_two_folders_of_one_project_keep_their_own_copies(self):
+        other = self.base / "Harbor tools"
+        other.mkdir()
+        subprocess.check_call([sys.executable, "-I", "-B", str(Path(brain.__file__).parents[1] / "start.py"), "policy",
+                               str(self.home), "--project", "Harbor", "--builtin-memory", "import"],
+                              stdout=subprocess.DEVNULL)
+
+        def memory(folder, name, body):
+            target = self.users / "claude" / "projects" / re.sub("[^A-Za-z0-9]", "-", str(folder)) / "memory"
+            target.mkdir(parents=True, exist_ok=True)
+            (target / name).write_text(f"---\nname: {name[:-3]}\ntype: feedback\n---\n{body}\n", encoding="utf-8")
+
+        def start(folder, session):
+            payload = dict(hook_event_name="SessionStart", session_id=session, cwd=str(folder))
+            subprocess.check_output([sys.executable, "-I", "-B", str(self.home / "integrations.py"),
+                                     "--project=Harbor", "--root=" + str(folder), "--client=claude"],
+                                    input=json.dumps(payload).encode(), timeout=60)
+
+        def copies():
+            return {p.name: p.read_text(encoding="utf-8") for p in (self.vault / "Projects" / "Harbor").glob("*.md")
+                    if "Origin:" in p.read_text(encoding="utf-8")}
+
+        memory(self.target, "style.md", "Paint violet.")
+        memory(other, "style.md", "Paint green.")
+        memory(self.target, "same.md", "Ring the bell.")
+        memory(other, "same.md", "Ring the bell.")
+        for number, folder in enumerate((self.target, other, self.target, other)):
+            start(folder, str(number))
+        found = copies()
+        self.assertEqual(len(found), 3, sorted(found))
+        self.assertEqual(sum("Ring the bell" in text for text in found.values()), 1)
+        self.assertTrue(any("violet" in t for t in found.values()) and any("green" in t for t in found.values()))
+        bell = next(name for name, text in found.items() if "bell" in text)
+        self.cli("forget", "Projects/Harbor/" + bell, "--project", "Harbor", "--apply")
+        for number, folder in enumerate((self.target, other)):
+            start(folder, "again" + str(number))
+        self.assertEqual(len(copies()), 2)

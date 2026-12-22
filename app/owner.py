@@ -161,9 +161,15 @@ def _copy(home, folder, project):
             continue
         kind, data = found
         digest = hashlib.sha256(data).hexdigest()
-        # [source digest, note, digest of what was written]. None means forgotten: never copy it again.
-        mark = marks.get(path.name, [])
-        if mark is None or mark[:1] == [digest]:
+        # Per memory folder and file: [source digest, note, digest of what was written].
+        # A note of None was forgotten and is never copied again.
+        key = str(path)
+        mark = marks.get(key, [])
+        if mark and mark[1] is None or mark[:1] == [digest]:
+            continue
+        if any(other[0] == digest for name, other in marks.items() if name != key):
+            marks[key] = [digest, "", ""]  # The same file in another folder of this project.
+            automation.write(_marks(home, project), marks)
             continue
         text = brain.decode(data).replace("\r\n", "\n")
         parts = re.match(r"---\n(.*?\n)---[ \t]*\n(.*)\Z", text, re.S)
@@ -178,7 +184,7 @@ def _copy(home, folder, project):
         body += "\n\nOrigin: Claude auto memory, " + path.name
         if recall.withheld(brain.Note("Owner/import.md", title, "preference", 0, body)):
             continue
-        old = vault / mark[1] if mark else None
+        old = vault / mark[1] if mark and mark[1] else None
         if old and brain.check(old).is_file():
             before = old.read_bytes()
             if hashlib.sha256(before).hexdigest() != mark[2]:
@@ -193,7 +199,7 @@ def _copy(home, folder, project):
         else:
             source = brain.save_note(vault, project=project, title=title, kind="preference", body=body,
                                      owner=kind == "user")["source"]
-        marks[path.name] = [digest, source, hashlib.sha256((vault / source).read_bytes()).hexdigest()]
+        marks[key] = [digest, source, hashlib.sha256((vault / source).read_bytes()).hexdigest()]
         automation.write(_marks(home, project), marks)
         copied += 1
     return copied
@@ -304,10 +310,10 @@ def _records(home, root, source):
                 yield "delivery log", rewrite(path, [[*row[:2], [s for s in row[2] if s != source]] for row in rows])
         elif path.name.startswith("imported-"):
             marks = automation.read(path, {})
-            names = [n for n, mark in marks.items() if mark and mark[1] == source]
+            names = [n for n, mark in marks.items() if mark[1] == source]
             if names:
                 yield ("built-in import record (the file is not copied again)",
-                       rewrite(path, {**marks, **dict.fromkeys(names)}))
+                       rewrite(path, {**marks, **{n: [marks[n][0], None, None] for n in names}}))
         elif re.fullmatch("[0-9a-f]{24}", path.stem):
             record = automation.read(path, {})
             if isinstance(record, dict) and record.get("handoff") == source:
