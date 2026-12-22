@@ -354,3 +354,34 @@ class McpWrites(Owned):
                         dict(method="notifications/initialized"), dict(id=2, method="tools/list")])
         self.assertEqual(old[0]["result"]["protocolVersion"], "2025-06-18")
         self.assertNotIn("resultType", old[1]["result"])
+
+
+class Upkeep(Owned):
+    def test_forget_ignores_a_damaged_delivery_log(self):
+        source, _ = self.add("Lantern", "Violet.")
+        (self.home / ".sezenu-state").mkdir(exist_ok=True)
+        (self.home / ".sezenu-state" / "delivered-x.json").write_text("{", encoding="utf-8")
+        self.cli("forget", source, "--project", "Harbor", "--apply")
+        (self.home / ".sezenu-state" / "delivered-x.json").write_text('{"a": 1}', encoding="utf-8")
+        self.cli("forget", self.add("Tide", "High.")[0], "--project", "Harbor", "--apply")
+
+    def test_a_shell_edit_during_a_continuation_is_reported_once(self):
+        (self.target / "a").write_text("1", encoding="utf-8")
+        self.hook()
+        (self.target / "a").write_text("two", encoding="utf-8")
+        self.assertNotIn('"block"', self.hook("Stop", stop_hook_active=True))
+        self.assertIn("without a recorded edit", self.hook("Stop"))
+        for active in (True, False, False):
+            self.assertNotIn('"block"', self.hook("Stop", stop_hook_active=active))
+
+    def test_migrate_names_a_linked_settings_file_it_skips(self):
+        settings = self.users / "claude" / "settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text('{"note": "integrations.py"}', encoding="utf-8")
+        os.link(settings, settings.with_name("copy.json"))
+        import clients
+        from io import StringIO
+        from contextlib import redirect_stdout
+        with redirect_stdout(StringIO()) as out:
+            clients.migrate(self.home)
+        self.assertIn(str(settings), out.getvalue())

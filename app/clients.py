@@ -337,8 +337,12 @@ def migrate(workspace):
     moved = []
     for path, client in dict.fromkeys(files):
         try:
-            if (not path.is_file() or blocked(path) or blocked(path.parent) or path.stat().st_nlink != 1
-                    or path.stat().st_size > 2**20):
+            if not path.is_file():
+                continue
+            if blocked(path) or blocked(path.parent) or path.stat().st_nlink != 1:
+                print(f"Skipped a hidden or linked settings file, check its hooks by hand: {path}")
+                continue
+            if path.stat().st_size > 2**20:
                 continue
             before = path.read_bytes()
             if b"integrations.py" not in before:
