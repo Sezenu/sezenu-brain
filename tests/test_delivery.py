@@ -167,8 +167,8 @@ class Unfinished(Workspace):
         self.stamp("SessionStart", 70)
         self.assertIn("Stop 2", self.cli("doctor").stdout)
         self.assertIn("3 of the last 20 memory hooks did not finish", self.hook(session="three"))
-        for _ in range(20):
-            self.stamp("Stop", 40, done=True)
+        for index in range(20):
+            self.stamp("Stop", 40 + index, done=True)
         self.assertNotIn("did not finish", self.hook(session="four"))
 
 

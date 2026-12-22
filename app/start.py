@@ -304,21 +304,21 @@ def plan_update(target):
             else:
                 changes.append((compat, None, policy))
         changes.append((path, existing, data))
-    from clients import CLIENTS, RETIRED
+    from clients import CLIENTS, RETIRED, RETIRED_FILES
     for name in ("AGENTS.md","CLAUDE.md"):
         path = checked(target, name)
         existing = path.read_bytes() if path.is_file() else None
         if existing is not None and _digest_bytes(existing) in PRIOR_INSTRUCTIONS:
             changes.append((path, existing, INSTRUCTIONS.encode("utf8")))
-    for base, _ in CLIENTS.values():
-        for skill in RETIRED:
-            key = f"skills/{skill}/SKILL.md"
-            path = checked(target, base + "/" + key)
+    retired = [f"skills/{skill}/SKILL.md" for skill in RETIRED]
+    for key in [*retired, *RETIRED_FILES]:
+        for name in [f"{base}/{key}" for base, _ in CLIENTS.values()] if key.startswith("skills/") else [key]:
+            path = checked(target, name)
             if not path.is_file():
                 continue
             existing = path.read_bytes()
             if _digest_bytes(existing) not in previous.get(key, []):
-                print(f"Kept customized legacy skill: {key}")
+                print(f"Kept a changed file that this release no longer uses: {name}")
                 continue
             changes.append((path, existing, None))
     # update.py reads the installed version from brain.py. Replace it last, so an
