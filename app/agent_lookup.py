@@ -226,6 +226,7 @@ WARNING = "Possible conflicting notes. Check current sources before acting."
 EMPTY_SIZE = len(b'{"results":[]}')
 PREVIEW = 240
 _ENGLISH = re.compile(r"\b(?:the|this|that|with|and|into|your|my)\b", re.I)
+_ENGLISH_ASKS = re.compile(r"\b(?:what|which|why|how|where|when|who|whose|did|does|should|have|has|were)\b", re.I)
 _COMMAND = re.compile(r"\s*(?:(?:please|now|also|then|ok|okay|next)\W+)*(?:add|apply|build|bump|change|check|clean|commit|convert|"
                       r"create|delete|document|extract|fix|format|implement|improve|install|make|merge|move|open|push|refactor|"
                       r"remove|rename|replace|revert|rewrite|run|set|simplify|sort|split|start|stop|try|update|upgrade|use|write)\s", re.I)
@@ -238,16 +239,18 @@ _QUESTION = re.compile("[?？؟]")
 
 
 def needed(prompt, rows, stats):
-    """Balanced asks for a second search only when the first one has no answer to show."""
+    """Balanced asks for a second search when the first one found nothing, or little in another language."""
     if stats.get("conflicts"):
         return True
     # An English instruction was already searched in English. A question may use other words.
     english = _ENGLISH.search(prompt) or _COMMAND.match(prompt) and not _OTHER.search(prompt)
-    foreign = not english or evidence.unlisted(prompt)
-    # The everyday words of another language are not known here, so a match in quoted speech alone proves little.
-    if rows and not (stats.get("spoken") and foreign) or stats.get("empty") or routine(prompt):
+    unlisted = evidence.unlisted(prompt)
+    # Most notes are in English and the everyday words of other languages are not known here, so two shared words
+    # prove little there. An unrelated note must not end the search.
+    doubtful = not stats.get("strong") and (unlisted or not (english or _ENGLISH_ASKS.search(prompt)))
+    if rows and not doubtful or stats.get("empty") or routine(prompt):
         return False
-    return bool(foreign or _PAST.search(prompt) or _QUESTION.search(prompt))
+    return bool(not english or unlisted or _PAST.search(prompt) or _QUESTION.search(prompt))
 
 
 def plan(home, project, session, client, prompt, text, budget, mode, snapshot, policy, stats=None):
