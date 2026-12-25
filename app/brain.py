@@ -466,18 +466,49 @@ def label(note):
     return f"{note.kind} · {voice(note)}"
 
 
+_FALSE = ("false", "no", "off", "0")
+# Front-matter keys without separators, and the name a reason shows.
+_PRIVATE_KEYS = {"private": "private", "visibility": "visibility", "exclude": "exclude", "excluded": "excluded",
+                 "status": "status", "isprivate": "is_private", "confidential": "confidential", "sensitivity": "sensitivity",
+                 "privacy": "privacy", "access": "access", "remoteallowed": "remote_allowed", "tag": "tag", "tags": "tags"}
+
+
 def private_mark(text):
     """The front-matter field that keeps a note to its owner, or an empty string."""
     block = re.match(r"[ \t]*---[ \t]*\n(.*?)^[ \t]*---[ \t]*$", text, re.S | re.M)
-    fields = re.finditer(r"(?im)(?:^|[{,])[ \t]*[\x22']?(private|visibility|exclude|excluded|status)[\x22']?[ \t]*:"
-                         r"[ \t]*\[?[ \t]*[\x22']?([^\n,\x22'\]}]*)", block[1] if block else "")
+    fields = re.finditer(r"(?m)(?:^|[{,])[ \t]*[\x22']?([A-Za-z](?:[ _-]?[A-Za-z]){0,30})[\x22']?[ \t]*:[ \t]*",
+                         block[1] if block else "")
     for field in fields:
-        key, value = field[1].casefold(), field[2].strip().casefold()
+        # isPrivate, is_private, Is-Private and "is private" are one key.
+        key = re.sub("[ _-]", "", field[1]).casefold()
+        if key not in _PRIVATE_KEYS:
+            continue
+        rest = block[1][field.end():]
+        if key in ("tag", "tags"):
+            if _private_tag(rest):
+                return _PRIVATE_KEYS[key]
+            continue
+        value = re.match(r"\[?[ \t]*[\x22']?([^\n,\x22'\]}]*)", rest)[1]
+        value = re.sub(r"(?:^|[ \t])#.*", "", value).strip().casefold()
         if (value not in ("internal", "public", "shared") if key == "visibility"
                 else value in ("excluded", "archived", "superseded", "private", "rejected", "secret", "true")
-                if key == "status" else value not in ("false", "no", "off", "0")):
-            return key
+                if key == "status"
+                else value in ("high", "sensitive", "secret", "private", "confidential", "restricted")
+                if key == "sensitivity"
+                else value in ("private", "confidential", "secret") if key in ("privacy", "access")
+                else value in _FALSE if key == "remoteallowed" else value not in _FALSE):
+            return _PRIVATE_KEYS[key]
     return ""
+
+
+def _private_tag(rest):
+    """Whether a tag value, inline list or block list holds private or confidential."""
+    value = re.match(r"\[[^\]]*\]?|[^\n}]*", rest)[0]
+    if not value.strip() or value.lstrip().startswith("#") and value.lstrip()[1:2] in (" ", ""):
+        value = re.match(r"[^\n]*(?:\n[ \t]*(?:(?:-|#)[^\n]*)?)*", rest)[0]
+    value = re.sub(r"(?m)(?:^|[ \t])#(?:[ \t].*)?$", "", value)  # YAML comments. "#private" is a tag.
+    return any(part in ("private", "confidential")
+               for tag in re.split(r"[\s,\[\]\x22']+", value.casefold()) for part in tag.lstrip("#").split("/"))
 
 
 _META = re.compile(r"# [^\n]+\n\nKind: (\w+) *\nCreated: (\S+) *\n(?:Said: (\w+) *\n)?(?:(?:Project|Home): \[\[.*?\]\]\n)?")

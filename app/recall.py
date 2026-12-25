@@ -100,6 +100,125 @@ STEMS = ("key", "pass", "pwd", "pin", "secret", "credential", "token", "contras"
          "jelsz", "hasl")
 
 
+def _without(text, unwanted):
+    """Drop characters by property. Look each distinct character up once, not each position."""
+    table = {ord(c): None for c in set(text) if unwanted(c)}
+    return text.translate(table) if table else text
+
+
+def _plain(value):
+    """Like _fold but keeps letter case, which the long-run rule reads."""
+    return _without(unicodedata.normalize("NFKD", value), unicodedata.combining)
+
+
+# A password given to a program. Each rule ends in the value. Flags keep their letter case.
+_VALUE = r"(?:\"([^\"\n]{1,100})\"|'([^'\n]{1,100})'|([^\s\"'\x60|;&]{1,100}))"
+# Further arguments of the same command. A quoted one is stepped over whole.
+_ARGS = r"(?:\"[^\"\n]{0,100}\"|'[^'\n]{0,100}'|[^\n\"'|;&]){0,200}?"
+
+
+def _program(names, flag, value=_VALUE):
+    return re.compile(r"(?<![\w.-])(?:" + names + r")(?:\.exe|\.cmd)?[\"']?(?![\w-])" + _ARGS
+                      + r"(?<=[ \t])(?-i:" + flag + r")" + value, re.I)
+
+
+# Each rule follows the literals that its matches cannot do without.
+_COMMANDS = (
+    # Only the attached form. After "-p " these clients read a database name.
+    (("mysql", "mariadb"), _program("(?:mysql|mariadb)(?:-?dump|-?admin)?", "-p")),
+    (("login",), _program(r"(?:docker|podman|nerdctl|buildah|skopeo|oras|helm[ \t]+registry)(?:\.exe)?[\"']?[ \t]+login|"
+                          r"(?:az|oc|cf)[ \t]+login", r"-p[ \t]*=?[ \t]*")),
+    (("redis", "valkey"), _program("redis-cli|redis-benchmark|valkey-cli", r"-a[ \t]*")),
+    (("sqlcmd", "osql", "bcp"), _program("sqlcmd|osql|bcp", r"-P[ \t]*")),
+    (("mongo",), _program("mongo|mongosh|mongodump|mongorestore|mongoexport|mongoimport", r"-p[ \t]*")),
+    (("ldap",), _program("ldap(?:search|modify|add|delete|passwd|whoami)", r"-w[ \t]*")),
+    (("7z",), _program("7z|7za", "-p")),
+    (("zip",), _program("zip|unzip", r"-P[ \t]*")),
+    (("openssl",), _program("openssl", r"-pass(?:in|out)?[ \t]+pass:")),
+    (("curl",), _program("curl", r"(?:-[A-Za-z]{0,8}[uU]|--(?:proxy-)?user(?=[ \t=]))[ \t=]*",
+                         r"[\"']?[^\s:\"'\x60]{0,60}:[\"']?([^\s\"'\x60|;&]{1,100})")),
+    # sshpass takes its own options first. A later -p belongs to ssh.
+    (("sshpass",), re.compile(r"(?<![\w.-])sshpass(?:\.exe)?[\"']?(?:[ \t]+(?-i:-[ev]|-[fdP][ \t]*[^\s-]\S{0,100})){0,6}"
+                              r"[ \t]+(?-i:-p)[ \t]*" + _VALUE, re.I)),
+    (("_auth",), re.compile(r"(?<![\w-])_auth[\"']?[ \t]*=[ \t]*" + _VALUE, re.I)),
+)
+# A variable, a mask or a stand-in name holds nothing. Nor does the next word of a sentence about the flag.
+_PLACEHOLDER = re.compile(
+    r"\$[{(]?[A-Za-z_\d?@*].*|%\w+%|!\w+!|<.*>|\{.*\}|\[.*\]|\*+|x{3,}|\.{2,}|\u2026|-.*|"
+    r"(?-i:[A-Z_]*(?:PASS|PWD|TOKEN|SECRET|KEY|AUTH)[A-Z_]*)|"
+    r"(?:(?:your|my|the|db|user|admin|root|api)[-_. ]?)?(?:password|passwd|pass|pwd|token|secret|api[-_]?key)(?:[-_. ]?here)?|"
+    r"a|an|and|are|as|argument|but|flag|for|from|in|instead|is|means|on|only|option|or|passes|reads?|sets?|switch|"
+    r"takes?|the|then|to|uses?|when|with", re.I)
+
+
+def _held(value):
+    """Whether a value is more than a stand-in."""
+    return not (_PLACEHOLDER.fullmatch(value) or _PLACEHOLDER.fullmatch(value.rstrip(".,:)")) or not value.strip(".,:)"))
+
+
+# Names for a wallet recovery phrase. The stems let most ASCII text skip the search.
+_PHRASE_LABELS = (
+    r"(?:recovery|seed|mnemonic|backup)[ _-]?(?:seed[ _-]?)?(?:phrase|words?)", r"mnemonic",
+    r"frase (?:de |di )?(?:recuperaci[oó]n|recuperação|recupero|semilla|semente|seed)",
+    r"(?:palabras|palavras|parole) (?:de |di )?(?:recuperaci[oó]n|recuperação|recupero)",
+    r"(?:phrase|mots) (?:de récupération|mnémonique)", r"wiederherstellungs(?:phrase|wörter|woerter|satz)",
+    r"herstel(?:zin|woorden)", r"fraza (?:odzyskiwania|seed)", r"słowa odzyskiwania",
+    r"kurtarma (?:ifadesi|kelimeleri|sözcükleri|cümlesi)", r"(?:frasa|kata) pemulihan",
+    "cụm từ khôi phục", "återställningsfras", "gjenopprettingsfrase",
+    "gendannelsessætning", "obnovovací fráze", "φράση ανάκτησης",
+    "(?:фраза|слова) восстановления",
+    "(?:сид|мнемоническая)[ -]фраза",
+    "фраза відновлення",
+    "助记词", "恢复短语", "(?:復元|リカバリー)フレーズ",
+    "ニーモニック", "복구 ?문구", "니모닉",
+    "عبارة الاست(?:رداد|عادة)",
+    "रिकवरी वाक्यांश",
+)
+# Every label holds one of these. Looking for them first is many times faster.
+_PHRASE_STEMS = tuple(map(_plain, (
+    "phrase", "mnemonic", "recovery word", "recovery-word", "recovery_word", "recoveryword", "seed word", "seed-word",
+    "seed_word", "seedword", "backup word", "backup-word", "backup_word", "backupword", "frase", "recupera", "recupero",
+    "mots ", "wiederherstellungs", "herstel", "fraza", "odzyskiwania", "kurtarma", "pemulihan", "cụm từ", "återställning",
+    "gjenoppretting", "gendannelse", "obnovovací", "φράση", "фраза", "восстановления", "助记词", "恢复短语", "フレーズ",
+    "ニーモニック", "복구", "니모닉", "عبارة", "रिकवरी")))
+# A word of a phrase: 3 to 8 letters after an optional number. Words that no wallet list holds end a run.
+_PHRASE_WORD = (r"(?:[\s,;|>*+\x60\"'\[\]\u2022-]|\d{1,2}[.):]?(?![^\W_])){0,8}(?<![^\W\d_])"
+                r"(?!(?:the|and|are|for|not|was|has|but|with|from|your|their|these|which|would|could|should|because)(?![^\W\d_]))"
+                r"[^\W\d_]{3,8}(?![\w'\u2019])")
+_PHRASE = re.compile(
+    r"(?:" + "|".join(map(_plain, _PHRASE_LABELS)) + r")[^\s:=]{0,8}?(?:"
+    # After a colon, "is" or a line break. Without one, the words must end the line.
+    r"(?:[^\n:=.!?]{0,60}?[:=\n]|[ \t]+(?:is|es|ist|est)(?!\w))(?:" + _PHRASE_WORD + r"){12}|"
+    r"(?:" + _PHRASE_WORD + r"){12,48}(?=[ \t\x60\"'*|.]{0,4}$))", re.I | re.M)
+_ITEM = re.compile(r"[ \t>]*(?:\d{1,2}[.)]|[-*+\u2022])[ \t]+(.*?)[ \t]*$")
+_LIST_WORD = re.compile(r"[^\W\d_]{3,8}")
+
+
+def _word_list(text):
+    """A list of single lowercase words with the length of a recovery phrase."""
+    count, plain, heading = 0, True, ""
+    for line in text.split("\n") + ["."]:
+        if item := _ITEM.match(line):
+            count += 1
+            plain = plain and bool(_LIST_WORD.fullmatch(item[1])) and item[1].islower()
+        elif line.strip():
+            # Front matter lists tags and aliases this way.
+            if plain and count in (12, 15, 18, 21, 24) and not re.match(r"(?:tags?|aliases|keywords):", heading):
+                return True
+            count, plain, heading = 0, True, line.strip()
+    return False
+
+
+# A table row that names a secret in its first cell. A header row is followed by dashes.
+def _row(words):
+    return re.compile(r"^[ \t>]*\|?[ \t]*" + _MARKUP + r"(?:" + "|".join(map(_plain, words)) + r")[^\s|:=]{0,20}?" + _MARKUP
+                      + r"[ \t]*:?[ \t]*\|[ \t]*" + _MARKUP + r"([^\s|]{1,100}?)" + _MARKUP
+                      + r"[ \t]*(?=\||$)(?![^\n]*\n[ \t>]*\|?[ \t]*:?-{3})", re.I | re.M)
+
+
+_ROWS = ((_row(_SECRET_WORDS), False), (_row(_EVERYDAY_WORDS), True))
+
+
 class Filter:
     """Keywords and credential prefixes, plus long runs that cannot be explained."""
 
@@ -108,6 +227,31 @@ class Filter:
         self.keywords, self.stems = keywords, stems
 
     def search(self, text):
+        return self.terms(text) or self.structured(text) or None
+
+    def structured(self, text):
+        """Rules that read lines and letter case. Returns a fixed description, never the value."""
+        text = _plain(_without(text, lambda c: not c.isspace() and unicodedata.category(c).startswith("C")))
+        # A trailing backslash, backtick or caret continues a command.
+        text = re.sub(r"[ \t][\\\x60^]\r?\n", " ", text.replace("\r\n", "\n").replace("\r", "\n"))
+        lowered = text.lower()
+        for stems, rule in _COMMANDS:
+            if any(stem in lowered for stem in stems) and any(_held(m[m.lastindex]) for m in rule.finditer(text)):
+                return "a password on a command line"
+        if any(stem in lowered for stem in _PHRASE_STEMS) and _PHRASE.search(text):
+            return "a wallet recovery phrase"
+        if text.count("\n") >= 11 and _word_list(text):
+            return "a word list shaped like a recovery phrase"
+        if "|" in text:
+            for rule, digit in _ROWS:
+                for m in rule.finditer(text):
+                    if (re.search(r"\d", m[1]) and len(m[1]) >= 6 if digit
+                            else not re.fullmatch(r"\d{1,3}|[^\w$%<*.]+|yes|no|n/a", m[1], re.I)) and _held(m[1]):
+                        return "a secret word beside a value in a table"
+        return ""
+
+    def terms(self, text):
+        """Keywords and long runs, which read the same on one line."""
         skip = False
         if self.stems and text.isascii():
             lowered = text.lower()
@@ -159,7 +303,7 @@ NOTE_SENSITIVE_KEYWORDS = (
     r"(?=[\s|]{1,8}" + _MARKUP + _DIGIT + r"[^\s|]{6,}))|"
     # Names in code and settings: clientSecret, PGPASSWORD, SECRET_KEY, jwt-secret.
     r"(?:password|passwd|secret(?!ar)|credential|token(?!i[sz])(?!s\s*[:=]\s*\d{1,7}(?!\S))|(?:api|access|private)[_-]?key)"
-    r"s?[\w-]{0,24}" + _MARKUP + r"\]?\s*(?=[:=]|>\s*[^<\s])|--[a-z-]{0,20}(?:password|token|secret|key)[\s=]+(?!flag|option|argument)(?=\S)|"
+    r"s?[\w-]{0,24}" + _MARKUP + r"\]?\s*(?=[:=]|>\s*[^<\s](?=[^<]{0,200}</))|--[a-z-]{0,20}(?:password|token|secret|key)[\s=]+(?!flag|option|argument)(?=\S)|"
     # Each check follows its literal, so the search can skip to that literal.
     r"_key(?<=[a-z0-9]_key)(?<!sort_key)(?<!primary_key)(?<!foreign_key)(?<!cache_key)(?<!partition_key)(?<!group_key)"
     r"(?<!unique_key)(?<!row_key)(?<!map_key)\s*=\s*(?=\S{8})|accountkey\s*(?==)|"
@@ -224,12 +368,6 @@ def fit(text, budget):
     return data[:limit + 1].rpartition(b"\n")[0].decode("utf-8")
 
 
-def _without(text, unwanted):
-    """Drop characters by property. Look each distinct character up once, not each position."""
-    table = {ord(c): None for c in set(text) if unwanted(c)}
-    return text.translate(table) if table else text
-
-
 def _clean(value):
     return " ".join(_without(value, lambda c: not c.isspace()
                              and unicodedata.category(c).startswith("C")).split())
@@ -274,18 +412,14 @@ def private_term(folded):
     return any(term in folded for term in _PRIVATE_TERMS)
 
 
-def _plain(value):
-    """Like _fold but keeps letter case, which the long-run rule reads."""
-    return _without(unicodedata.normalize("NFKD", value), unicodedata.combining)
-
-
 def suppressed(text):
     """Heuristic only. Refuse malformed, long, opted-out or sensitive inputs."""
     if not isinstance(text, str) or len(text) > 16000:
         return True
     folded = _fold(_clean(text))
     return bool(private_term(folded) or opted_out(text) or SENSITIVE.words.search(folded)
-                or SENSITIVE.search(_clean(text)) or SENSITIVE.search(_plain(_clean(text))))
+                or SENSITIVE.terms(_clean(text)) or SENSITIVE.terms(_plain(_clean(text)))
+                or SENSITIVE.structured(text))
 
 
 def private_text(value, sensitive=None, opt_out=None):
@@ -293,10 +427,10 @@ def private_text(value, sensitive=None, opt_out=None):
     text = _clean(value)
     folded = _fold(text)
     plain = _plain(text)
-    return bool(private_term(folded) or opted_out(value, opt_out) or sensitive.search(text)
+    return bool(private_term(folded) or opted_out(value, opt_out) or sensitive.terms(text) or sensitive.structured(value)
                 # The expressions ignore case, so folding ASCII text cannot add a match.
                 or not text.isascii() and sensitive.words.search(folded)
-                or plain != text and sensitive.search(plain))
+                or plain != text and sensitive.terms(plain))
 
 
 _SECRET_HEADING = re.compile(r"^(?:#{1,6} +|\*\*)?(?:[\w-]+ ){0,2}(?:passwords|credentials)(?:\*\*)?:?[ \t]*$", re.I | re.M)
@@ -312,14 +446,15 @@ def _safe(note):
         return False  # The owner marked it. Only commands run by hand show it.
     # Slashes are valid in encoded credentials. Split only the vault path
     # for this check, retaining literal privacy rules on the original path.
-    source, text = note.source, _HASH.sub(" ", " ".join((note.title, note.body, note.properties)))
+    # Line breaks stay, for the rules that read lines.
+    source, text = note.source, _HASH.sub(" ", "\n".join((note.title, note.body, note.properties)))
     if source.startswith(("Projects/", "Owner/")):
         if _PRIVATE_TERMS and private_term(_fold(_clean(source + " " + text))):
             return False
         source = source.replace("/", " ")
     if _secret_title(note):
         return False
-    return not private_text(source + " " + text, NOTE_SENSITIVE, MEMORY_OPT_OUT if not _previous else OPT_OUT)
+    return not private_text(source + "\n" + text, NOTE_SENSITIVE, MEMORY_OPT_OUT if not _previous else OPT_OUT)
 
 
 def withheld(note):
@@ -333,6 +468,8 @@ def withheld(note):
         return f'the phrase "{match[0]}"'
     if _secret_title(note):
         return "a title or heading that names secrets"
+    if reason := NOTE_SENSITIVE.structured("\n".join((note.title, note.body, note.properties))):
+        return reason
     match = re.match(r"(?:" + _NAMES + r")\Z", (m[0] if (m := NOTE_SENSITIVE.words.search(text)) else "").strip(" *_\"'`|"))
     return f'a value after "{match[0]}"' if match else "a private or credential-like value"
 

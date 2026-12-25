@@ -53,6 +53,52 @@ ORDINARY = [
     "Traduci questa parola: ciao", "la parola sha256 compare", "Ο κωδικός: 404", "κωδικοποίηση: utf-8",
     "암호화: AES", "암호화폐: 비트코인", "Şifreleme: AES-256",
 ]
+# V stands for a made-up value.
+COMMANDS = [
+    "sshpass -p V ssh a@host.example.test", "sshpass -e -p 'V' scp a b", "mysql -uroot -pV", "mysqldump -u a -pV bookings",
+    "mysqladmin -p'V' status", 'mariadb -h db -p"V"', "mariadb-dump -pV", "docker login -u me -p V",
+    "podman login -p=V registry.example.test", "az login -u a@example.test -p V", "redis-cli -h cache -a V ping",
+    "curl -u user:V https://example.test", "curl -su user:V x", "curl -uuser:V x", "curl --user 'user:V' x",
+    "curl -U user:V x", "curl --proxy-user=user:V x", "sqlcmd -S db -U sa -P V", "osql -U sa -PV", "bcp t out f -P V",
+    "mongosh -u a -p V", "ldapsearch -D cn=a -w V", "7z a -pV out.7z notes", "zip -P V out.zip notes",
+    "openssl enc -aes-256-cbc -pass pass:V", "//registry.example.test/:_auth=V",
+    r'"C:\Program Files\MySQL\bin\mysql.exe" -uroot -pV', r"C:\tools\redis-cli.exe -a V", "mysql -uroot \\\n  -pV",
+]
+STAND_INS = ["$DB_PASS", "${TOKEN}", '"$PASS"', "%PASS%", "<password>", "***", "...", "your-password", "PASSWORD"]
+FLAG_TALK = [
+    "run mysql -p and type it when asked", "curl -u takes a user name", "`docker login -p` is better avoided",
+    "docker run -p 8080:80 web", "mkdir -p dir/name1", "ssh -p 2222 host", "cp -a src dst", "mysql -P3306 -h db",
+    "mysql -u root -p bookings", "sshpass -e ssh -p 2222 host", "docker login && docker run -p 80:80 web",
+    "Open mysql.\nThen tar -pxzf site.tgz", "unzip -p site.zip index.html",
+]
+WORDS = "apple bridge candle donkey engine forest garden hammer island jacket kitten ladder".split()
+NUMBERED = "\n".join(f"{i}. {word}" for i, word in enumerate(WORDS, 1))
+BULLETS = "\n".join("- " + word for word in WORDS)
+PHRASES = [
+    "Recovery phrase: " + " ".join(WORDS), "Seed phrase\n\n" + NUMBERED, "My mnemonic is " + " ".join(WORDS) + ".",
+    "seed words " + " ".join(WORDS), "my recovery phrase " + " ".join(WORDS) + ".",
+    "## Backup words\n\n" + BULLETS, "frase de recuperaci\u00f3n: " + ", ".join(WORDS),
+    "Frase de recupera\u00e7\u00e3o: " + " ".join(WORDS), "Wiederherstellungsw\u00f6rter: " + " ".join(WORDS),
+    "kurtarma kelimeleri: " + " ".join(WORDS), "\u0444\u0440\u0430\u0437\u0430 \u0432\u043e\u0441\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u044f: " + " ".join(WORDS),
+    "\u52a9\u8bb0\u8bcd\uff1a" + " ".join(WORDS), "\ubcf5\uad6c \ubb38\uad6c: " + " ".join(WORDS), BULLETS,
+    "\n\n".join(f"{i}) {word}" for i, word in enumerate(WORDS + WORDS, 1)),
+]
+PHRASE_TALK = [
+    "The recovery phrase is shown once. Write the twelve words down and keep them somewhere safe.",
+    "Recovery phrase: users should keep all these words safe because nobody else can help them.",
+    "Never share your seed phrase with anyone who asks for it by mail or phone.",
+    "La frase de recuperaci\u00f3n se muestra una sola vez y no se guarda en el servidor.",
+    "\n".join(f"{i}. water the {word} bed" for i, word in enumerate(WORDS, 1)),
+    "\n".join("- " + word for word in WORDS[:11]), BULLETS + "\n- mango", "tags:\n" + BULLETS,
+]
+SECRET_ROWS = [
+    "| \u015fifre | lantern |", "| item | value |\n|---|---|\n| salasana | lyhty42 |", "| **\ube44\ubc00\ubc88\ud638** | `lantern` |",
+    "kata sandi | lentera", "| has\u0142o | latarnia42 |", "| \u043f\u0430\u0440\u043e\u043b\u0430 | fener |",
+]
+OPEN_ROWS = [
+    "| \u015fifre | kullan\u0131c\u0131 |\n|---|---|", "| has\u0142o | reset |", "| \u015fifre | <password> |", "| \u015fifre | yes |",
+    "| passord | 8 |", "| field | \u015fifre |\n|---|---|",
+]
 
 
 def shapes():
@@ -203,10 +249,61 @@ class Screening(unittest.TestCase):
         self.assertTrue(opt_out.search("skip the journal"))
         self.assertTrue(opt_out.search("no memory"))
 
+    def assertDelivery(self, text, held):
+        with self.subTest(text=text):
+            note = brain.Note("Projects/Atlas/Plan.md", "Plan", "note", 1.0, text)
+            self.assertEqual(recall._safe(note), not held)
+
+    def test_command_line_passwords(self):
+        for command in COMMANDS:
+            text = command.replace("V", "Marigold7x")
+            self.assertScreened(text, True)
+            self.assertDelivery(text, True)
+            self.assertNotIn("Marigold7x", recall.withheld(brain.Note("Projects/Atlas/Plan.md", "Plan", "note", 1.0, text)))
+
+    def test_commands_without_a_value_stay(self):
+        for command in ("mysql -uroot -pV", "sshpass -p V ssh a@host", "docker login -u me -p V", "redis-cli -a V",
+                        "curl -u user:V x", "sqlcmd -U sa -P V", "_auth=V"):
+            for stand_in in STAND_INS:
+                self.assertDelivery(command.replace("V", stand_in), False)
+        for text in FLAG_TALK:
+            self.assertScreened(text, False)
+            self.assertDelivery(text, False)
+
+    def test_recovery_phrases(self):
+        for text in PHRASES:
+            self.assertScreened(text, True)
+            self.assertDelivery(text, True)
+        for text in PHRASE_TALK:
+            self.assertDelivery(text, False)
+
+    def test_table_rows_with_secret_words(self):
+        for text in SECRET_ROWS:
+            self.assertDelivery(text, True)
+        for text in OPEN_ROWS:
+            self.assertDelivery(text, False)
+
+    def test_private_marks(self):
+        def mark(front):
+            return brain.private_mark("---\n" + front + "\n---\n\nPier colors.")
+        for front in ("tags: [work, private]", "tags:\n  - private/health", "tags:\n- a\n- confidential", "tag: '#Confidential'",
+                      "Tags: PRIVATE", "tags: [a,\n  private]", "isPrivate: true", "is-private: yes", "Is_Private: TRUE",
+                      "confidential: true", "sensitivity: High", "Sensitivity: restricted", "privacy: confidential",
+                      "access: secret", "remote_allowed: false", "remoteAllowed: no", "Remote Allowed: off"):
+            with self.subTest(front=front):
+                self.assertTrue(mark(front))
+        for front in ("tags: [private-api]", "tags:\n  - work\nowner: private", "tags: [work] # not private",
+                      "tags:\nstatus: done", "is_private: false", "confidential: no", "sensitivity: low", "access: public",
+                      "privacy: none", "remote_allowed: true", "private: false # for now", "title: private"):
+            with self.subTest(front=front):
+                self.assertEqual(mark(front), "")
+
     def test_long_input_is_fast(self):
         for text in ("a" * 16000, "aB" * 8000, "a/" * 8000, "0f8fad5b-" * 1700, "abcd-" * 3200,
                      "parola" * 2600, "parola " * 2200, "漢字" * 8000, "ภาษา" * 4000, "/" * 16000,
-                     "\\a" * 8000, "a" * 8000 + "/" + "b" * 7999):
+                     "\\a" * 8000, "a" * 8000 + "/" + "b" * 7999, "mysql " * 2700, 'curl "' * 2700, "curl -u " * 2000,
+                     "sshpass -e " * 1500, "seed phrase " * 1400, "seed phrase: " + "abc " * 4000, "mnemonic" + " 1" * 8000,
+                     "- abc\n" * 2700, "| \u015fifre " * 2000):
             text = text[:16000]
             for check in (recall.suppressed, evidence.unlisted, evidence.constraints, agent_lookup.routine):
                 with self.subTest(start=text[:8], check=check.__name__):
