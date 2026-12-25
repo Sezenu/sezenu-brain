@@ -1006,6 +1006,12 @@ def retrieve(root, args):
         pool = current_notes(pool)
         if args.query and args.project:
             pool.extend(library_notes(root,args.project,args.query+" "+(english or ""),exact=exact))
+    group = []
+    if args.command == "search" and args.project and (root.parent/".sezenu-state"/"workspaces.json").is_file():
+        import recall
+        # Screened inside each project of the group, so never a private note, even with --include-private.
+        group = [n for n in recall.shared_notes(sys.modules[__name__], root, args.project)
+                 if (not include or include(root / n.source)) and (not kind or n.kind == kind)]
     pool, withheld = without_private_terms(pool)
     private = 0
     if args.command in ("search", "context") and not getattr(args, "include_private", False):
@@ -1030,10 +1036,12 @@ def retrieve(root, args):
     selected = {n.source for n in pins}
     remaining = [n for n in pool if n.source not in selected]
     passages = {}
-    if not exact and args.query and (Path(__file__).parent / "retrieval.py").is_file():
+
+    def ranking(remaining):
+        if exact or not args.query or not (Path(__file__).parent / "retrieval.py").is_file():
+            return exact_rank(remaining, query) if exact else rank(remaining, query)
         import retrieval
         results = retrieval.search(remaining, args.query, root=root, english=english, limit=limit)
-        ranked = [(score, n) for score, n, _, _ in results]
         for _, n, part, _ in results:
             if not english and len(query) == 1 and query[0] in terms(n.body):
                 continue
@@ -1041,9 +1049,13 @@ def retrieve(root, args):
         if not results and query and not english:
             import lexical
             if not lexical.identifiers(args.query):
-                ranked = sorted(rank(remaining, query), key=lambda row: retrieval.archived(row[1]))
-    else:
-        ranked = exact_rank(remaining, query) if exact else rank(remaining, query)
+                return sorted(rank(remaining, query), key=lambda row: retrieval.archived(row[1]))
+        return [(score, n) for score, n, _, _ in results]
+    ranked = ranking(remaining)
+    if group:
+        # Ranked apart and mixed in turn, starting with this project. Its notes are not hidden by the group's.
+        from itertools import zip_longest
+        ranked = [row for pair in zip_longest(ranked[:limit], ranking(group)[:limit]) for row in pair if row]
     rows = []
     for note in pins + [n for _, n in ranked[:limit]]:
         pinned = note.source in selected

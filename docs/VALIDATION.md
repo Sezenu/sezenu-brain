@@ -10,6 +10,8 @@ Sixteen live Claude Code 2.1.354 turns with this change ran seven lookups for ei
 
 Old and new code delivered the same text for 230 prompts and helper starts before the lookup rule changed, with withheld notes planted beside the right ones. On 2,985 real files the new screening withheld one more, which carried `remote_allowed: false`. Median processor time per prompt fell from 1.9 to 0.95 seconds with 331 project notes and from 0.9 to 0.55 in a small project, eight prompts each.
 
+Sharing between projects was tried on a copy of the same notebook, with the titles of every project shared. For 16 questions whose answer lay in another project, written by the assistant that designed the feature, a lookup named the right note for 14. For 14 questions without an answer in any project it named none. Of 289 English phrases that real lookups had used before, 8 got a pointer, each on the subject. A rule that let a single matching word count was dropped after the first run. Reading the other projects took about half a second per lookup. With neither setting in use, 119 prompts, session starts and helper starts gave the same text as before the feature. The suite then ran in its faster mode: 335 tests, 2 skipped, none failed. No live client session used a group or a shared title yet.
+
 The developer suite ran with real processes on Windows with Python 3.12: 320 tests, 2 skipped, none failed. The release package updated a fresh 3.0.0 workspace and a copy of the real one. Every note stayed identical and the installed hooks answered.
 
 No live Codex session, native Linux or macOS run is claimed for this version. Screening is a heuristic, checked only on the examples in the tests.

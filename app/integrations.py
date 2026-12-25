@@ -418,11 +418,17 @@ def handle(args, payload, event, root, project, mode, work, client):
                         hint=hint, workspace=HERE, focus=focus, snapshot=snapshot, stats=stats,
                         translator=None if args.lexical or key != "prompt" else settings.get("translator"))
     if key == "prompt" and args.client and not payload.get("agent_id"):
+        found = bool(text)
         try:
             text = agent_lookup.plan(HERE, project, work, args.client, prompt, text, allowance, mode,
                                      snapshot.hexdigest() if snapshot else "", audit_mode, stats)
         except (ValueError, OSError, sqlite3.Error) as error:
             set_aside("lookups.sqlite3", error)  # The notes were found. Show them without a ticket.
+        else:
+            # Only when nothing was found and no lookup follows, which would look in other projects itself.
+            if not found and not text and agent_lookup.eligible(prompt) and not agent_lookup.routine(prompt):
+                point_elsewhere(event, vault, project, work, prompt)
+                return
         if text:
             try:
                 worklog.remember_matches(HERE, work, text)
@@ -441,6 +447,21 @@ def handle(args, payload, event, root, project, mode, work, client):
         owner.delivered(HERE, project, event, owner.rows_sources(emitted))
     except (ValueError, OSError):
         pass
+
+
+def point_elsewhere(event, vault, project, work, prompt):
+    """One line with paths only, once per session."""
+    import sqlite3
+    import agent_lookup
+    paths = agent_lookup.pointers(HERE, vault, project, work, prompt, seconds=2)
+    if not paths:
+        return
+    try:
+        with agent_lookup.ledger(HERE, True) as db:
+            agent_lookup.point(db, work, paths)
+    except (OSError, ValueError, sqlite3.Error):
+        return
+    context_result(event, agent_lookup.POINTER + " " + json.dumps(paths, ensure_ascii=False))
 
 
 def set_aside(name, error):
@@ -494,11 +515,21 @@ def open_session(args, payload, root, project, work, client, mode, vault, settin
     # The notes about the owner have their own allowance, on top of the start budget.
     sources = []
     about = "" if child else recall.owner_block(brain, vault, min(int(settings["owner"]), START_LIMIT - used - 600), sources)
+    alone, notes = notes, recall.with_owner(notes, about)
     if about:
-        notes = recall.with_owner(notes, about)
         budget += (len(about.encode()) + 3) // 3
+
+    def ready():
+        READY[:] = [recall.fit("\n".join([*prefix, notes] if notes else prefix), min(budget, START_LIMIT // 3))]
+    ready()  # This project's notes are safe before another project is read.
+    shared = [] if child else recall.shared_handoffs(brain, vault, project)
+    extra = len("\n".join(shared).encode()) + 1
+    # Without room under the client's limit the handoffs of the group stay out.
+    if shared and used + len(notes.encode()) + extra <= START_LIMIT - 600:
+        notes = recall.with_owner(recall.with_shared(alone, shared), about)
+        budget += (extra + 3) // 3
+        ready()
     budget = min(budget, START_LIMIT // 3)
-    READY[:] = [recall.fit("\n".join([*prefix, notes] if notes else prefix), budget)]
 
     def add(line):
         nonlocal room

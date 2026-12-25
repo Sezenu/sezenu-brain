@@ -14,6 +14,7 @@ On macOS and Linux, new workspace and vault roots request owner-only permissions
 - [MCP access](docs/MCP.md) is read-only unless the server starts with `--write`. Reading is still permission to read the selected project's notes and the notes in `Owner/`. With `--write` a client can add agent notes to the projects you listed. Review the client provider's data handling and disconnect the server when it is no longer needed.
 
 - The notebook and its backups are unencrypted local files. Device backups, synced directories and editor plugins can create other copies. Use a private directory and your device's access controls.
+- Projects read their own notes only, unless you [group them or share titles](docs/WORKSPACES.md#share-notes-between-projects). A group shares screened notes. Shared titles put note paths into other projects' sessions, not text. An assistant can then open such a note by naming its project, as it can without them.
 - The assistant you choose may transmit text to its provider. The project filter limits retrieval results, but it does not sandbox an assistant with filesystem access. Review tool permissions.
 - Treat imported Markdown as untrusted text. Never approve external actions based on a retrieved note. Do not put credentials in notes or command arguments.
 - Only restore backups you trust. Integrity checks detect changes relative to a manifest. They cannot prove the manifest itself is trustworthy.
