@@ -1,5 +1,6 @@
 """Read-only hook context. One budget unit is three UTF-8 bytes, not a tokenizer."""
 
+from bisect import bisect_left
 from collections import Counter
 from dataclasses import replace
 import hashlib
@@ -112,37 +113,33 @@ def _plain(value):
     return _without(unicodedata.normalize("NFKD", value), unicodedata.combining)
 
 
-# A password given to a program. Each rule ends in the value. Flags keep their letter case.
-_VALUE = r"(?:\"([^\"\n]{1,100})\"|'([^'\n]{1,100})'|([^\s\"'\x60|;&]{1,100}))"
-# Further arguments of the same command. A quoted one is stepped over whole.
-_ARGS = r"(?:\"[^\"\n]{0,100}\"|'[^'\n]{0,100}'|[^\n\"'|;&]){0,200}?"
-
-
-def _program(names, flag, value=_VALUE):
-    return re.compile(r"(?<![\w.-])(?:" + names + r")(?:\.exe|\.cmd)?[\"']?(?![\w-])" + _ARGS
-                      + r"(?<=[ \t])(?-i:" + flag + r")" + value, re.I)
-
-
-# Each rule follows the literals that its matches cannot do without.
-_COMMANDS = (
-    # Only the attached form. After "-p " these clients read a database name.
-    (("mysql", "mariadb"), _program("(?:mysql|mariadb)(?:-?dump|-?admin)?", "-p")),
-    (("login",), _program(r"(?:docker|podman|nerdctl|buildah|skopeo|oras|helm[ \t]+registry)(?:\.exe)?[\"']?[ \t]+login|"
-                          r"(?:az|oc|cf)[ \t]+login", r"-p[ \t]*=?[ \t]*")),
-    (("redis", "valkey"), _program("redis-cli|redis-benchmark|valkey-cli", r"-a[ \t]*")),
-    (("sqlcmd", "osql", "bcp"), _program("sqlcmd|osql|bcp", r"-P[ \t]*")),
-    (("mongo",), _program("mongo|mongosh|mongodump|mongorestore|mongoexport|mongoimport", r"-p[ \t]*")),
-    (("ldap",), _program("ldap(?:search|modify|add|delete|passwd|whoami)", r"-w[ \t]*")),
-    (("7z",), _program("7z|7za", "-p")),
-    (("zip",), _program("zip|unzip", r"-P[ \t]*")),
-    (("openssl",), _program("openssl", r"-pass(?:in|out)?[ \t]+pass:")),
-    (("curl",), _program("curl", r"(?:-[A-Za-z]{0,8}[uU]|--(?:proxy-)?user(?=[ \t=]))[ \t=]*",
-                         r"[\"']?[^\s:\"'\x60]{0,60}:[\"']?([^\s\"'\x60|;&]{1,100})")),
-    # sshpass takes its own options first. A later -p belongs to ssh.
-    (("sshpass",), re.compile(r"(?<![\w.-])sshpass(?:\.exe)?[\"']?(?:[ \t]+(?-i:-[ev]|-[fdP][ \t]*[^\s-]\S{0,100})){0,6}"
-                              r"[ \t]+(?-i:-p)[ \t]*" + _VALUE, re.I)),
-    (("_auth",), re.compile(r"(?<![\w-])_auth[\"']?[ \t]*=[ \t]*" + _VALUE, re.I)),
-)
+# A password given to a program. Commands are read as words, so one pass over the text is enough.
+_PROGRAMS = (r"sshpass|(?:mysql|mariadb)(?:-?dump|-?admin)?|docker|podman|nerdctl|buildah|skopeo|oras|helm|az|oc|cf|redis-cli|"
+             r"redis-benchmark|valkey-cli|sqlcmd|osql|bcp|mongo(?:sh|dump|restore|export|import)?|"
+             r"ldap(?:search|modify|add|delete|passwd|whoami)|7za?|unzip|zip|openssl|curl")
+# Where a command starts: a line, a shell separator, a prompt sign, a label, a quote or a backtick.
+# A run of separators counts once, and only with a word behind it, so long runs cost one step.
+_START = (r"(?:^ ?(?:(?:[>#$%*+-]|\d{1,2}[.)]) ?){0,6}|(?:(?<![|;&({\x60\"'])[|;&({\x60\"']{1,8}+|[$>:] )"
+          r"(?= ?[\w./\\$&~-]))")
+# What may stand between that and the program.
+_BEFORE = (r"(?: ?(?:(?:(?:docker|podman|kubectl|docker-compose)(?: compose)? )?exec(?: [^ \n|;&]{1,100}){1,8}?|"
+           r"(?:sudo|doas|env|nohup|time|then|do|else|call|winpty|xargs|RUN)(?: -[\w-]{1,30}(?:[ =][\w./-]{1,60})?){0,4}|"
+           r"[A-Za-z_]\w{0,40}=(?:\"[^\"\n]{0,100}\"|'[^'\n]{0,100}'|[^ \n\"']{0,100})|--|&)(?= )){0,6} ?")
+_PATH = (r"(?:(?<=[\"'])[^\"'\n]{0,200}[\\/]|(?:[A-Za-z]:)?[^\s\"':|;&(){}\x60]{0,200}[\\/])?")
+_COMMAND = re.compile(_START + _BEFORE + _PATH + r"(?P<name>" + _PROGRAMS + r")(?:\.exe|\.cmd)?[\"']?(?= )", re.I | re.M)
+# One argument, quoted parts included. An "&" inside a word belongs to an address.
+_ARGUMENT = re.compile(r" ?((?:\"[^\"\n]{0,200}\"|'[^'\n]{0,200}'|[^\s\"'|;&\x60]++|(?<=[^\s&])&(?=[^\s&])){1,50}+)")
+# Arguments of one command end where another program starts.
+_OTHERS = re.compile(r"(?:" + _PROGRAMS + r"|tar|mkdir|ssh|scp|sftp|cp|mv|rm|git|wget|npm|npx|yarn|pnpm|python3?|pip|node|java|"
+                     r"grep|sed|awk|find|make|kubectl|psql|systemctl|cd|ls|cat|echo)(?:\.exe)?", re.I)
+# The flag that takes the password, by the first letters of the program. Flags keep their letter case.
+_FLAGS = (("mysql", "-p"), ("mariadb", "-p"), ("redis", "-a"), ("valkey", "-a"), ("sqlcmd", "-P"), ("osql", "-P"),
+          ("bcp", "-P"), ("zip", "-P"), ("unzip", "-P"), ("mongo", "-p"), ("ldap", "-w"), ("7z", "-p"))
+_LOGINS = ("docker", "podman", "nerdctl", "buildah", "skopeo", "oras", "helm", "az", "oc", "cf")
+_PORTS = re.compile(r"(?:[\d.]{1,40}:)?\d{1,5}(?:-\d{1,5})?:\d{1,5}(?:-\d{1,5})?(?:/(?:tcp|udp))?")
+_AUTH = re.compile(r"(?<![\w-])_auth[\"']? ?= ?((?:\"[^\"\n]{1,100}\")|(?:'[^'\n]{1,100}')|[^\s\"'\x60|;&]{1,100})", re.I)
+_COMMAND_STEMS = ("sshpass", "mysql", "mariadb", "login", "redis", "valkey", "sqlcmd", "osql", "bcp", "mongo", "ldap", "7z",
+                  "zip", "openssl", "curl")
 # A variable, a mask or a stand-in name holds nothing. Nor does the next word of a sentence about the flag.
 _PLACEHOLDER = re.compile(
     r"\$[{(]?[A-Za-z_\d?@*].*|%\w+%|!\w+!|<.*>|\{.*\}|\[.*\]|\*+|x{3,}|\.{2,}|\u2026|-.*|"
@@ -153,11 +150,102 @@ _PLACEHOLDER = re.compile(
 
 
 def _held(value):
-    """Whether a value is more than a stand-in."""
-    return not (_PLACEHOLDER.fullmatch(value) or _PLACEHOLDER.fullmatch(value.rstrip(".,:)")) or not value.strip(".,:)"))
+    """Whether a value, quotes included, is more than a stand-in."""
+    quote = value[:1] if value[:1] in ("'", '"') and value[-1:] == value[:1] else ""
+    value = value[1:-1] if quote else value
+    # Single quotes keep a "$" as it is. Only a variable's usual spelling still reads as one.
+    if quote == "'" and value.startswith("$") and not re.fullmatch(r"\$\{?[A-Z_][A-Z0-9_]*\}?", value):
+        return True
+    bare = value.rstrip(".,:)")
+    return bool(bare) and not (_PLACEHOLDER.fullmatch(value) or _PLACEHOLDER.fullmatch(bare) or _PORTS.fullmatch(value))
 
 
-# Names for a wallet recovery phrase. The stems let most ASCII text skip the search.
+def _arguments(text, pos):
+    """The arguments of the command whose name ends at this position, each with its end."""
+    previous = ""
+    for _ in range(60):
+        if not (found := _ARGUMENT.match(text, pos)):
+            return
+        word, pos = found[1], found.end()
+        if not previous.startswith("-") and _OTHERS.fullmatch(word.lstrip("(\"'").rsplit("/", 1)[-1]):
+            return
+        yield word, pos
+        previous = word
+
+
+def _password(name, words):
+    """The arguments that a program takes as a password, as they were written."""
+    if name == "sshpass":
+        # Its own options come first. A later -p belongs to ssh.
+        for word in words:
+            if word.startswith("-p"):
+                yield word[2:] or next(words, "")
+                return
+            if word in ("-f", "-d", "-P"):
+                next(words, "")
+            elif not word.startswith("-"):
+                return
+        return
+    if name == "curl":
+        for word in words:
+            if flag := re.fullmatch(r"(?:-[A-Za-z]{0,8}?[uU]|--(?:proxy-)?user(?![\w-]))=?(.*)", word):
+                value = flag[1] or next(words, "")
+                quote = value[:1] if value[:1] in ("'", '"') and value[-1:] == value[:1] else ""
+                _, colon, secret = (value[1:-1] if quote else value).partition(":")
+                if colon:
+                    yield quote + secret + quote
+        return
+    if name == "openssl":
+        for word in words:
+            if word in ("-pass", "-passin", "-passout"):
+                value = next(words, "").strip("\"'")
+                if value.startswith("pass:"):
+                    yield value[5:]
+        return
+    if name in _LOGINS:
+        if "login" not in words:  # Reads up to it. "docker run -p" publishes a port.
+            return
+        flag = "-p"
+    else:
+        flag = next(flag for start, flag in _FLAGS if name.startswith(start))
+    # After "-p " the MySQL clients read a database name, and 7z reads nothing.
+    apart = not name.startswith(("mysql", "mariadb", "7z"))
+    for word in words:
+        if word.startswith(flag) and not word.lower().startswith(("-path", "-passthru")):
+            if value := word[2:].removeprefix("=") or (next(words, "") if apart else ""):
+                yield value
+
+
+# Where a flag could carry a value. A command without one close behind it is not read word by word.
+_FLAG = re.compile(r"-[pPaw](?! ?(?:$|[|;&]))|-[A-Za-z]{0,8}?[uU]|--(?:proxy-)?user|pass:", re.M)
+_ATTACHED = re.compile(r"-p(?=[^ \n|;&])")
+
+
+def _on_command_line(text):
+    lowered = text.lower()
+    if "_auth" in lowered and any(_held(m[1]) for m in _AUTH.finditer(text)):
+        return True
+    if not any(stem in lowered for stem in _COMMAND_STEMS):
+        return False
+    flags, attached = [m.start() for m in _FLAG.finditer(text)], [m.start() for m in _ATTACHED.finditer(text)]
+    done = 0
+    for command in _COMMAND.finditer(text) if flags else ():
+        positions = attached if command["name"].lower().startswith(("mysql", "mariadb", "7z")) else flags
+        near = bisect_left(positions, command.end())
+        if command.start("name") < done or near == len(positions) or positions[near] - command.end() > 600:
+            continue  # Already read as an argument, or no flag to read.
+
+        def words(pos=command.end()):
+            nonlocal done
+            for word, done in _arguments(text, pos):
+                yield word
+
+        if any(_held(value) for value in _password(command["name"].lower(), words())):
+            return True
+    return False
+
+
+# Names for a wallet recovery phrase.
 _PHRASE_LABELS = (
     r"(?:recovery|seed|mnemonic|backup)[ _-]?(?:seed[ _-]?)?(?:phrase|words?)", r"mnemonic",
     r"frase (?:de |di )?(?:recuperaci[oó]n|recuperação|recupero|semilla|semente|seed)",
@@ -182,42 +270,77 @@ _PHRASE_STEMS = tuple(map(_plain, (
     "mots ", "wiederherstellungs", "herstel", "fraza", "odzyskiwania", "kurtarma", "pemulihan", "cụm từ", "återställning",
     "gjenoppretting", "gendannelse", "obnovovací", "φράση", "фраза", "восстановления", "助记词", "恢复短语", "フレーズ",
     "ニーモニック", "복구", "니모닉", "عبارة", "रिकवरी")))
-# A word of a phrase: 3 to 8 letters after an optional number. Words that no wallet list holds end a run.
+# A word of a phrase after an optional number: 3 to 8 letters, or 1 to 8 characters of Chinese, Japanese or
+# Korean. Common words that the usual wallet lists lack end a run.
+_EAST = r"\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3"
 _PHRASE_WORD = (r"(?:[\s,;|>*+\x60\"'\[\]\u2022-]|\d{1,2}[.):]?(?![^\W_])){0,8}(?<![^\W\d_])"
-                r"(?!(?:the|and|are|for|not|was|has|but|with|from|your|their|these|which|would|could|should|because)(?![^\W\d_]))"
-                r"[^\W\d_]{3,8}(?![\w'\u2019])")
-_PHRASE = re.compile(
-    r"(?:" + "|".join(map(_plain, _PHRASE_LABELS)) + r")[^\s:=]{0,8}?(?:"
-    # After a colon, "is" or a line break. Without one, the words must end the line.
-    r"(?:[^\n:=.!?]{0,60}?[:=\n]|[ \t]+(?:is|es|ist|est)(?!\w))(?:" + _PHRASE_WORD + r"){12}|"
-    r"(?:" + _PHRASE_WORD + r"){12,48}(?=[ \t\x60\"'*|.]{0,4}$))", re.I | re.M)
-_ITEM = re.compile(r"[ \t>]*(?:\d{1,2}[.)]|[-*+\u2022])[ \t]+(.*?)[ \t]*$")
+                r"(?!(?:the|and|are|for|not|was|has|but|with|from|your|their|these|which|would|could|should|because|"
+                r"yang|dan|dengan|untuk|tidak|karena|jika|atau|dari|pada|adalah|akan|anda|ini|itu|"
+                r"der|die|das|und|ist|nicht|que|los|las|por|para|con|una|les|des|est|pas|pour|che|per|non|bir|ile)(?![^\W\d_]))"
+                r"(?:[" + _EAST + r"]{1,8}|(?:(?![" + _EAST + r"])[^\W\d_]){3,8})(?![\w'\u2019])")
+# Matched against lowercase, composed text. The label may carry an ending.
+_PHRASE_LABEL = re.compile(r"(?:" + "|".join(unicodedata.normalize("NFC", _plain(label)) for label in _PHRASE_LABELS)
+                           + r")[^\s:=]{0,8}")
+# A colon, "is" or a line break leads to the words. Without one, they must end a line.
+_PHRASE_HEAD = re.compile(r"[^\n:=.!?]{0,60}+[:=\n]| (?:is|es|ist|est)(?!\w)")
+_TWELVE = re.compile(r"(?:" + _PHRASE_WORD + r"){12}")
+_WORDS = re.compile(r"(?:" + _PHRASE_WORD + r")*+")
+_LINE_END = re.compile(r"[ \x60\"'*|.]{0,4}$", re.M)
+_ITEM = re.compile(r"[ >]{0,20}\d{1,2}[.)] (.*)")
 _LIST_WORD = re.compile(r"[^\W\d_]{3,8}")
 
 
-def _word_list(text):
-    """A list of single lowercase words with the length of a recovery phrase."""
-    count, plain, heading = 0, True, ""
-    for line in text.split("\n") + ["."]:
-        if item := _ITEM.match(line):
-            count += 1
-            plain = plain and bool(_LIST_WORD.fullmatch(item[1])) and item[1].islower()
-        elif line.strip():
-            # Front matter lists tags and aliases this way.
-            if plain and count in (12, 15, 18, 21, 24) and not re.match(r"(?:tags?|aliases|keywords):", heading):
+def _recovery_phrase(lowered):
+    """Twelve words after a label. A run of words is measured once, however many labels it holds."""
+    text = unicodedata.normalize("NFC", lowered)
+    pos = short = measured = 0
+    while label := _PHRASE_LABEL.search(text, pos):
+        pos = label.end()
+        head = _PHRASE_HEAD.match(text, pos)
+        if head and (start := head.end()) >= short:
+            short = _WORDS.match(text, start).end()
+            # Twelve words take 23 characters at least.
+            if short - start >= 23 and _TWELVE.match(text, start):
                 return True
-            count, plain, heading = 0, True, line.strip()
+        if pos >= measured:
+            measured = _WORDS.match(text, pos).end()
+            if measured - pos >= 23 and (twelve := _TWELVE.match(text, pos)) and (
+                    _LINE_END.match(text, twelve.end()) or "\n" in text[twelve.end():measured]
+                    or _LINE_END.match(text, measured)):
+                return True
     return False
 
 
-# A table row that names a secret in its first cell. A header row is followed by dashes.
-def _row(words):
-    return re.compile(r"^[ \t>]*\|?[ \t]*" + _MARKUP + r"(?:" + "|".join(map(_plain, words)) + r")[^\s|:=]{0,20}?" + _MARKUP
-                      + r"[ \t]*:?[ \t]*\|[ \t]*" + _MARKUP + r"([^\s|]{1,100}?)" + _MARKUP
-                      + r"[ \t]*(?=\||$)(?![^\n]*\n[ \t>]*\|?[ \t]*:?-{3})", re.I | re.M)
+def _word_list(text):
+    """A numbered list of single lowercase words with the length of a recovery phrase."""
+    count, plain = 0, True
+    for line in text.split("\n") + ["."]:
+        if item := _ITEM.match(line):
+            count += 1
+            word = item[1].strip()
+            plain = plain and bool(_LIST_WORD.fullmatch(word)) and word.islower()
+        elif line.strip():
+            if plain and count in (12, 15, 18, 21, 24):
+                return True
+            count, plain = 0, True
+    return False
 
 
-_ROWS = ((_row(_SECRET_WORDS), False), (_row(_EVERYDAY_WORDS), True))
+# Cells that describe a field rather than fill it.
+_TYPE = re.compile(r"(?:(?:var|n)?char|text|string|int(?:eger)?|bool(?:ean)?|sha-?\d+|argon2\w*|bcrypt|utf-?8|base64)"
+                   r"(?:\(\d{1,5}\))?", re.I)
+_DESCRIBES = frozenset(("yes", "no", "n/a", "none", "null", "reset", "required", "optional", "mandatory", "hashed", "encrypted",
+                        "hidden", "masked", "rotated", "changed", "field", "column", "type", "value", "secret", "empty",
+                        "unique", "set", "unset", "todo", "tbd", "see", "ja", "nein", "si", "oui", "non", "evet", "metin"))
+
+
+def _cell_value(value, alone):
+    """A digit, mixed case or a symbol, or the only cell beside the name."""
+    if _TYPE.fullmatch(value) or re.fullmatch(r"\d{1,3}|\W*", value) or not _held(value):
+        return False
+    if re.search(r"\d|[a-z][A-Z]|[!@#$%^&*+=~]", value):
+        return True
+    return alone and value.isascii() and value.lower().strip(".,;") not in _DESCRIBES
 
 
 class Filter:
@@ -233,22 +356,24 @@ class Filter:
     def structured(self, text):
         """Rules that read lines and letter case. Returns a fixed description, never the value."""
         text = _plain(_without(text, lambda c: not c.isspace() and unicodedata.category(c).startswith("C")))
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+        # One space for any run of them, so no rule below has a long run to walk.
+        text = re.sub(r"\n(?: ?\n){2,}", "\n\n", re.sub(r"[^\S\n]{2,}|[^\S\n ]", " ", text))
         # A trailing backslash, backtick or caret continues a command.
-        text = re.sub(r"[ \t][\\\x60^]\r?\n", " ", text.replace("\r\n", "\n").replace("\r", "\n"))
+        text = re.sub(r" [\\\x60^]\n ?", " ", text)
         lowered = text.lower()
-        for stems, rule in _COMMANDS:
-            if any(stem in lowered for stem in stems) and any(_held(m[m.lastindex]) for m in rule.finditer(text)):
-                return "a password on a command line"
-        if any(stem in lowered for stem in _PHRASE_STEMS) and _PHRASE.search(text):
+        if _on_command_line(text):
+            return "a password on a command line"
+        if any(stem in lowered for stem in _PHRASE_STEMS) and _recovery_phrase(lowered):
             return "a wallet recovery phrase"
         if text.count("\n") >= 11 and _word_list(text):
             return "a word list shaped like a recovery phrase"
         if "|" in text:
-            for rule, digit in _ROWS:
-                for m in rule.finditer(text):
-                    if (re.search(r"\d", m[1]) and len(m[1]) >= 6 if digit
-                            else not re.fullmatch(r"\d{1,3}|[^\w$%<*.]+|yes|no|n/a", m[1], re.I)) and _held(m[1]):
-                        return "a secret word beside a value in a table"
+            names, everyday = _ROWS
+            if any(_cell_value(m[1], m[2] is not None) for m in names.finditer(text)) or any(
+                    len(m[1]) >= 6 and re.search(r"\d", m[1]) and not _TYPE.fullmatch(m[1]) and _held(m[1])
+                    for m in everyday.finditer(text)):
+                return "a secret word beside a value in a table"
         return ""
 
     def terms(self, text):
@@ -290,6 +415,14 @@ MEMORY_OPT_OUT = re.compile(
 # Saved notes discuss tokens and passwords. Withhold one only for a value, a key or an opt-out.
 _NAMES = (r"(?:api|private|access)[ _-]?keys?|passwords?|passwd|pwd|pin|passphrase|passcode|secrets?|credentials?|"
           r"tokens?|mot de passe|contrasena|passwort|senha|wachtwoord|пароль|密码|パスワード|clave[ _-]?privada")
+# A table row that names a secret in its first cell. A header row is followed by dashes.
+def _row(words):
+    return re.compile(r"^[ >]{0,20}\|? ?" + _MARKUP + r"(?:" + words + r")" + _MARKUP + r" ?:? ?\| ?" + _MARKUP
+                      + r"([^\s|]{1,100}?)" + _MARKUP + r" ?(?=\||$)(\|? ?$)?(?![^\n]*+\n[ >]{0,20}\|? ?:?-{3})", re.I | re.M)
+
+
+_ROWS = (_row(_plain(_NAMES) + "|(?:" + "|".join(map(_plain, _SECRET_WORDS)) + r")[^\s|:=]{0,20}?"),
+         _row("(?:" + "|".join(map(_plain, _EVERYDAY_WORDS)) + r")[^\s|:=]{0,20}?"))
 _KEY_SHAPES = (r"[srp]k_(?:live|test)_[a-z0-9]{8,}|glpat-[\w-]{10,}|npm_[a-z0-9]{20,}|hf_(?<![a-z0-9]hf_)[a-z0-9]{20,}|"
                r"AIza[\w-]{30,}")
 _ONE_WORD = (r"(?!(?:not|now|in|valid|invalid|null|none|empty|missing|wrong|correct|incorrect|expired|required|optional|"
@@ -306,8 +439,9 @@ NOTE_SENSITIVE_KEYWORDS = (
     r"(?=[\s|]{1,8}" + _MARKUP + _DIGIT + r"[^\s|]{6,}))|"
     # Names in code and settings: clientSecret, PGPASSWORD, SECRET_KEY, jwt-secret.
     r"(?<!<)" + _FIELD + r"(?=[:=]|>\s*[^<\s])|"
-    # "<password> ssh host" is a stand-in. An element has an end tag.
-    r"(?<=<)" + _FIELD + r"(?=[:=]|>\s*[^<\s][^<]{0,200}</)|--[a-z-]{0,20}(?:password|token|secret|key)[\s=]+(?!flag|option|argument)(?=\S)|"
+    # Without an end tag "<password> ssh host" is a stand-in: a space and a plain word, a cell border or a closing mark.
+    r"(?<=<)" + _FIELD + r"(?=[:=]|>(?=[^<]{0,200}</)\s*[^<\s]|"
+    r">(?! +(?:\||[^\W\d_](?:[^\W\d_]|-){0,30}(?![^\s.,;)\x60\x22']))|[\x60\x22')\].,;]{1,3}(?!\S))\s*[^<\s])|--[a-z-]{0,20}(?:password|token|secret|key)[\s=]+(?!flag|option|argument)(?=\S)|"
     # Each check follows its literal, so the search can skip to that literal.
     r"_key(?<=[a-z0-9]_key)(?<!sort_key)(?<!primary_key)(?<!foreign_key)(?<!cache_key)(?<!partition_key)(?<!group_key)"
     r"(?<!unique_key)(?<!row_key)(?<!map_key)\s*=\s*(?=\S{8})|accountkey\s*(?==)|"

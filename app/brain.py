@@ -473,23 +473,35 @@ _PRIVATE_KEYS = {"private": "private", "visibility": "visibility", "exclude": "e
                  "privacy": "privacy", "access": "access", "remoteallowed": "remote_allowed", "tag": "tag", "tags": "tags"}
 
 
+_MARK_VALUE = re.compile(r"\[?[ \t]*[\x22']?([^\n,\x22'\]{}]{0,200})")
+_TAG_LINE = re.compile(r"\[[^\]]*\]?|[^\n}]*")
+_TAG_BLOCK = re.compile(r"[^\n]*+(?:\n[ \t]*+(?:[-#][^\n]*+)?)*+")
+
+
 def private_mark(text):
     """The front-matter field that keeps a note to its owner, or an empty string."""
     block = re.match(r"[ \t]*---[ \t]*\n(.*?)^[ \t]*---[ \t]*$", text, re.S | re.M)
+    front = block[1] if block else ""  # Once: each use of the group copies it.
     fields = re.finditer(r"(?m)(?:^|[{,])[ \t]*[\x22']?([A-Za-z](?:[ _-]?[A-Za-z]){0,30})[\x22']?[ \t]*:[ \t]*",
-                         block[1] if block else "")
+                         front)
+    tagged = 0  # The end of the last tag value that was read.
     for field in fields:
+        if field.end() < tagged and field[1] in ("tag", "tags"):
+            continue  # Inside a list that was read already.
         # isPrivate, is_private, Is-Private and "is private" are one key.
-        key = re.sub("[ _-]", "", field[1]).casefold()
+        key = field[1].casefold()
+        if not key.isalpha():
+            key = key.replace(" ", "").replace("_", "").replace("-", "")
         if key not in _PRIVATE_KEYS:
             continue
-        rest = block[1][field.end():]
         if key in ("tag", "tags"):
-            if _private_tag(rest):
-                return _PRIVATE_KEYS[key]
+            if field.end() >= tagged:
+                private, tagged = _private_tag(front, field.end())
+                if private:
+                    return _PRIVATE_KEYS[key]
             continue
-        value = re.match(r"\[?[ \t]*[\x22']?([^\n,\x22'\]}]*)", rest)[1]
-        value = re.sub(r"(?:^|[ \t])#.*", "", value).strip().casefold()
+        value = _MARK_VALUE.match(front, field.end())[1]
+        value = (re.sub(r"(?:^|[ \t])#.*", "", value) if "#" in value else value).strip().casefold()
         if (value not in ("internal", "public", "shared") if key == "visibility"
                 else value in ("excluded", "archived", "superseded", "private", "rejected", "secret", "true")
                 if key == "status"
@@ -501,14 +513,17 @@ def private_mark(text):
     return ""
 
 
-def _private_tag(rest):
-    """Whether a tag value, inline list or block list holds private or confidential."""
-    value = re.match(r"\[[^\]]*\]?|[^\n}]*", rest)[0]
-    if not value.strip() or value.lstrip().startswith("#") and value.lstrip()[1:2] in (" ", ""):
-        value = re.match(r"[^\n]*(?:\n[ \t]*(?:(?:-|#)[^\n]*)?)*", rest)[0]
-    value = re.sub(r"(?m)(?:^|[ \t])#(?:[ \t].*)?$", "", value)  # YAML comments. "#private" is a tag.
-    return any(part in ("private", "confidential")
-               for tag in re.split(r"[\s,\[\]\x22']+", value.casefold()) for part in tag.lstrip("#").split("/"))
+def _private_tag(block, start):
+    """Whether the tag value, inline list or block list here holds private or confidential, and where it ends."""
+    found = _TAG_LINE.match(block, start)
+    value = found[0].strip()
+    if not value or value == "#" or value.startswith("# "):
+        found = _TAG_BLOCK.match(block, start)
+    value = re.sub(r"(?m)(?:^|[ \t])#(?:[ \t].*)?$", "", found[0])  # YAML comments. "#private" is a tag.
+    # A tag may hold spaces: "private equity" is one.
+    items = re.split(r"[,\[\]{}\n]|[ \t](?=#)", value.casefold())
+    tags = (item.strip(" \t\"'").removeprefix("-").strip(" \t\"'#") for item in items)
+    return any(part in ("private", "confidential") for tag in tags for part in tag.split("/")), found.end()
 
 
 _META = re.compile(r"# [^\n]+\n\nKind: (\w+) *\nCreated: (\S+) *\n(?:Said: (\w+) *\n)?(?:(?:Project|Home): \[\[.*?\]\]\n)?")
