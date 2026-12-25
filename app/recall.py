@@ -127,6 +127,9 @@ _BEFORE = (r"(?: ?(?:(?:(?:docker|podman|kubectl|docker-compose)(?: compose)? )?
            r"[A-Za-z_]\w{0,40}=(?:\"[^\"\n]{0,100}\"|'[^'\n]{0,100}'|[^ \n\"']{0,100})|--|&)(?= )){0,6} ?")
 _PATH = (r"(?:(?<=[\"'])[^\"'\n]{0,200}[\\/]|(?:[A-Za-z]:)?[^\s\"':|;&(){}\x60]{0,200}[\\/])?")
 _COMMAND = re.compile(_START + _BEFORE + _PATH + r"(?P<name>" + _PROGRAMS + r")(?:\.exe|\.cmd)?[\"']?(?= )", re.I | re.M)
+# In the middle of a sentence only a value with letters and digits tells a command from a remark about one.
+_MENTION = re.compile(r"(?<=[\w,.\x60\"'] )(?P<name>" + _PROGRAMS + r")(?:\.exe)?[\x60\"']?(?= )", re.I)
+_MIXED = re.compile(r"(?=.{0,100}\d)(?=.{0,100}[^\W\d_]).{6,}")
 # One argument, quoted parts included. An "&" inside a word belongs to an address.
 _ARGUMENT = re.compile(r" ?((?:\"[^\"\n]{0,200}\"|'[^'\n]{0,200}'|[^\s\"'|;&\x60]++|(?<=[^\s&])&(?=[^\s&])){1,50}+)")
 # Arguments of one command end where another program starts.
@@ -228,8 +231,18 @@ def _on_command_line(text):
     if not any(stem in lowered for stem in _COMMAND_STEMS):
         return False
     flags, attached = [m.start() for m in _FLAG.finditer(text)], [m.start() for m in _ATTACHED.finditer(text)]
+    if not flags:
+        return False
+
+    def likely(value):
+        return _held(value) and bool(_MIXED.fullmatch(value.strip("\"'")))
+    return (_passes_password(text, _COMMAND, flags, attached, _held)
+            or _passes_password(text, _MENTION, flags, attached, likely))
+
+
+def _passes_password(text, pattern, flags, attached, accepted):
     done = 0
-    for command in _COMMAND.finditer(text) if flags else ():
+    for command in pattern.finditer(text):
         positions = attached if command["name"].lower().startswith(("mysql", "mariadb", "7z")) else flags
         near = bisect_left(positions, command.end())
         if command.start("name") < done or near == len(positions) or positions[near] - command.end() > 600:
@@ -240,7 +253,7 @@ def _on_command_line(text):
             for word, done in _arguments(text, pos):
                 yield word
 
-        if any(_held(value) for value in _password(command["name"].lower(), words())):
+        if any(accepted(value) for value in _password(command["name"].lower(), words())):
             return True
     return False
 

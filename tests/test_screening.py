@@ -121,7 +121,8 @@ ORDINARY_COMMANDS = [
     "redis-cli -h cache -p 6379", "mysql -h db -P3306 -u root -p", "docker exec -it db mysql -u root -p", "scp -P 2222 a host:/tmp",
     "psql -h db -p 5432", "zip -r out.zip dir && cp -pr a b", "7z x backup.7z -o/tmp", "az vm open-port -p 80",
     "oc new-app -p NAME=web", "cf push -p build/app.jar", "openssl req -newkey rsa:4096 -passout file:pw.txt",
-    "ldapsearch -x -b dc=example -W", "curl -u $USER https://example.test", "docker login ghcr.io -u me --password-stdin",
+    "The mongo service uses docker compose -p atlas2026 up", "We pack the zip with tar -pczf out2026.tgz dist",
+    "Reach mysql through docker run -p3307:3306", "The old mysql -pencil joke", "ldapsearch -x -b dc=example -W", "curl -u $USER https://example.test", "docker login ghcr.io -u me --password-stdin",
 ]
 # A command where a note may well put it. V stands for a made-up value.
 PLACED_COMMANDS = [
@@ -129,6 +130,7 @@ PLACED_COMMANDS = [
     "$ mysql -uroot -pV", "PS C:\\dev> sqlcmd -U sa -P V", "Connect: mysql -u a -pV", "Use `docker login -u me -p V` here",
     'bash -c "mysql -pV"', "make build && sshpass -p V ssh h", "/usr/bin/mysql -pV", "- mysql -pV", "1. curl -u a:V x",
     "mysql -uroot -p'$ecret-V'", "curl https://example.test/x?a=1&b=2 -u user:V",
+    "We connect with mysql -uroot -pV", "ssh host mysql -pV", "Log in there, docker login -u me -p V works",
 ]
 # An element or a field that holds a value, and the stand-in that does not.
 ELEMENTS = [
