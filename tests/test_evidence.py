@@ -36,6 +36,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(spoken(said, {"amber", "release"}))
         self.assertFalse(spoken(said, {"amber", "parallel"}))
         self.assertFalse(spoken(plain, {"amber", "release"}))
+        self.assertFalse(spoken(said, {"cobalt"}))  # Matched some other way, such as through the glossary.
         result, stats = select([said, plain], "amber release", rows((1, said), (.4, plain)), 2)
         self.assertEqual([plain, said], [r[1] for r in result])
         self.assertEqual(0, stats["conflicts"])

@@ -558,7 +558,7 @@ def options(argv):
 
 def here(event, payload, limit, stamp=None):
     """Run an event that needs no model in this process, and never past its limit."""
-    from contextlib import redirect_stdout
+    from contextlib import redirect_stderr, redirect_stdout
     from io import StringIO
     import threading
     turn = threading.Lock()
@@ -576,7 +576,7 @@ def here(event, payload, limit, stamp=None):
     timer.daemon = True
     timer.start()
     shown = StringIO()
-    with redirect_stdout(shown):
+    with redirect_stdout(shown), redirect_stderr(StringIO()):  # Names of skipped files are for doctor.
         worker(options(sys.argv[1:]), payload)
     if not turn.acquire(blocking=False):
         return threading.Event().wait()  # The timer is already printing and ends this process.

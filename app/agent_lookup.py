@@ -226,7 +226,7 @@ WARNING = "Possible conflicting notes. Check current sources before acting."
 EMPTY_SIZE = len(b'{"results":[]}')
 PREVIEW = 240
 _ENGLISH = re.compile(r"\b(?:the|this|that|with|and|into|your|my)\b", re.I)
-_ENGLISH_ASKS = re.compile(r"\b(?:what|which|why|how|where|when|who|whose|did|does|should|have|has|were)\b", re.I)
+_ENGLISH_ASKS = re.compile(r"\b(?:what|which|why|how|where|when|who|whose|did|does|should|have|were)\b", re.I)
 _COMMAND = re.compile(r"\s*(?:(?:please|now|also|then|ok|okay|next)\W+)*(?:add|apply|build|bump|change|check|clean|commit|convert|"
                       r"create|delete|document|extract|fix|format|implement|improve|install|make|merge|move|open|push|refactor|"
                       r"remove|rename|replace|revert|rewrite|run|set|simplify|sort|split|start|stop|try|update|upgrade|use|write)\s", re.I)
@@ -238,19 +238,26 @@ _PAST = re.compile(r"\b(?:recall|remember|previous(?:ly)?|decided?|earlier|agree
 _QUESTION = re.compile("[?？؟]")
 
 
+def is_english(prompt):
+    return bool(_ENGLISH.search(prompt) or _COMMAND.match(prompt) and not _OTHER.search(prompt))
+
+
+def doubtful(prompt, stats):
+    """A partial match in another language. Most notes are in English and the everyday words of other languages
+    are not known here, so two shared words prove little there."""
+    return not stats.get("strong") and (evidence.unlisted(prompt)
+                                        or not (is_english(prompt) or _ENGLISH_ASKS.search(prompt)))
+
+
 def needed(prompt, rows, stats):
     """Balanced asks for a second search when the first one found nothing, or little in another language."""
     if stats.get("conflicts"):
         return True
-    # An English instruction was already searched in English. A question may use other words.
-    english = _ENGLISH.search(prompt) or _COMMAND.match(prompt) and not _OTHER.search(prompt)
-    unlisted = evidence.unlisted(prompt)
-    # Most notes are in English and the everyday words of other languages are not known here, so two shared words
-    # prove little there. An unrelated note must not end the search.
-    doubtful = not stats.get("strong") and (unlisted or not (english or _ENGLISH_ASKS.search(prompt)))
-    if rows and not doubtful or stats.get("empty") or routine(prompt):
+    # An unrelated note must not end the search.
+    if rows and not doubtful(prompt, stats) or stats.get("empty") or routine(prompt):
         return False
-    return bool(not english or unlisted or _PAST.search(prompt) or _QUESTION.search(prompt))
+    # An English instruction was already searched in English. A question may use other words.
+    return bool(not is_english(prompt) or evidence.unlisted(prompt) or _PAST.search(prompt) or _QUESTION.search(prompt))
 
 
 def plan(home, project, session, client, prompt, text, budget, mode, snapshot, policy, stats=None):
@@ -263,6 +270,9 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
     key = scope(json.dumps([session, normalized, snapshot, budget]))
     repeat = balanced and key in seen and not stats.get("conflicts")
     ask = policy != "off" and eligible(prompt) and (not balanced or (not repeat and needed(prompt, [r for r in rows if not r[-1].startswith("Library/")], stats)))
+    if ask and balanced and rows and doubtful(prompt, stats):
+        # Two notes that each share a little with the prompt are no known disagreement. The search finds a real one.
+        stats["conflicts"], stats["opposed"] = 0, False
     # Do not displace one side of a known disagreement with a speculative second pass.
     if balanced and stats.get("opposed") and len(rows) >= 2:
         ask = False
@@ -349,7 +359,7 @@ def begin(home, project, session, client, prompt, ticket, key, enforce, info):
         db.execute("DELETE FROM lookups WHERE issued < ?", (now - 7*86400,))
         # Only the current ticket can be completed. Keep prior attempts as history.
         db.execute("""UPDATE lookups SET session=NULL, original=NULL, cache_key=NULL, constraints_hash=NULL, status=CASE WHEN status IN ('pending','retry_requested')
-                      THEN 'missed' ELSE status END WHERE session=?""", (session,))
+                      THEN CASE WHEN can_retry THEN 'missed' ELSE 'skipped' END ELSE status END WHERE session=?""", (session,))
         db.execute("INSERT INTO lookups(ticket,session,project,client,issued,status,finished,hits,words,original) VALUES (?,?,?,?,?,'pending',NULL,NULL,NULL,?)",
                    (ticket, session, scope(project), client, now, fingerprint(ticket, prompt)))
         db.execute("""UPDATE lookups SET cache_key=?, can_retry=?, constraints_hash=?, metrics=?
@@ -361,7 +371,7 @@ def cancel(home, session):
     with ledger(home) as db:
         if db is not None:
             db.execute("""UPDATE lookups SET session=NULL, original=NULL, cache_key=NULL, constraints_hash=NULL, status=CASE WHEN status IN ('pending','retry_requested')
-                          THEN 'missed' ELSE status END WHERE session=?""", (session,))
+                          THEN CASE WHEN can_retry THEN 'missed' ELSE 'skipped' END ELSE status END WHERE session=?""", (session,))
 
 
 def stop(home, project, session, mode, already_active):
