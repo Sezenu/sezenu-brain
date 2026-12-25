@@ -55,7 +55,7 @@ The edit signal recognizes Write, Edit, MultiEdit, NotebookEdit and apply_patch.
 
 The client allows 20 seconds for SessionStart, UserPromptSubmit, SubagentStart, Stop and PreCompact, 10 for PostToolUse and 3 for SessionEnd. These are limits, not the usual duration. A hook leaves a start stamp that it clears when it ends, so one the client cut off stays visible: `python brain.py doctor` counts unfinished hooks by event among the last 20, and a session start says so when there are three or more. Closing a tab may not end a session. Check [Claude Code hooks](https://code.claude.com/docs/en/hooks) and [Codex hooks](https://developers.openai.com/codex/hooks/) for client-specific trust, scope and event delivery. This package targets local command hooks.
 
-A note whose front matter or properties mark it private (`visibility: private`, `private: true`, `exclude: true` or a `status` such as `private` or `archived`) is never sent by a hook, a lookup, `recall-detail` or MCP. `read` run by hand still shows it, and `doctor --names` lists it. Live project notes come before imported archive notes.
+A note whose front matter or properties mark it private (`visibility: private`, `private: true`, `is_private: true`, `confidential: true`, `exclude: true`, `remote_allowed: false`, a `status` such as `private` or `archived`, a `sensitivity` such as `high` or `restricted`, `privacy` or `access` set to `private`, `confidential` or `secret`, or a `private` or `confidential` tag) is never sent by a hook, a lookup, `recall-detail` or MCP. `read` run by hand still shows it, and `doctor --names` lists it. Live project notes come before imported archive notes.
 
 See [global registration, role hints and budgets](AUTOMATION.md).
 

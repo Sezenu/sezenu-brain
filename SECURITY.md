@@ -44,10 +44,15 @@ Saved notes follow a narrower rule. This is deliberate, so that ordinary sentenc
 - A value after a secret word: anything after a colon or an equals sign, a word of six or more characters with a digit, or a single word after `is` or `was` that ends the sentence, is quoted or has a digit.
 - A setting such as `clientSecret`, `PGPASSWORD` or `SECRET_KEY` with a value, or a table with such a column.
 - A key or token shape, a private key block, a URL with a password or a long unexplained run. A labeled commit or checksum passes.
+- A password on a command line: `sshpass -p`, the attached `-p` of MySQL and MariaDB clients, `-p` of `docker`, `podman`, `az` and `mongosh` logins and tools, `redis-cli -a`, `curl -u name:value`, `-P` of `sqlcmd`, `bcp` and `zip`, `ldapsearch -w`, `7z -p`, `openssl ... pass:` and the npm setting `_auth=`. A variable, a mask or a stand-in such as `<password>` or `your-password` passes.
+- A wallet recovery phrase: a label such as "recovery phrase" or "seed words", in several languages, followed by 12 plain words. Also a numbered or bulleted list of exactly 12, 15, 18, 21 or 24 single lowercase words of 3 to 8 letters, with or without a label.
+- A table row whose first cell is a secret word in one of the added languages and whose next cell holds a value.
 - A title that names secrets, for example "Passwords", or a heading such as "Credentials".
 - A memory opt-out phrase or one of your private terms.
 
 A sentence such as "the token is rotated weekly" passes. These are not recognized: a bare "password swordfish" without a digit or colon, "use swordfish as the password", "the password is set to swordfish", "the password was changed to swordfish" and a table row without a header. To restore the stricter behavior, add a word such as "token" to `SEZENU_PRIVATE_TERMS`. That also hides matching notes from `context`, `search` and `recent`. Saving a note prints why hooks will leave it out. `python brain.py doctor` counts such notes and `doctor --names` lists them. An installation that carried filters over from 2.0.1 keeps the stricter rule.
+
+Prompts get the command line, recovery phrase and table rules too. These are not recognized: other programs and flags, a command whose flags come from a script or an alias, a phrase from a word list written without spaces or with words shorter than 3 or longer than 8 letters, and a phrase with other text on its line and no colon or "is" after the label. A shopping list of exactly 12 single short words is left out as well.
 
 For long runs and other languages these limits apply.
 
