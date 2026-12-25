@@ -588,6 +588,17 @@ def here(event, payload, limit, stamp=None):
     finished(stamp)
 
 
+def local_model():
+    """Whether a project here rewrites prompts with a local model. An unreadable setting counts as yes."""
+    for path in (HERE / ".sezenu-state").glob("policy-*.json"):
+        try:
+            if json.loads(path.read_text(encoding="utf8")).get("translator"):
+                return True
+        except (OSError, ValueError, AttributeError):
+            return True
+    return False
+
+
 def main():
     if sys.argv[1:2] == ["--worker"]:
         sys.path.insert(0, str(HERE))
@@ -654,7 +665,9 @@ def main():
     if event not in ("UserPromptSubmit", "SubagentStart"):
         # Stop may spend two seconds on the project stamp before it has anything to say.
         return here(event, json.loads(data), {"SessionEnd": 2.2, "Stop": 8}.get(event, 3.5), stamp)
-    # An optional local model can hang or print noise, so ranking keeps its own process.
+    # An optional local model can hang or print noise, so it keeps its own process. A second start costs time.
+    if not local_model():
+        return here(event, json.loads(data), 10, stamp)
     try:
         child = invoke(command, 10)
     except subprocess.TimeoutExpired:
