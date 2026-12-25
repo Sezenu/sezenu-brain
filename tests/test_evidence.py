@@ -131,6 +131,10 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(select([a], q, rows((1, a)))[1]["strong"])
         self.assertFalse(select([a, b], q, rows((1, a), (.7, b)))[1]["strong"])
         self.assertFalse(select([a], "Pourquoi SQLite ?", rows((1, a)))[1]["strong"])
+        # "Plan" and "test" are everyday words here, not a technical phrase.
+        c = note("Test plan", "Plan and test the archive")
+        self.assertFalse(select([c], "Vad är nästa plan och test för mig?", rows((1, c)))[1]["strong"])
+        self.assertTrue(select([a], "SQLite offline 検索に使う?", rows((1, a)))[1]["strong"])
 
     def test_negative_purpose_and_direct_prohibition(self):
         from evidence import compatible
