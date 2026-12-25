@@ -98,6 +98,15 @@ class AdapterTests(unittest.TestCase):
                             if f.is_file() and f.name != "quote.key"
                             and not f.name.startswith(("delivered-", "screened-"))))
 
+    def test_a_prompt_names_no_skipped_file(self):
+        folder = self.home / "Brain/Projects/Map"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "Unreadable.md").write_bytes(b"\xc3\x28 ocean")
+        payload = dict(hook_event_name="UserPromptSubmit", cwd=str(self.cwd), session_id="quiet", prompt="Which ocean palette?")
+        done = subprocess.run([sys.executable, "-I", "-B", self.home / "integrations.py", "--project=Map", "--root", self.root],
+                              input=json.dumps(payload).encode(), capture_output=True)
+        self.assertEqual((done.returncode, done.stderr), (0, b""))
+
     def test_only_a_local_model_gets_its_own_process(self):
         import integrations
         policy = self.home / ".sezenu-state/policy-map.json"

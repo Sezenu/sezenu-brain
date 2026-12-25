@@ -80,6 +80,15 @@ class RecallTests(unittest.TestCase):
             self.assertFalse(ask())
         with patch.object(recall, "_policy", return_value="a newer rule"), patch.object(recall, "_safe", return_value=False):
             self.assertFalse(ask())
+        # An update replaced the file while this process still holds the earlier rules.
+        path.unlink()
+        with patch.object(recall, "_source", return_value="new file"):
+            self.assertEqual(ask(), first)
+        self.assertFalse(path.exists())
+        # Hashes without the full key would let anyone test guesses.
+        (state / "quote.key").write_bytes(b"")
+        self.assertEqual(ask(), first)
+        self.assertFalse(path.exists())
 
     def test_a_note_that_grew_after_it_was_listed_is_read_in_full(self):
         path = self.root / self.save("Palette", "Ocean")

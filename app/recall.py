@@ -7,6 +7,7 @@ import os
 import json
 from pathlib import Path
 import re
+import time
 import unicodedata
 
 
@@ -554,12 +555,19 @@ def owner_block(brain, root, limit, sources=None):
     return "\n".join(lines) if len(lines) > 1 else ""
 
 
-def _policy():
-    """Changes with anything that decides whether a note passes."""
-    compat = Path(__file__).with_name(".privacy-compat.json")
-    parts = (Path(__file__).read_bytes(), compat.read_bytes() if compat.is_file() else b"",
-             repr((_PRIVATE_TERMS, unicodedata.unidata_version)).encode())
-    return hashlib.sha256(b"\0".join(hashlib.sha256(part).digest() for part in parts)).hexdigest()
+def _source():
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+
+_LOADED = _source()
+
+
+def _policy(key):
+    """Changes with anything that decides whether a note passes. Empty when an update replaced the loaded rules."""
+    if _source() != _LOADED:
+        return ""
+    parts = repr((_LOADED, _previous, _PRIVATE_TERMS, unicodedata.unidata_version))
+    return hashlib.blake2b(parts.encode(), key=key, digest_size=32, person=b"policy").hexdigest()
 
 
 def screened(root, project, pool):
@@ -574,7 +582,10 @@ def screened(root, project, pool):
         if not automation.state(home).is_dir():
             return [n for n in pool if _safe(n)]
         path = automation.state(home) / ("screened-" + automation.key(project) + ".json")
-        key, policy = owner.local_key(home), _policy()
+        key = owner.local_key(home)
+        policy = _policy(key) if len(key) == 32 else ""
+        if not policy:
+            return [n for n in pool if _safe(n)]
         try:
             stored = automation.read(path, {})
             known = set(stored["passed"]) if stored.get("policy") == policy else set()
@@ -584,19 +595,26 @@ def screened(root, project, pool):
     except (OSError, ValueError):
         return [n for n in pool if _safe(n)]
     result, passed = [], set()
+
+    def save(kept):
+        try:
+            if _policy(key) == policy:
+                automation.write(path, {"policy": policy, "passed": sorted(kept)})
+        except (OSError, ValueError):
+            pass  # Another session wrote first, or the list is too long. Only speed is lost.
+    due = time.monotonic() + 3
     for note in pool:
         text = json.dumps([note.source, note.title, note.body, note.properties, note.private])
         tag = hashlib.blake2b(text.encode(), key=key, digest_size=12, person=b"screened").hexdigest()
         if tag in known or _safe(note):
             result.append(note)
             passed.add(tag)
+        if time.monotonic() > due:
+            save(passed | known)  # A hook that runs out of time leaves less to do for the next one.
+            due = time.monotonic() + 3
     if not passed <= known:
         # A helper reads fewer notes than a prompt. Drop old hashes only when they pile up.
-        kept = passed | known if len(known) <= 2 * len(passed) + 200 else passed
-        try:
-            automation.write(path, {"policy": policy, "passed": sorted(kept)})
-        except (OSError, ValueError):
-            pass  # Another session wrote first, or the list is too long. Only speed is lost.
+        save(passed | known if len(known) <= 2 * len(passed) + 200 else passed)
     return result
 
 

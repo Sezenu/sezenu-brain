@@ -4,9 +4,9 @@ Each entry describes its own release. 3.0 removed several features that older en
 
 ## 3.1.0
 
-Private notes of one real notebook, about 440 files, served as the test material on one Windows computer. Questions in the owner's language, which is not English, were written by an assistant that did not know the search. It also wrote the English phrases, so no live translation is measured. Two sets were used for tuning. On a third set, used once after the rule was fixed, the right note reached the assistant for 27 of 38 questions, against 16 in 3.0.0. The hook alone delivered it for 10, against 11: the gain comes from asking for the lookup, which costs a tool call.
+Private notes of one real notebook, about 440 files, served as the test material on one Windows computer. Questions in the owner's language, which is not English, were written by an assistant that did not know the search. It also wrote the English phrases, so no live translation is measured. Two sets were used for tuning. On a third set, used once after the rule was fixed, the right note reached the assistant for 27 of 38 questions, against 16 in 3.0.0. The hook alone delivered it for 10, against 11: the gain comes from asking for the lookup, which costs a tool call. Corrections after a review brought the same set to 28, which is no longer an independent result.
 
-Twelve live Claude Code 2.1.354 turns with an earlier build of this change ran one lookup for each of the five questions about past work that carried a request, and skipped all six requests in small talk and general questions. One question carried no request.
+Sixteen live Claude Code 2.1.354 turns with this change ran seven lookups for eight questions about past work and none for eight ordinary requests, such as small talk, a translation or a general programming question. The eighth question carried no request, which was corrected afterwards. One person's notes and one model took part.
 
 Old and new code delivered the same text for 230 prompts and helper starts before the lookup rule changed, with withheld notes planted beside the right ones. On 2,985 real files the new screening withheld one more, which carried `remote_allowed: false`. Median processor time per prompt fell from 2.9 to 1.3 seconds with 331 project notes and from 1.4 to 0.8 in a small project.
 

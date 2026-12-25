@@ -80,7 +80,7 @@ class AgentSearch(unittest.TestCase):
         self.assertEqual(self.report()[0]["status"], "missed")
 
     def test_zero_matches_and_superseded_tickets(self):
-        old = self.pending()
+        old = self.pending("Which database did we decide on for airplanes?")
         new = self.pending("Where did we decide to park the bicycle?")
         self.cli("agent-search", "--ticket", old, "--project", "Atlas", "--english", "offline search", ok=False)
         self.assertFalse(self.hook("Stop", session="another"))
@@ -207,6 +207,9 @@ class AgentSearch(unittest.TestCase):
             context = self.hook(prompt=text, session=text)["hookSpecificOutput"]["additionalContext"]
             self.assertEqual(agent_lookup.SKIP in context, not duty)
             self.assertEqual("decision" in self.hook("Stop", session=text), duty)
+        self.pending("Quelle heure est-il à Lima ?", session="next")
+        self.pending("Quelle heure est-il à Oslo ?", session="next")  # A skipped request that a new prompt replaces.
+        self.assertEqual([r["status"] for r in self.report()], ["pending", "skipped", "retry_requested", "skipped"])
         self.cli("mode", "thorough", "--project", "Atlas")
         context = self.hook(prompt="Quelle heure est-il à Lima ?", session="thorough")
         self.assertNotIn(agent_lookup.SKIP, context["hookSpecificOutput"]["additionalContext"])
@@ -226,6 +229,13 @@ class AgentSearch(unittest.TestCase):
         answer = json.loads(self.cli("agent-search", "--ticket", ticket, "--project", "Atlas", "--english", "bicycle shed locks"))
         # The doubtful note takes no place from the ones that the search finds.
         self.assertEqual({row["title"] for row in answer["results"]}, {"Bicycle shed", "Bicycle locks"})
+        self.assertIn("agent-search", str(self.hook(prompt="Has visto que falta una cosa sobre bicis", session="has")))
+        # Two notes that each share a few words with the prompt are no known disagreement.
+        for name, rule in (("Tram", "Permite una cosa en el tranvia"), ("Boat", "Nunca una cosa en el barco")):
+            self.cli("add", name, "--project", "Atlas", "--kind", "decision", "--body", rule)
+        context = str(self.hook(prompt="creo que falta una cosa en el garaje", session="opposed"))
+        self.assertIn("agent-search", context)
+        self.assertNotIn(agent_lookup.WARNING, context)
         # A match of every word is an answer, and so is any match of an English prompt.
         self.assertNotIn("agent-search", str(self.hook(prompt="¿Bicycle shed?", session="full")))
         self.assertNotIn("agent-search", str(self.hook(prompt="Move the bicycles to the north wall", session="english")))

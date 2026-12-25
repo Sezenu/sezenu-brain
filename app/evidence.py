@@ -201,12 +201,14 @@ _SPEECH = re.compile(r"\b(?:owner's words|reported words, not verified):[ \t]*\"
 
 
 def spoken(note, terms):
-    """Whether a match rests on quoted speech alone: nothing in the title, aliases or other text shares a word."""
-    body, found = _SPEECH.subn(" ", note.body[:65536])
-    if not found:
-        return False
-    words = lexical.topic_terms(" ".join((note.title, *getattr(note, "search_aliases", ()), body)))
-    return not lexical._matches(terms, dict.fromkeys(words, 1))
+    """Whether a match rests on quoted speech alone: the quote shares a word, the title, aliases and other text none."""
+    body = note.body[:65536]
+    quoted = " ".join(_SPEECH.findall(body))
+
+    def shares(text):
+        return bool(lexical._matches(terms, dict.fromkeys(lexical.topic_terms(text), 1)))
+    return bool(quoted) and shares(quoted) and not shares(
+        " ".join((note.title, *getattr(note, "search_aliases", ()), _SPEECH.sub(" ", body))))
 
 
 @dataclass
