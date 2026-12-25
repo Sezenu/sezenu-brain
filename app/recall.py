@@ -293,6 +293,8 @@ _KEY_SHAPES = (r"[srp]k_(?:live|test)_[a-z0-9]{8,}|glpat-[\w-]{10,}|npm_[a-z0-9]
                r"AIza[\w-]{30,}")
 _ONE_WORD = (r"(?!(?:not|now|in|valid|invalid|null|none|empty|missing|wrong|correct|incorrect|expired|required|optional|"
              r"revoked|hashed|encrypted|rotated|stored|cached|stale|set|unset|used|unused)\b)(?:[\x22'\x60*_]|\S*\d|[^\s.,;!]+[.,;!]?(?:\s*$|\s+(?-i:[A-Z#\[])))")
+_FIELD = (r"(?:password|passwd|secret(?!ar)|credential|token(?!i[sz])(?!s\s*[:=]\s*\d{1,7}(?!\S))|(?:api|access|private)[_-]?key)"
+          r"s?[\w-]{0,24}" + _MARKUP + r"\]?\s*")
 NOTE_SENSITIVE_KEYWORDS = (
     # "max_tokens: 4096" is a limit, not a token.
     r"(?<![^\W_])(?!tokens\s*(?:[:=]|to)\s*\d{1,7}(?!\S))(?:" + _NAMES + r")(?:" + _MARKUP + r"(?:\s?\([^)\n]{1,30}\))?\s*(?=[:=]|->)|"
@@ -302,8 +304,9 @@ NOTE_SENSITIVE_KEYWORDS = (
     r"(?=\s+to\s+(?:[\x22'\x60]|[^\s\d]*\d))|"
     r"(?=[\s|]{1,8}" + _MARKUP + _DIGIT + r"[^\s|]{6,}))|"
     # Names in code and settings: clientSecret, PGPASSWORD, SECRET_KEY, jwt-secret.
-    r"(?:password|passwd|secret(?!ar)|credential|token(?!i[sz])(?!s\s*[:=]\s*\d{1,7}(?!\S))|(?:api|access|private)[_-]?key)"
-    r"s?[\w-]{0,24}" + _MARKUP + r"\]?\s*(?=[:=]|>\s*[^<\s](?=[^<]{0,200}</))|--[a-z-]{0,20}(?:password|token|secret|key)[\s=]+(?!flag|option|argument)(?=\S)|"
+    r"(?<!<)" + _FIELD + r"(?=[:=]|>\s*[^<\s])|"
+    # "<password> ssh host" is a stand-in. An element has an end tag.
+    r"(?<=<)" + _FIELD + r"(?=[:=]|>\s*[^<\s][^<]{0,200}</)|--[a-z-]{0,20}(?:password|token|secret|key)[\s=]+(?!flag|option|argument)(?=\S)|"
     # Each check follows its literal, so the search can skip to that literal.
     r"_key(?<=[a-z0-9]_key)(?<!sort_key)(?<!primary_key)(?<!foreign_key)(?<!cache_key)(?<!partition_key)(?<!group_key)"
     r"(?<!unique_key)(?<!row_key)(?<!map_key)\s*=\s*(?=\S{8})|accountkey\s*(?==)|"

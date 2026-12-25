@@ -210,7 +210,7 @@ class Screening(unittest.TestCase):
         for body in ("password: swordfish", "The password is swordfish", "The password is swordfish. Change it soon.",
                      '{"clientId": "atlas-web", "clientSecret": "marigold-lantern"}', "export PGPASSWORD=marigold-lantern",
                      "SECRET_KEY=marigold-lantern", "jwtSecret: marigold", "os.environ['DB_PASSWORD'] = 'marigold'",
-                     "| user | password |\n| --- | --- |\n| admin | marigold |", "<password>marigold</password>",
+                     "| user | password |\n| --- | --- |\n| admin | marigold |", "<password>marigold</password>", "Password> marigold",
                      "The password for staging is Marigold7! and it was changed.", "redis://:marigold@cache.example.test",
                      "login --password marigold", "token: 482913", "https://" + "a1b2" * 5 + "@example.test/harbor",
                      "Ask it\nDo not remember this", 'password "marigold"', "# Harbor\n\n## Credentials\n\nadmin / marigold",
