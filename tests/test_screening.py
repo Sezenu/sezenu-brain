@@ -80,7 +80,11 @@ PHRASES = [
     "## Backup words\n\n" + BULLETS, "frase de recuperaci\u00f3n: " + ", ".join(WORDS),
     "Frase de recupera\u00e7\u00e3o: " + " ".join(WORDS), "Wiederherstellungsw\u00f6rter: " + " ".join(WORDS),
     "kurtarma kelimeleri: " + " ".join(WORDS), "\u0444\u0440\u0430\u0437\u0430 \u0432\u043e\u0441\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u044f: " + " ".join(WORDS),
-    "\u52a9\u8bb0\u8bcd\uff1a" + " ".join(WORDS), "\ubcf5\uad6c \ubb38\uad6c: " + " ".join(WORDS), BULLETS,
+    "\u52a9\u8bb0\u8bcd\uff1a" + " ".join(WORDS), "\ubcf5\uad6c \ubb38\uad6c: " + " ".join(WORDS), "Recovery phrase:\n" + BULLETS,
+    # Single Chinese characters, and Korean words.
+    "\u52a9\u8bb0\u8bcd\uff1a\u7684 \u4e00 \u662f \u5728 \u4e0d \u4e86 \u6709 \u548c \u4eba \u8fd9 \u4e2d \u5927",
+    "\ubcf5\uad6c \ubb38\uad6c: \uac00\uaca9 \uac00\ub054 \uac00\ub09c \uac00\ub2a5 \uac00\ub4dd \uac00\ub974\uce68 "
+    "\uac00\ubb44 \uac00\ubc29 \uac00\uc0c1 \uac00\uc2b4 \uac00\uc6b4\ub370 \uac00\uc744",
     "\n\n".join(f"{i}) {word}" for i, word in enumerate(WORDS + WORDS, 1)),
 ]
 PHRASE_TALK = [
@@ -89,15 +93,47 @@ PHRASE_TALK = [
     "Never share your seed phrase with anyone who asks for it by mail or phone.",
     "La frase de recuperaci\u00f3n se muestra una sola vez y no se guarda en el servidor.",
     "\n".join(f"{i}. water the {word} bed" for i, word in enumerate(WORDS, 1)),
-    "\n".join("- " + word for word in WORDS[:11]), BULLETS + "\n- mango", "tags:\n" + BULLETS,
+    "\n".join(f"{i}. {word}" for i, word in enumerate(WORDS[:11], 1)), NUMBERED + "\n13. mango", "tags:\n" + BULLETS,
+    # A list without numbers or a label above it names things.
+    BULLETS,
+    "Frasa pemulihan: simpan catatan tersebut dengan aman karena tidak seorang pun dapat membantu jika hilang nanti",
+    "\u52a9\u8bb0\u8bcd\u53ea\u663e\u793a\u4e00\u6b21\uff0c\u8bf7\u6284\u5199\u5728\u7eb8\u4e0a\u5e76\u59a5\u5584\u4fdd\u7ba1\u3002",
 ]
 SECRET_ROWS = [
     "| \u015fifre | lantern |", "| item | value |\n|---|---|\n| salasana | lyhty42 |", "| **\ube44\ubc00\ubc88\ud638** | `lantern` |",
     "kata sandi | lentera", "| has\u0142o | latarnia42 |", "| \u043f\u0430\u0440\u043e\u043b\u0430 | fener |",
+    "| password | marigold |", "| passwort | laterne |", "| salasana | lyhtyPolku | muistiinpano |",
 ]
 OPEN_ROWS = [
     "| \u015fifre | kullan\u0131c\u0131 |\n|---|---|", "| has\u0142o | reset |", "| \u015fifre | <password> |", "| \u015fifre | yes |",
     "| passord | 8 |", "| field | \u015fifre |\n|---|---|",
+    # Rows of a schema or a glossary.
+    "| \u015fifre | metin | evet |", "| \ube44\ubc00\ubc88\ud638 | \uc7ac\uc124\uc815 |", "| password | text | not null |", "| password | hashed |",
+]
+# Ordinary commands. None of them passes a password.
+ORDINARY_COMMANDS = [
+    "docker run -d --name mongo -p 27017:27017 mongo:7", "docker run --name mysql -p3306:3306 mysql:8",
+    "Start mongo with docker compose -p atlas up", "Run docker login, then docker run -p 8080:80 web",
+    "Create the mysql data folder with mkdir -pv /srv/data",
+    "To zip the build, run Compress-Archive -Path dist -DestinationPath out.zip",
+    "Expand-Archive -Path out.zip -DestinationPath dist  # unzip", "7z is slow, use tar -pczf out.tgz dist",
+    "docker compose -p atlas up -d mongo", "docker run -p 127.0.0.1:5432:5432 db", "kubectl port-forward svc/mysql 3306:3306",
+    "redis-cli -h cache -p 6379", "mysql -h db -P3306 -u root -p", "docker exec -it db mysql -u root -p", "scp -P 2222 a host:/tmp",
+    "psql -h db -p 5432", "zip -r out.zip dir && cp -pr a b", "7z x backup.7z -o/tmp", "az vm open-port -p 80",
+    "oc new-app -p NAME=web", "cf push -p build/app.jar", "openssl req -newkey rsa:4096 -passout file:pw.txt",
+    "ldapsearch -x -b dc=example -W", "curl -u $USER https://example.test", "docker login ghcr.io -u me --password-stdin",
+]
+# A command where a note may well put it. V stands for a made-up value.
+PLACED_COMMANDS = [
+    "docker exec -it db mysql -uroot -pV", "kubectl exec db -- mysql -pV", "sudo -u root mysql -pV", "MYSQL_HOST=db mysql -pV",
+    "$ mysql -uroot -pV", "PS C:\\dev> sqlcmd -U sa -P V", "Connect: mysql -u a -pV", "Use `docker login -u me -p V` here",
+    'bash -c "mysql -pV"', "make build && sshpass -p V ssh h", "/usr/bin/mysql -pV", "- mysql -pV", "1. curl -u a:V x",
+    "mysql -uroot -p'$ecret-V'", "curl https://example.test/x?a=1&b=2 -u user:V",
+]
+# An element or a field that holds a value, and the stand-in that does not.
+ELEMENTS = [
+    "<password>marigold", "<token>marigold\n<user>admin", "<password>marigold<br/>x</password>",
+    "login <admin> <password>: marigold7", "<password> marigold7",
 ]
 
 
@@ -270,6 +306,22 @@ class Screening(unittest.TestCase):
             self.assertScreened(text, False)
             self.assertDelivery(text, False)
 
+    def test_ordinary_commands_stay(self):
+        for text in ORDINARY_COMMANDS:
+            if "password" not in text:
+                self.assertScreened(text, False)
+            self.assertDelivery(text, False)
+            self.assertEqual(recall.SENSITIVE.structured(text), "")
+
+    def test_placed_commands(self):
+        for command in PLACED_COMMANDS:
+            self.assertDelivery(command.replace("V", "Marigold7x"), True)
+
+    def test_elements_and_stand_ins(self):
+        for text in ELEMENTS:
+            self.assertDelivery(text, True)
+        self.assertDelivery("sshpass -p <password> ssh host", False)
+
     def test_recovery_phrases(self):
         for text in PHRASES:
             self.assertScreened(text, True)
@@ -286,24 +338,46 @@ class Screening(unittest.TestCase):
     def test_private_marks(self):
         def mark(front):
             return brain.private_mark("---\n" + front + "\n---\n\nPier colors.")
-        for front in ("tags: [work, private]", "tags:\n  - private/health", "tags:\n- a\n- confidential", "tag: '#Confidential'",
+        for front in ("tags: '#work #private'", "tags: work, private", "tags: [work, private]", "tags:\n  - private/health", "tags:\n- a\n- confidential", "tag: '#Confidential'",
                       "Tags: PRIVATE", "tags: [a,\n  private]", "isPrivate: true", "is-private: yes", "Is_Private: TRUE",
                       "confidential: true", "sensitivity: High", "Sensitivity: restricted", "privacy: confidential",
                       "access: secret", "remote_allowed: false", "remoteAllowed: no", "Remote Allowed: off"):
             with self.subTest(front=front):
                 self.assertTrue(mark(front))
-        for front in ("tags: [private-api]", "tags:\n  - work\nowner: private", "tags: [work] # not private",
+        for front in ("tags: [private equity]", "tags:\n- private equity", "tags: [private-api]", "tags:\n  - work\nowner: private", "tags: [work] # not private",
                       "tags:\nstatus: done", "is_private: false", "confidential: no", "sensitivity: low", "access: public",
                       "privacy: none", "remote_allowed: true", "private: false # for now", "title: private"):
             with self.subTest(front=front):
                 self.assertEqual(mark(front), "")
+
+    def test_long_notes_are_fast(self):
+        size = 1 << 20
+
+        def fill(unit, head="", tail=""):
+            return head + (unit * (size // len(unit) + 1))[:size - len(head) - len(tail)] + tail
+
+        # Each of these once took many seconds. The limit leaves room for a slow computer.
+        for text in (fill(" " * 4000 + "\n", "|\n"), fill(" ", "docker login -p"), fill(" ", "- a", "b"), fill("mnemonic "),
+                     fill("mysql "), fill('mysql "'), fill("; mysql -p "), fill('"', "mysql "), fill(";", "mysql"),
+                     fill("recovery phrase: "), fill("1. ", "seed phrase: "), fill("- abc\n"), fill("| \u015fifre "),
+                     fill("\n", "", "| mysql")):
+            with self.subTest(start=text[:12]):
+                start = time.perf_counter()
+                recall.NOTE_SENSITIVE.structured(text)
+                self.assertLess(time.perf_counter() - start, 5)
+        for front in (fill("status: ok\n"), fill("tags: [\n"), fill("{status:"), fill("{tags: a "), fill("- x, tags:\n", "tags:\n")):
+            with self.subTest(front=front[:12]):
+                start = time.perf_counter()
+                brain.private_mark("---\n" + front + "\n---\nx")
+                self.assertLess(time.perf_counter() - start, 5)
 
     def test_long_input_is_fast(self):
         for text in ("a" * 16000, "aB" * 8000, "a/" * 8000, "0f8fad5b-" * 1700, "abcd-" * 3200,
                      "parola" * 2600, "parola " * 2200, "漢字" * 8000, "ภาษา" * 4000, "/" * 16000,
                      "\\a" * 8000, "a" * 8000 + "/" + "b" * 7999, "mysql " * 2700, 'curl "' * 2700, "curl -u " * 2000,
                      "sshpass -e " * 1500, "seed phrase " * 1400, "seed phrase: " + "abc " * 4000, "mnemonic" + " 1" * 8000,
-                     "- abc\n" * 2700, "| \u015fifre " * 2000):
+                     "- abc\n" * 2700, "| \u015fifre " * 2000, "|\n" + " " * 4000 + "\n" + " " * 12000, "docker login -p" + " " * 16000,
+                     '"' * 16000, "; mysql -p " * 1500, "|" * 16000, "1. " * 5400):
             text = text[:16000]
             for check in (recall.suppressed, evidence.unlisted, evidence.constraints, agent_lookup.routine):
                 with self.subTest(start=text[:8], check=check.__name__):
