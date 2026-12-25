@@ -39,6 +39,39 @@ def enabled(home,project):
     return settings(home,project).get("status","active") == "active"
 
 
+def _rows(home, project):
+    """This project's row and the other active ones. Hooks share through this, so damage means nothing is shared."""
+    try:
+        data = automation.read(path(home), {})
+        key = project.casefold()
+        rows = {k: v for k, v in data.items() if isinstance(v, dict) and isinstance(v.get("project"), str)}
+    except (OSError, ValueError, AttributeError, RecursionError):
+        return {}, []
+    return rows.get(key, {}), [v for k, v in rows.items() if k != key and v.get("status", "active") == "active"]
+
+
+def siblings(home, project):
+    """The other projects of this project's group. Both sides must be active."""
+    own, others = _rows(home, project)
+    group = own.get("group")
+    if not isinstance(group, str) or own.get("status", "active") != "active":
+        return []
+    return sorted((v["project"] for v in others if str(v.get("group", "")).casefold() == group.casefold()),
+                  key=str.casefold)[:8]
+
+
+def open_titles(home, project):
+    """Projects outside the group that let others learn the titles of their notes."""
+    shared = {name.casefold() for name in siblings(home, project)}
+    return sorted((v["project"] for v in _rows(home, project)[1]
+                   if v.get("titles") == "shared" and v["project"].casefold() not in shared), key=str.casefold)
+
+
+def titles_shared(home, project):
+    own = _rows(home, project)[0]
+    return own.get("titles") == "shared" and own.get("status", "active") == "active"
+
+
 def roots(home, project):
     return [Path(k) for k, v in automation.routes(home).items() if v.casefold()==project.casefold()]
 
@@ -73,6 +106,10 @@ def register(commands):
     p.add_argument("--status",choices=("active","paused","archived"))
     p.add_argument("--rules",type=Path)
     p.add_argument("--clear-rules",action="store_true")
+    group=p.add_mutually_exclusive_group()
+    group.add_argument("--group",type=_name,help="Share notes with the other projects of this group.")
+    group.add_argument("--no-group",action="store_true")
+    p.add_argument("--titles",choices=("shared","hidden"),help="Whether other projects may learn the titles of these notes.")
     p.add_argument("--library",type=_name)
     p.add_argument("--path",help="Explicit relative folder in the snapshot, or . for the entire collection.")
     p.add_argument("--cwd",type=Path,default=Path.cwd())
@@ -111,6 +148,18 @@ def run(root,args):
             row["status"]=args.status
         if args.clear_rules:
             row.pop("rules",None)
+        if args.group:
+            if not args.approve:
+                raise ValueError("Review what the group will share before passing --approve.")
+            row["group"]=args.group
+        if args.no_group:
+            row.pop("group",None)
+        if args.titles=="shared":
+            if not args.approve:
+                raise ValueError("Review which titles other projects may see before passing --approve.")
+            row["titles"]="shared"
+        if args.titles=="hidden":
+            row.pop("titles",None)
         if args.rules:
             if not args.approve or args.rules.suffix.lower()!=".md":
                 raise ValueError("Review and approve a Markdown guide with --approve.")
@@ -140,6 +189,8 @@ def run(root,args):
         registry[key]=row
         automation.write(storage,registry)
     result=dict(row,folders=[str(r) for r in roots(home,project)])
+    if "group" in row:
+        result["shares_with"]=siblings(home,project)
     if enabled(home,project):
         result["catalog"]=catalog(home,project)
     print(json.dumps(result,indent=2))

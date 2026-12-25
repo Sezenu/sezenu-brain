@@ -4,6 +4,7 @@ from bisect import bisect_left
 from collections import Counter
 from dataclasses import replace
 import hashlib
+from itertools import zip_longest
 import os
 import json
 from pathlib import Path
@@ -717,22 +718,26 @@ def _policy(key):
     return hashlib.blake2b(parts.encode(), key=key, digest_size=32, person=b"policy").hexdigest()
 
 
-def screened(root, project, pool):
+def screened(root, project, pool, until=None):
     """The notes that pass. Every prompt reads them all, so a pass is remembered until the note or a rule changes.
 
     Only a keyed hash of each passed note is kept, never its text. A withheld note is checked again each time.
+    Past the time in until, a note that was not checked yet stays out.
     """
     import automation
     import owner
     home = root.parent
+
+    def passes(note):
+        return (until is None or time.monotonic() < until) and _safe(note)
     try:
         if not automation.state(home).is_dir():
-            return [n for n in pool if _safe(n)]
+            return [n for n in pool if passes(n)]
         path = automation.state(home) / ("screened-" + automation.key(project) + ".json")
         key = owner.local_key(home)
         policy = _policy(key) if len(key) == 32 else ""
         if not policy:
-            return [n for n in pool if _safe(n)]
+            return [n for n in pool if passes(n)]
         try:
             stored = automation.read(path, {})
             known = set(stored["passed"]) if stored.get("policy") == policy else set()
@@ -740,7 +745,7 @@ def screened(root, project, pool):
             path.unlink(missing_ok=True)  # Damaged. The next lines make a new one.
             known = set()
     except (OSError, ValueError):
-        return [n for n in pool if _safe(n)]
+        return [n for n in pool if passes(n)]
     result, passed = [], set()
 
     def save(kept):
@@ -753,7 +758,7 @@ def screened(root, project, pool):
     for note in pool:
         text = json.dumps([note.source, note.title, note.body, note.properties, note.private])
         tag = hashlib.blake2b(text.encode(), key=key, digest_size=12, person=b"screened").hexdigest()
-        if tag in known or _safe(note):
+        if tag in known or passes(note):
             result.append(note)
             passed.add(tag)
         if time.monotonic() > due:
@@ -765,16 +770,20 @@ def screened(root, project, pool):
     return result
 
 
-def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None, owner=False):
+def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None, owner=False, until=None):
     folder = brain.project_folder(root, project)
-    pool = list(brain.notes(root, folder)) if folder.is_dir() else []
+    pool = []
+    for note in brain.notes(root, folder) if folder.is_dir() else ():
+        if until is not None and time.monotonic() > until:
+            return []  # Half a project could bring back a note that the other half replaces.
+        pool.append(note)
     if owner:
         pool.extend(brain.owner_notes(root))
     pool = brain.current_notes(sorted(pool, key=lambda n: -n.created))
     active = {n.source for n in brain.tasks(pool) if n.status == "open"}
     pool = [n for n in pool if n.kind != "completion" and (n.kind != "task" or n.source in active)]
     if history:
-        return screened(root, project, pool)
+        return screened(root, project, pool, until)
     handoffs = [n for n in pool if n.kind == "handoff"]
     # A withheld handoff must not hide the ones before it. Say that a newer one exists.
     shown = next((n for n in handoffs if _safe(n)), None)
@@ -790,6 +799,122 @@ def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None
     return result
 
 
+def _peers(root, project, kind="siblings"):
+    """Without a registry nothing is shared, and the module that reads it is not even loaded."""
+    if not (root.parent / ".sezenu-state" / "workspaces.json").is_file():
+        return []
+    import workspaces
+    return getattr(workspaces, kind)(root.parent, project)
+
+
+def _others(brain, root, names, seconds):
+    """Notes of other projects. Replacements, tasks and screening are settled inside each one.
+
+    Large projects must not use up the time of a hook. What is not read in time stays out, and the next call gets further.
+    """
+    until = time.monotonic() + seconds
+    found = []
+    for name in names:
+        try:
+            # The line that names a replaced note is for its own project.
+            found.extend(replace(n, body=_REPLACES.sub("", n.body))
+                         for n in eligible_notes(brain, root, name, history=True, until=until))
+        except (OSError, ValueError):
+            pass  # One unreadable project must not hide the others.
+    return found
+
+
+def shared_notes(brain, root, project, seconds=8):
+    """Notes of the projects in the same group."""
+    return _others(brain, root, _peers(root, project), seconds)
+
+
+def alongside(own, others, query, root, info):
+    """Add the group's best matches to this project's own. Ranked apart, they cannot hide one of its notes."""
+    import evidence
+    import retrieval
+    found = [row[:3] for row in retrieval.search(others, query, root=root, strict=True, limit=12)]
+    theirs, more = evidence.select(others, query, found)
+    if not own or not theirs:
+        return own or theirs, info if own else more
+    if info.get("opposed"):
+        return own + theirs, info
+    lead = more["strong"] and not info.get("strong")
+    pairs = zip_longest(theirs, own) if lead else zip_longest(own, theirs)
+    return [row for pair in pairs for row in pair if row], {**info, "strong": lead or info.get("strong", False)}
+
+
+def shared_handoffs(brain, root, project):
+    """Start lines: the newest safe handoff of up to two projects of the group, shortened."""
+    found = []
+    for sibling in _peers(root, project):
+        try:
+            folder = brain.project_folder(root, sibling)
+            # Saved handoffs carry their time in the name. A start has no time to read whole projects.
+            newest = sorted((p.name for p in folder.glob("Handoff *.md")), reverse=True)[:5]
+            pool = brain.notes(root, folder, include=lambda p: p.name in newest) if newest else []
+            handoffs = sorted((n for n in pool if n.kind == "handoff"), key=lambda n: -n.created)
+            note = next((n for n in handoffs if _safe(n)), None)
+        except (OSError, ValueError):
+            continue
+        if note:
+            found.append((note, sibling, "" if note is handoffs[0] else "Not the latest · "))
+    lines = []
+    for note, sibling, older in sorted(found, key=lambda row: -row[0].created)[:2]:
+        body = _clean(note.body)
+        body = brain.unclaimed(note, body if len(body) <= 300 else body[:145] + " … " + body[-145:])
+        label = brain.unclaimed(note, _clean(f"From {sibling} · {older}{note.title}"))[:70]
+        row = [brain.label(note), label, body, (brain.timestamp(note) or "")[:10], _clean(note.source)]
+        lines.append(json.dumps(row, ensure_ascii=False))
+    return lines
+
+
+def with_shared(start, lines):
+    """Handoffs of the group follow this project's own. They have their own room, so none of its notes leaves."""
+    if not lines:
+        return start
+    rows = start.split("\n") if start else [HEADER]
+    at = 1
+    while at < len(rows) and rows[at].startswith('["handoff '):
+        at += 1
+    rows[at:at] = lines
+    return "\n".join(rows)
+
+
+def topic_hits(terms, *texts):
+    """The distinct topic terms of a query that these texts hold."""
+    import lexical
+    words = Counter(lexical._tokens(" ".join(texts)))
+    return {term for term, _ in lexical._matches(terms, words).values()}
+
+
+def heading(note):
+    """The title of a note with its aliases."""
+    import lexical
+    return " ".join((next(lexical._passages(note)), *note.search_aliases))
+
+
+def elsewhere(brain, root, project, query, best=0, seen=(), seconds=8):
+    """Up to two source paths of notes in other projects that share their titles. Never any of their text."""
+    import lexical
+    terms = lexical.topic_terms(query)
+    pool = _others(brain, root, _peers(root, project, "open_titles"), seconds) if len(terms) > 1 else []
+    found = []
+    for _, note, passage in lexical.rank(pool, query, strict=True, root=root, limit=12):
+        head = topic_hits(terms, heading(note))
+        full = head | topic_hits(terms, passage)
+        if len(full) <= best or not (len(head) >= 2 or len(full) >= 3 and len(full) >= .6 * len(terms)):
+            continue
+        if seen:
+            from agent_lookup import passage_key
+            if passage_key(note.source, "elsewhere") in seen:
+                continue
+        found.append(_clean(note.source))
+        if len(found) == 2:
+            break
+    return found
+
+
 def _records(brain, root, project, event, query, focus, translator, excerpts, snapshot, stats, own=None):
     pool = eligible_notes(brain, root, project, history=bool(query), own=own, wanted=None if query else set(focus),
                           owner=event == "UserPromptSubmit")
@@ -798,22 +923,26 @@ def _records(brain, root, project, event, query, focus, translator, excerpts, sn
             pool.extend(brain.library_notes(root, project, query))
         except (OSError,ValueError):
             pass
+    others = shared_notes(brain, root, project, 2) if query and event == "UserPromptSubmit" else []
     if snapshot is not None:
-        for n in pool:
+        for n in pool + others:
             snapshot.update(json.dumps([n.source, n.title, n.body, n.kind], ensure_ascii=False).encode())
     startup = event == "SessionStart"
     if query:
         import retrieval
-        if stats is not None and not pool:
+        if stats is not None and not pool and not others:
             from vault_library import mounts
             stats["empty"] = not mounts(root.parent, project)
         matches = retrieval.search(pool, query, root=root, strict=True,
                                    limit=2 if event == "SubagentStart" else 12,
                                    translator=translator)
-        ranked = [item[:3] for item in matches]
+        ranked, info = [item[:3] for item in matches], {}
         if stats is not None and event == "UserPromptSubmit":
             import evidence
             ranked, info = evidence.select(pool, query, ranked)
+        if others:
+            ranked, info = alongside(ranked, others, query, root, info)
+        if stats is not None and event == "UserPromptSubmit":
             stats.update(info, original=sum("Original" in m[3] for m in matches),
                          translated=sum("English" in m[3] for m in matches),
                          passages={_clean(n.source): _clean(part) for _, n, part in ranked})

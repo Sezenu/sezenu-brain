@@ -409,6 +409,7 @@ def known(home, root, args):
     if integrations.recall_mode(home, project) in ("balanced", "economy", "thorough"):
         start = recall.build(brain, project, "SessionStart", {}, budget=max(128, min(3166, int(settings["start"]))),
                              workspace=home)
+        start = recall.with_shared(start, recall.shared_handoffs(brain, root, project))
         start = recall.with_owner(start, recall.owner_block(brain, root, int(settings["owner"])))
     else:
         start = "Automatic recall is off for this project."
@@ -424,6 +425,12 @@ def known(home, root, args):
         ("Recent deliveries", [f"{when} {event}: {', '.join(sources)}"
                                for when, event, sources in reversed(_rows(_log(home, project)))]),
     ]
+    import workspaces
+    shares, visible = workspaces.siblings(home, project), workspaces.titles_shared(home, project)
+    if shares or visible:
+        sections.append(("Other projects", [
+            "Shares notes with: " + (", ".join(shares) or "no project"),
+            "Other projects can see the titles of these notes: " + ("yes" if visible else "no")]))
     for title, lines in sections:
         print(f"\n## {title}\n")
         print("\n".join(lines) or "Nothing.")

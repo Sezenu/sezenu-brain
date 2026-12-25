@@ -24,6 +24,27 @@ python brain.py workspace list
 
 Only approve a guide you have inspected. A content change, a different mapping or a newly nested repository invalidates the guide. Reapprove the reviewed version or use --clear-rules. The working directory resolves to the nearest linked ancestor, stopping at a nested repository. Use separate project names for unrelated work. Linking two directories to Channel shares Channel's project memory. Mark a project paused or archived with `workspace set --project Channel --status paused` to suspend automatic hook routing. Restore --status active to resume. Direct local commands remain available.
 
+## Share notes between projects
+
+A product with several repositories can stay several projects and still read each other's notes. Put each of them in one group. The name is lowercase.
+
+```sh
+python brain.py workspace set --project shop-api --group shop --approve
+python brain.py workspace set --project shop-web --group shop --approve
+python brain.py workspace set --project shop-web --no-group
+```
+
+Projects of one group, at most eight besides your own, share their notes in prompt recall, lookups, `recall-detail` and `search --project`. Your own project's matches are ranked apart, so a note of the group stands beside them and never replaces the best one. A session start adds the newest handoff of up to two of the projects, marked `From shop-web`. Replaced notes, closed tasks and private notes stay out as before. Not shared are their mounted libraries, their other notes at a session start, helper starts and anything through MCP. Both projects must be active. A prompt spends at most about two seconds on the group, so a very large project may join only after a few prompts. `workspace show` lists `shares_with`.
+
+A project can also let other projects learn that it holds an answer. This is off until you approve it on the project that owns the notes.
+
+```sh
+python brain.py workspace set --project ledger --titles shared --approve
+python brain.py workspace set --project ledger --titles hidden
+```
+
+A lookup elsewhere may then name up to two of its note paths, which include the titles, never their text. The prompt hook does so only when it found nothing and requests no lookup. In Balanced a session gets the same path once in ten minutes. Private and withheld notes are never named. Review the titles before you approve: a title alone can say a lot. `known --project NAME` shows both settings.
+
 ## Copy an existing notebook without replacing it
 
 1. Stop writers. Use a dedicated offline copy of a trusted Markdown folder. Back up all attachments and the original application separately. Do not connect a second set of hooks to a live project during the trial.

@@ -93,6 +93,8 @@ Keep a backup. Initialize an empty vault and copy selected UTF-8 or UTF-16 Markd
 
 Open your installed workspace in a terminal, then run `python brain.py context --project "Newsletter"`. Review the results and share only the relevant lines with the assistant in the other project. A project name is a search filter, not an access control boundary. Keep unrelated clients in separate private vaults. The default installation never changes other repositories or silently connects every project.
 
+For repositories of one product you can [let a group of projects share notes](WORKSPACES.md#share-notes-between-projects), or let a project show only the titles of its notes to the others.
+
 ## When a decision changes
 
 Save the new decision with `--replaces` and the old note's exact path, and state the reason. The old file stays as history. Saving a decision also names up to two current decisions on a similar topic. To mark one as replaced afterwards, use `supersede`.

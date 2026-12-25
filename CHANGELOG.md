@@ -8,6 +8,12 @@
 - The assistant may skip a lookup that needs nothing from earlier work, such as small talk or a general question. Skipping it is silent. Only a prompt that names the past in English still insists.
 - A match that rests on words inside a quote alone comes last and no longer starts a conflict warning.
 
+**Projects**
+
+- Projects of one group can read each other's notes, with `workspace set --project NAME --group GROUP --approve`. A session start adds the newest handoff of up to two of them.
+- A project can let others learn the titles of its notes, with `--titles shared --approve`. A lookup, or a prompt that found nothing, then names up to two paths, never their text.
+- Both are off until you set them. Without them nothing changes.
+
 **Privacy**
 
 - Notes with a password on a command line, such as `sshpass -p`, `docker login -p` or `curl -u name:value`, are withheld. So are wallet recovery phrases and table rows with a secret word in one of the added languages beside a value. Variables and stand-ins such as `<password>` pass.
