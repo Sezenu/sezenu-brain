@@ -26,7 +26,7 @@ After setup, hooks deliver the notes and ask your agent to save. You work as usu
 - **Learns from your corrections.** When you say no and pick something else, the agent is asked to save what it proposed, what you chose and the words you typed.
 - **Knows you in every project.** Facts about you live in `Brain/Owner/` and open each session. Everything else stays in its project.
 - **Says who said it.** `quotes the owner` means that the quoted words, in that order, are in a prompt you typed in that session, or that you marked your own file in `Brain/Owner/` with `Said: owner`. The agent writes the rest of its note. An agent's summary never replaces a note that quotes you.
-- **Finds notes in other languages.** If the first search finds nothing, the hook can ask your agent for an English lookup. No extra model is needed.
+- **Finds notes in other languages.** If the first search finds nothing or only a weak match, the hook asks your agent for an English lookup. No extra model is needed.
 - **Belongs to you.** Plain Markdown files, readable in any editor or in [Obsidian](docs/OBSIDIAN.md). Change agents and keep the memory.
 
 ![A correction is saved with the exact words. A session in another project starts with it.](assets/correction.gif)

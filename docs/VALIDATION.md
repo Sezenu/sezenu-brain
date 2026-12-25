@@ -2,6 +2,16 @@
 
 Each entry describes its own release. 3.0 removed several features that older entries measured, with their scripts and guides.
 
+## 3.1.0
+
+Private notes of one real notebook, about 440 files, served as the test material on one Windows computer. Questions in the owner's language, which is not English, were written by an assistant that did not know the search. It also wrote the English phrases, so no live translation is measured. Two sets were used for tuning. On a third set, used once after the rule was fixed, the right note reached the assistant for 27 of 38 questions, against 16 in 3.0.0. The hook alone delivered it for 10, against 11: the gain comes from asking for the lookup, which costs a tool call.
+
+Twelve live Claude Code 2.1.354 turns with an earlier build of this change ran one lookup for each of the five questions about past work that carried a request, and skipped all six requests in small talk and general questions. One question carried no request.
+
+Old and new code delivered the same text for 230 prompts and helper starts before the lookup rule changed, with withheld notes planted beside the right ones. On 2,985 real files the new screening withheld one more, which carried `remote_allowed: false`. Median processor time per prompt fell from 2.9 to 1.3 seconds with 331 project notes and from 1.4 to 0.8 in a small project.
+
+No live Codex session, native Linux or macOS run is claimed for this version. Screening is a heuristic, checked only on the examples in the tests.
+
 ## 3.0.0
 
 Windows checks with Python 3.12 ran the developer suite twice, the second time with real processes: each run had 304 tests, 2 skipped, none failed. The release package installed a fresh disposable workspace and updated one built from the 2.5.1 tag. In both, local hook events and commands saved a quoted choice about the owner, marked as cut from inside its sentence, showed it at the next start as a note that quotes the owner, listed it with `known` and removed it with `forget`.
