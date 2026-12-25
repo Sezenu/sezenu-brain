@@ -361,7 +361,6 @@ def _select(pool, query, ranked, limit=3):
         and (lead.hits == terms or (anchor and not quantities(query)))
         and all(c.hits != terms and c.row[0] < .8 * lead.row[0] for c in items)
     )
-    stats["spoken"] = lead.spoken
     chosen = [lead]
     if conflicts and limit > 1:
         chosen.append(conflicts[0])

@@ -211,7 +211,7 @@ class AgentSearch(unittest.TestCase):
         context = self.hook(prompt="Quelle heure est-il à Lima ?", session="thorough")
         self.assertNotIn(agent_lookup.SKIP, context["hookSpecificOutput"]["additionalContext"])
 
-    def test_a_match_in_quoted_speech_alone_still_asks(self):
+    def test_a_weak_match_in_another_language_still_asks(self):
         folder = self.home / "Brain/Owner"
         folder.mkdir(exist_ok=True)
         (folder / "Maps.md").write_text(
@@ -226,8 +226,9 @@ class AgentSearch(unittest.TestCase):
         answer = json.loads(self.cli("agent-search", "--ticket", ticket, "--project", "Atlas", "--english", "bicycle shed locks"))
         # The doubtful note takes no place from the ones that the search finds.
         self.assertEqual({row["title"] for row in answer["results"]}, {"Bicycle shed", "Bicycle locks"})
-        # A word outside the quote is evidence, also in another language.
-        self.assertNotIn("agent-search", str(self.hook(prompt="creo que maps es una cosa", session="named")))
+        # A match of every word is an answer, and so is any match of an English prompt.
+        self.assertNotIn("agent-search", str(self.hook(prompt="¿Bicycle shed?", session="full")))
+        self.assertNotIn("agent-search", str(self.hook(prompt="Move the bicycles to the north wall", session="english")))
 
     def test_best_match_is_shortened_rather_than_replaced(self):
         best = ["decision", "Moved tile storage", "Map tiles moved to RocksDB. " + "The old engine was slow. " * 8,

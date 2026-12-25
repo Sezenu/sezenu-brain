@@ -38,8 +38,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(spoken(plain, {"amber", "release"}))
         result, stats = select([said, plain], "amber release", rows((1, said), (.4, plain)), 2)
         self.assertEqual([plain, said], [r[1] for r in result])
-        self.assertEqual((0, False), (stats["conflicts"], stats["spoken"]))
-        self.assertTrue(select([said], "amber release", rows((1, said)), 2)[1]["spoken"])
+        self.assertEqual(0, stats["conflicts"])
 
     def test_conflict_beats_duplicate_and_blocks_shortcut(self):
         a = note("Policy", "Allow amber release")
