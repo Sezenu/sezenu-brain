@@ -351,12 +351,14 @@ def _select(pool, query, ranked, limit=3):
         stats["conflicts"] = 1
     # Mixed-language questions can contain distinctive, verbatim technical phrases.
     # Keep single-name hits, ties, measurements and policy questions on the cautious path.
-    anchor = len(lead.hits) >= 2 and not query.isascii()
+    # In an unlisted language with Latin letters its own everyday words can be plain ASCII too.
+    other_script = any(c.isalpha() and not c.isascii() and not unicodedata.name(c, "").startswith("LATIN") for c in query)
+    anchor = len(lead.hits) >= 2 and not query.isascii() and (other_script or not unlisted(query))
     anchor = anchor and len(lead.hits) / len(terms) >= .30
     anchor = anchor and all(w.isascii() for w in lead.hits)
     anchor = anchor and all(len(c.hits) < len(lead.hits) for c in items)
     stats["strong"] = (
-        len(terms) >= 2 and not named and not re.search(r"\d", query)
+        len(terms) >= 2 and not named and not lead.spoken and not re.search(r"\d", query)
         and not constraints(query)[2] and not lead.negated and not conflicts
         and (lead.hits == terms or (anchor and not quantities(query)))
         and all(c.hits != terms and c.row[0] < .8 * lead.row[0] for c in items)
