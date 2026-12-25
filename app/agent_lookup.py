@@ -234,7 +234,7 @@ _COMMAND = re.compile(r"\s*(?:(?:please|now|also|then|ok|okay|next)\W+)*(?:add|a
 _OTHER = re.compile(r"\b(?:de|del|der|die|das|den|dem|des|und|beim|im|vom|zum|zur|les|le|la|du|une|et|dans|pour|el|los|las|para|con|"
                     r"en|il|lo|gli|dei|della|per|het|een|van|voor|os|um|uma|na|no|do|da|dos)\b")
 _PAST = re.compile(r"\b(?:recall|remember|previous(?:ly)?|decided?|earlier|agreed?|chose|chosen|discussed|settled|"
-                   r"left off|last time|usual|as before|convention)\b", re.I)
+                   r"left off|last time|usual|as before|convention|did (?:we|i)|have we)\b", re.I)
 _QUESTION = re.compile("[?？؟]")
 
 
