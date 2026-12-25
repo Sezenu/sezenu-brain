@@ -43,6 +43,51 @@ class RecallTests(unittest.TestCase):
         for item in ("Short answers", "Old task", "examplevalue", "Personal material", "Wrong project", "\u202e", "\x1b"):
             self.assertNotIn(item, result)
 
+    def test_a_passed_note_is_remembered_until_it_or_a_rule_changes(self):
+        state = self.home / ".sezenu-state"
+        self.save("Palette", "Ocean palette uses cobalt")
+        held = self.save("Palette key", "Ocean palette api_key = examplevalue")
+
+        def ask():
+            return self.build("UserPromptSubmit", "Which ocean palette?")
+        first = ask()
+        self.assertIn("cobalt", first)
+        self.assertNotIn("examplevalue", first)
+        self.assertFalse(state.exists())  # A notebook without local state gets none.
+        state.mkdir()
+        self.assertEqual(ask(), first)
+        path, = state.glob("screened-*.json")
+        saved = path.read_text(encoding="utf-8")
+        self.assertEqual(len(json.loads(saved)["passed"]), 1)
+        for text in ("cobalt", "Palette", "examplevalue"):
+            self.assertNotIn(text, saved)
+        checked, original = [], recall._safe
+        with patch.object(recall, "_safe", side_effect=lambda n: checked.append(n.source) or original(n)):
+            self.assertEqual(ask(), first)
+            self.assertEqual(checked, [held])
+            note = self.root / "Projects/Map/Palette.md"
+            text = note.read_text(encoding="utf-8")
+            note.write_text(text + "password: swordfish7\n", encoding="utf-8")
+            self.assertFalse(ask())
+            note.write_text("---\nvisibility: private\n---\n" + text, encoding="utf-8")
+            self.assertFalse(ask())
+            note.write_text(text, encoding="utf-8")
+        for damaged in ("{", "[]", '{"policy": 1}'):
+            path.write_text(damaged, encoding="utf-8")
+            self.assertEqual(ask(), first)
+            self.assertEqual(len(json.loads(path.read_text(encoding="utf-8"))["passed"]), 1)
+        with patch.object(recall, "_PRIVATE_TERMS", ("cobalt",)):
+            self.assertFalse(ask())
+        with patch.object(recall, "_policy", return_value="a newer rule"), patch.object(recall, "_safe", return_value=False):
+            self.assertFalse(ask())
+
+    def test_a_note_that_grew_after_it_was_listed_is_read_in_full(self):
+        path = self.root / self.save("Palette", "Ocean")
+        info = path.lstat()
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write("cobalt " * 2000 + "end")
+        self.assertTrue(brain.read_note(self.root, path, info=info).body.endswith("cobalt end"))
+
     def test_suppression_before_io(self):
         with patch.object(brain, "open_vault", side_effect=AssertionError):
             for prompt in ("[NO-MEMORY]", "sin memoria", "sans mémoire", "ohne Speicher", "não guarde", "密码", "パスワード", "don't remember", "non memorizzare", "nie zapisuj",

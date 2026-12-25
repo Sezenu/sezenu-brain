@@ -7,6 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import brain
 
@@ -80,7 +81,7 @@ class AdapterTests(unittest.TestCase):
             return {p: p.stat().st_mtime_ns for p in self.home.rglob("*")
                     if "hook-runs" not in p.parts and p.name != ".sezenu-state"
                     and p.suffix != ".quotes" and p.name != "quote.key"  # Keyed hashes, no text.
-                    and not p.name.startswith("delivered-")}  # Source paths and dates.
+                    and not p.name.startswith(("delivered-", "screened-"))}  # Source paths and dates, keyed hashes.
         before = snapshot()
         event = "UserPromptSubmit"
         result = self.hook(event, prompt="What did we choose for the ocean palette?")
@@ -94,7 +95,18 @@ class AdapterTests(unittest.TestCase):
         self.assertFalse(self.hook("SubagentStart", agent_type="reviewer"))
         self.assertFalse(self.hook("PreCompact"))
         self.assertTrue(all(f.stat().st_size == 0 for f in (self.home / ".sezenu-state").rglob("*")
-                            if f.is_file() and f.name != "quote.key" and not f.name.startswith("delivered-")))
+                            if f.is_file() and f.name != "quote.key"
+                            and not f.name.startswith(("delivered-", "screened-"))))
+
+    def test_only_a_local_model_gets_its_own_process(self):
+        import integrations
+        policy = self.home / ".sezenu-state/policy-map.json"
+        policy.parent.mkdir(exist_ok=True)
+        with patch.object(integrations, "HERE", self.home):
+            self.assertFalse(integrations.local_model())
+            for text, expected in (('{"translator": null}', False), ('{"translator": "C:/models/small.gguf"}', True), ("{", True)):
+                policy.write_text(text, encoding="utf-8")
+                self.assertEqual(integrations.local_model(), expected)
 
     def test_fail_open(self):
         self.assertFalse(self.hook("Stop"))

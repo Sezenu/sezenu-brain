@@ -414,6 +414,52 @@ def owner_block(brain, root, limit, sources=None):
     return "\n".join(lines) if len(lines) > 1 else ""
 
 
+def _policy():
+    """Changes with anything that decides whether a note passes."""
+    compat = Path(__file__).with_name(".privacy-compat.json")
+    parts = (Path(__file__).read_bytes(), compat.read_bytes() if compat.is_file() else b"",
+             repr((_PRIVATE_TERMS, unicodedata.unidata_version)).encode())
+    return hashlib.sha256(b"\0".join(hashlib.sha256(part).digest() for part in parts)).hexdigest()
+
+
+def screened(root, project, pool):
+    """The notes that pass. Every prompt reads them all, so a pass is remembered until the note or a rule changes.
+
+    Only a keyed hash of each passed note is kept, never its text. A withheld note is checked again each time.
+    """
+    import automation
+    import owner
+    home = root.parent
+    try:
+        if not automation.state(home).is_dir():
+            return [n for n in pool if _safe(n)]
+        path = automation.state(home) / ("screened-" + automation.key(project) + ".json")
+        key, policy = owner.local_key(home), _policy()
+        try:
+            stored = automation.read(path, {})
+            known = set(stored["passed"]) if stored.get("policy") == policy else set()
+        except (ValueError, KeyError, TypeError, AttributeError):
+            path.unlink(missing_ok=True)  # Damaged. The next lines make a new one.
+            known = set()
+    except (OSError, ValueError):
+        return [n for n in pool if _safe(n)]
+    result, passed = [], set()
+    for note in pool:
+        text = json.dumps([note.source, note.title, note.body, note.properties, note.private])
+        tag = hashlib.blake2b(text.encode(), key=key, digest_size=12, person=b"screened").hexdigest()
+        if tag in known or _safe(note):
+            result.append(note)
+            passed.add(tag)
+    if not passed <= known:
+        # A helper reads fewer notes than a prompt. Drop old hashes only when they pile up.
+        kept = passed | known if len(known) <= 2 * len(passed) + 200 else passed
+        try:
+            automation.write(path, {"policy": policy, "passed": sorted(kept)})
+        except (OSError, ValueError):
+            pass  # Another session wrote first, or the list is too long. Only speed is lost.
+    return result
+
+
 def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None, owner=False):
     folder = brain.project_folder(root, project)
     pool = list(brain.notes(root, folder)) if folder.is_dir() else []
@@ -423,7 +469,7 @@ def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None
     active = {n.source for n in brain.tasks(pool) if n.status == "open"}
     pool = [n for n in pool if n.kind != "completion" and (n.kind != "task" or n.source in active)]
     if history:
-        return [n for n in pool if _safe(n)]
+        return screened(root, project, pool)
     handoffs = [n for n in pool if n.kind == "handoff"]
     # A withheld handoff must not hide the ones before it. Say that a newer one exists.
     shown = next((n for n in handoffs if _safe(n)), None)

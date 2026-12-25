@@ -49,10 +49,10 @@ def filename(title):
     return stem
 
 
-def blocked(path):
+def blocked(path, info=None):
     """Catch symlinks, Windows junctions and other reparse points."""
     try:
-        info = path.lstat()
+        info = info or path.lstat()
     except FileNotFoundError:
         return False
     attrs = getattr(info, "st_file_attributes", 0)
@@ -499,12 +499,15 @@ def owner_notes(root, include=None):
     return notes(root, root / "Owner", include=include)
 
 
-def read_note(root, path, audit=None):
-    info = path.lstat()
+def read_note(root, path, audit=None, info=None):
+    info = info or path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_BYTES:
         return None
     with path.open("rb") as stream:
-        data = stream.read(MAX_BYTES + 1)
+        # A read of a fixed size reserves all of it, for every note on every prompt.
+        data = stream.read(info.st_size + 1)
+        if len(data) > info.st_size:  # The note grew since it was listed.
+            data += stream.read(MAX_BYTES + 1 - len(data))
     if len(data) > MAX_BYTES:
         return None
     text = decode(data)
@@ -600,10 +603,11 @@ def notes(root, folder, audit=None, include=None):
         if path.name.startswith("."):
             continue
         try:
-            if blocked(path):
+            info = path.lstat()
+            if blocked(path, info):
                 skip(path)
                 continue
-            if path.is_dir():
+            if stat.S_ISDIR(info.st_mode):
                 if audit is not None and folder == root / "Projects":
                     audit.projects.add(path.name)
                 yield from notes(root, path, audit, include)
@@ -612,7 +616,7 @@ def notes(root, folder, audit=None, include=None):
                     continue
                 if include and not include(path):
                     continue
-                note = read_note(root, path, audit)
+                note = read_note(root, path, audit, info)
                 if note is None:
                     skip(path)
                 elif path != root / "Brain.md" and not (

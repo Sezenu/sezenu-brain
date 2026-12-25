@@ -46,7 +46,7 @@ def _runs(words):
     return [" ".join(words[i:i + 3]) for i in range(len(words) - 2)]
 
 
-def _key(home):
+def local_key(home):
     path = brain.check(automation.state(home) / "quote.key")
     if not path.is_file():
         path.parent.mkdir(mode=0o700, exist_ok=True)
@@ -59,7 +59,7 @@ def _key(home):
 
 
 def _tags(home, runs):
-    key = _key(home)
+    key = local_key(home)
     return [hmac.new(key, run.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()[:16] for run in runs]
 
 
