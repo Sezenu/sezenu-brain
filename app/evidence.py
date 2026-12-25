@@ -196,6 +196,19 @@ def compatible(original, rewrite):
     return before[:3] == after[:3] and (not before[3] or before[3] == after[3])
 
 
+# What someone said, quoted in a note. Its everyday words match everyday words of any prompt in that language.
+_SPEECH = re.compile(r"\b(?:owner's words|reported words, not verified):[ \t]*\"[^\n]*", re.I)
+
+
+def spoken(note, terms):
+    """Whether a match rests on quoted speech alone: nothing in the title, aliases or other text shares a word."""
+    body, found = _SPEECH.subn(" ", note.body[:65536])
+    if not found:
+        return False
+    words = lexical.topic_terms(" ".join((note.title, *getattr(note, "search_aliases", ()), body)))
+    return not lexical._matches(terms, dict.fromkeys(words, 1))
+
+
 @dataclass
 class _Candidate:
     row: tuple
@@ -204,6 +217,7 @@ class _Candidate:
     negated: bool
     linked: bool = False
     weight: float = 0.
+    spoken: bool = False
 
 
 def _candidate(row, terms, ids, linked=False):
@@ -247,7 +261,7 @@ def _neighbors(pool, lead, terms, ids, seen):
 
 
 def _opposed(left, right):
-    if left.negated == right.negated or not left.hits & right.hits:
+    if left.negated == right.negated or left.spoken or right.spoken or not left.hits & right.hits:
         return False
     a, b = left.row[1], right.row[1]
     if a.kind not in ("decision", "preference") or b.kind not in ("decision", "preference"):
@@ -315,7 +329,8 @@ def _select(pool, query, ranked, limit=3):
         age = (newest - note.created) / 86400
         decay = .12 * age / (age + 90) if note.kind == "decision" else 0.
         item.weight = score * (1 - decay)
-    items.sort(key=lambda c: -c.weight)
+        item.spoken = spoken(note, terms)
+    items.sort(key=lambda c: (c.spoken, -c.weight))
     lead = items.pop(0)
     if len(lead.hits) >= min(2, len(terms)):
         for item in _neighbors(eligible.values(), lead, terms, ids, seen):
@@ -331,7 +346,8 @@ def _select(pool, query, ranked, limit=3):
     conflicts = [item for item in items if _opposed(lead, item)]
     stats["conflicts"] = len({tuple(sorted((a.row[2], b.row[2]))) for a, b in pairs})
     stats["opposed"] = bool(pairs)
-    if constraints(query)[2] and not lead.negated and lead.row[1].kind in ("decision", "preference") and not pairs:
+    if (constraints(query)[2] and not lead.negated and not lead.spoken and not pairs
+            and lead.row[1].kind in ("decision", "preference")):
         stats["conflicts"] = 1
     # Mixed-language questions can contain distinctive, verbatim technical phrases.
     # Keep single-name hits, ties, measurements and policy questions on the cautious path.
@@ -345,6 +361,7 @@ def _select(pool, query, ranked, limit=3):
         and (lead.hits == terms or (anchor and not quantities(query)))
         and all(c.hits != terms and c.row[0] < .8 * lead.row[0] for c in items)
     )
+    stats["spoken"] = lead.spoken
     chosen = [lead]
     if conflicts and limit > 1:
         chosen.append(conflicts[0])

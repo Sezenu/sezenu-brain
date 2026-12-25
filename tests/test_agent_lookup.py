@@ -69,7 +69,7 @@ class AgentSearch(unittest.TestCase):
                 self.assertFalse(private.encode() in db, "Private test content found in the ledger")
 
     def test_claim_is_not_evidence_and_retry_is_bounded(self):
-        ticket = self.pending()
+        ticket = self.pending("Which database did we decide on for airplanes?")
         self.cli("search", "flight", "--english", "offline search", "--project", "Atlas")
         retry = self.hook("Stop", last_assistant_message="I searched in English.")
         self.assertEqual(retry["decision"], "block")
@@ -81,7 +81,7 @@ class AgentSearch(unittest.TestCase):
 
     def test_zero_matches_and_superseded_tickets(self):
         old = self.pending()
-        new = self.pending("¿Dónde está mi bicicleta?")
+        new = self.pending("Where did we decide to park the bicycle?")
         self.cli("agent-search", "--ticket", old, "--project", "Atlas", "--english", "offline search", ok=False)
         self.assertFalse(self.hook("Stop", session="another"))
         self.assertEqual(self.hook("Stop")["decision"], "block")
@@ -140,7 +140,8 @@ class AgentSearch(unittest.TestCase):
 
     def test_advisory_and_duplicate_passage(self):
         self.pending("Vérifie la base de données pour les avions")
-        self.assertIn("systemMessage", self.hook("Stop"))
+        self.assertFalse(self.hook("Stop"))  # The request allows skipping it. Doing so is no failure.
+        self.assertEqual(self.report()[0]["status"], "skipped")
         self.cli("mode", "thorough", "--project", "Atlas")
         ticket = self.pending("Which SQLite database?")
         answer = self.cli("agent-search", "--project", "Atlas", "--ticket", ticket, "--english", "offline search")
@@ -200,6 +201,33 @@ class AgentSearch(unittest.TestCase):
         for path in (self.home / "Brain/Projects/Atlas").glob("*.md"):
             path.unlink()
         self.assertFalse(self.hook(prompt="Mets à jour la page des réglages", session="empty"))
+
+    def test_only_words_about_the_past_make_the_search_a_duty(self):
+        for text, duty in (("Quelle heure est-il à Lima ?", False), ("Which cabin did we decide on?", True)):
+            context = self.hook(prompt=text, session=text)["hookSpecificOutput"]["additionalContext"]
+            self.assertEqual(agent_lookup.SKIP in context, not duty)
+            self.assertEqual("decision" in self.hook("Stop", session=text), duty)
+        self.cli("mode", "thorough", "--project", "Atlas")
+        context = self.hook(prompt="Quelle heure est-il à Lima ?", session="thorough")
+        self.assertNotIn(agent_lookup.SKIP, context["hookSpecificOutput"]["additionalContext"])
+
+    def test_a_match_in_quoted_speech_alone_still_asks(self):
+        folder = self.home / "Brain/Owner"
+        folder.mkdir(exist_ok=True)
+        (folder / "Maps.md").write_text(
+            "# Printed maps\n\nKind: preference  \nCreated: 2026-01-05T10:00:00+00:00  \nSaid: owner  \n\n"
+            "Owner's words: \"creo que esto es una cosa bien hecha\"\n\nKeep the printed maps.\n", encoding="utf-8")
+        self.cli("add", "Bicycle shed", "--project", "Atlas", "--body", "Bicycles stay in the north shed.")
+        self.cli("add", "Bicycle locks", "--project", "Atlas", "--body", "Bicycles need two locks.")
+        prompt = "creo que falta una cosa sobre bicis"
+        context = self.hook(prompt=prompt)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("Owner/Maps.md", context)
+        ticket = re.search(r'"--ticket", "([a-f0-9]{24})"', context)[1]
+        answer = json.loads(self.cli("agent-search", "--ticket", ticket, "--project", "Atlas", "--english", "bicycle shed locks"))
+        # The doubtful note takes no place from the ones that the search finds.
+        self.assertEqual({row["title"] for row in answer["results"]}, {"Bicycle shed", "Bicycle locks"})
+        # A word outside the quote is evidence, also in another language.
+        self.assertNotIn("agent-search", str(self.hook(prompt="creo que maps es una cosa", session="named")))
 
     def test_best_match_is_shortened_rather_than_replaced(self):
         best = ["decision", "Moved tile storage", "Map tiles moved to RocksDB. " + "The old engine was slow. " * 8,
