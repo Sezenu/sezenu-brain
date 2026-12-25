@@ -107,6 +107,9 @@ def fingerprint(ticket, text):
     return hashlib.blake2s(value.encode(), key=bytes.fromhex(ticket), digest_size=16).hexdigest()
 
 
+SKIP = "Skip this if the message needs nothing from earlier work here, like small talk or a general question. Otherwise: "
+
+
 def instruction(home, project, ticket):
     cmd = [sys.executable, "-I", "-B", str(home / "brain.py"), "--vault", str(home / "Brain"),
            "agent-search", "--project=" + project, "--ticket", ticket, "--english"]
@@ -229,19 +232,22 @@ _COMMAND = re.compile(r"\s*(?:(?:please|now|also|then|ok|okay|next)\W+)*(?:add|a
 # "Commit les changements" starts with an English verb and is not English.
 _OTHER = re.compile(r"\b(?:de|del|der|die|das|den|dem|des|und|beim|im|vom|zum|zur|les|le|la|du|une|et|dans|pour|el|los|las|para|con|"
                     r"en|il|lo|gli|dei|della|per|het|een|van|voor|os|um|uma|na|no|do|da|dos)\b")
-_ASKS = re.compile(r"[?？؟]|\b(?:recall|remember|previous(?:ly)?|decided?|earlier|agreed?|chose|chosen|discussed|settled|"
+_PAST = re.compile(r"\b(?:recall|remember|previous(?:ly)?|decided?|earlier|agreed?|chose|chosen|discussed|settled|"
                    r"left off|last time|usual|as before|convention)\b", re.I)
+_QUESTION = re.compile("[?？؟]")
 
 
 def needed(prompt, rows, stats):
     """Balanced asks for a second search only when the first one has no answer to show."""
     if stats.get("conflicts"):
         return True
-    if rows or stats.get("empty") or routine(prompt):
-        return False
     # An English instruction was already searched in English. A question may use other words.
     english = _ENGLISH.search(prompt) or _COMMAND.match(prompt) and not _OTHER.search(prompt)
-    return bool(_ASKS.search(prompt) or not english or evidence.unlisted(prompt))
+    foreign = not english or evidence.unlisted(prompt)
+    # The everyday words of another language are not known here, so a match in quoted speech alone proves little.
+    if rows and not (stats.get("spoken") and foreign) or stats.get("empty") or routine(prompt):
+        return False
+    return bool(foreign or _PAST.search(prompt) or _QUESTION.search(prompt))
 
 
 def plan(home, project, session, client, prompt, text, budget, mode, snapshot, policy, stats=None):
@@ -259,10 +265,16 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
         ask = False
     slots = 2 if balanced else 3
     limit = budget * 3
+    # Only words that name the past make the search a duty. In another language the assistant judges that.
+    duty = not balanced or bool(_PAST.search(prompt))
+    weak = ask and balanced and bool(rows) and not stats.get("conflicts")
+    if weak:
+        rows = rows[:1]
+        slots += 1  # The doubtful note does not take the place of a note that the search finds.
     prefix = [WARNING] if stats.get("conflicts") else []
     ticket = secrets.token_hex(12)
     if ask:
-        message = instruction(home, project, ticket)
+        message = ("" if duty else SKIP) + instruction(home, project, ticket)
         available = limit - sum(len(line.encode()) + 1 for line in prefix) - EMPTY_SIZE - 160
         if len(message.encode()) > available:
             message = ("Use startup workspace: brain.py agent-search --project=" + json.dumps(project, ensure_ascii=False)
@@ -309,6 +321,8 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
         lines = candidate
         tags.append(tag)
         volatile |= row[0].split()[0] in ("task", "handoff", "decision")
+    if weak and tags:
+        limit += len(lines[-1].encode()) + 1
     context = "\n".join(lines)
     info = dict(mode=mode, translated=stats.get("translated", 0),
                 original=stats.get("original", 0), conflicts=stats.get("conflicts", 0),
@@ -316,9 +330,8 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
                 dropped=dropped, delivered=len(tags), bytes=len(context.encode()), budget=limit,
                 slots=slots, verified=False)
     if ask:
-        enforce = not balanced or bool(_ASKS.search(prompt))
         begin(home, project, session, client, prompt, ticket, key if balanced else None,
-              enforce, dict(info, tags=tags, volatile=volatile))
+              duty, dict(info, tags=tags, volatile=volatile))
     else:
         cancel(home, session)
     if balanced and tags and not info["conflicts"]:
@@ -356,7 +369,12 @@ def stop(home, project, session, mode, already_active):
                          (session, scope(project))).fetchone()
         if not row or row["status"] not in PENDING:
             return None
-        retry = (mode == "retry" and row["can_retry"] and not already_active and row["status"] == "pending"
+        if not row["can_retry"]:
+            # The request allowed the assistant to skip it.
+            db.execute("""UPDATE lookups SET status='skipped', session=NULL, original=NULL, cache_key=NULL, constraints_hash=NULL
+                          WHERE ticket=?""", (row["ticket"],))
+            return None
+        retry = (mode == "retry" and not already_active and row["status"] == "pending"
                  and time.time() - row["issued"] < LIFETIME)
         db.execute("UPDATE lookups SET status=?, original=?, cache_key=? WHERE ticket=?",
                    ("retry_requested" if retry else "missed", row["original"] if retry else None,

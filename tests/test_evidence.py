@@ -3,7 +3,7 @@
 import unittest
 
 from brain import Note
-from evidence import negative, select
+from evidence import negative, select, spoken
 
 
 def note(name, body, day=0, kind="decision"):
@@ -29,6 +29,17 @@ class EvidenceTests(unittest.TestCase):
             self.assertFalse(strong("no amber release", .2))
         b.body = a.body
         self.assertFalse(strong("amber release", .1))
+
+    def test_quoted_speech_comes_last_and_starts_no_conflict(self):
+        said = note("Pace", "Owner's words: \"never make me wait for the amber release\"\n\nWork in parallel.", 3, "preference")
+        plain = note("Rollout", "Allow the amber release on Monday")
+        self.assertTrue(spoken(said, {"amber", "release"}))
+        self.assertFalse(spoken(said, {"amber", "parallel"}))
+        self.assertFalse(spoken(plain, {"amber", "release"}))
+        result, stats = select([said, plain], "amber release", rows((1, said), (.4, plain)), 2)
+        self.assertEqual([plain, said], [r[1] for r in result])
+        self.assertEqual((0, False), (stats["conflicts"], stats["spoken"]))
+        self.assertTrue(select([said], "amber release", rows((1, said)), 2)[1]["spoken"])
 
     def test_conflict_beats_duplicate_and_blocks_shortcut(self):
         a = note("Policy", "Allow amber release")
