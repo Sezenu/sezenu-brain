@@ -35,6 +35,10 @@ def package(destination, revision):
                 any(p.startswith(".") for p in path.parts) or path.name in ("AGENTS.md", "CLAUDE.md")):
             raise ValueError(f"Review file: {name}")
         entries[name] = oid
+    readme, version = (git("show", f"{tree}:{name}").decode() for name in ("README.md", "VERSION"))
+    if f"State in {version.strip()} |" not in readme:
+        # The README is the first page a visitor reads, and it was left behind more than once.
+        raise ValueError(f"Compare README.md with the changes of {version.strip()}, then name that version in its table.")
     required = PUBLIC | {"app/start.py", "app/brain.py", "app/previous-runtime.json", "docs/SETUP.md"}
     if required - entries.keys() or sum(n.endswith("/SKILL.md") for n in entries) != 7:
         raise ValueError("Incomplete release tree.")
