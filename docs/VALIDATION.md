@@ -8,7 +8,9 @@ Private notes of one real notebook, about 440 files, served as the test material
 
 Sixteen live Claude Code 2.1.354 turns with this change ran seven lookups for eight questions about past work and none for eight ordinary requests, such as small talk, a translation or a general programming question. The eighth question carried no request, which was corrected afterwards. One person's notes and one model took part.
 
-Old and new code delivered the same text for 230 prompts and helper starts before the lookup rule changed, with withheld notes planted beside the right ones. On 2,985 real files the new screening withheld one more, which carried `remote_allowed: false`. Median processor time per prompt fell from 2.9 to 1.3 seconds with 331 project notes and from 1.4 to 0.8 in a small project.
+Old and new code delivered the same text for 230 prompts and helper starts before the lookup rule changed, with withheld notes planted beside the right ones. On 2,985 real files the new screening withheld one more, which carried `remote_allowed: false`. Median processor time per prompt fell from 1.9 to 0.95 seconds with 331 project notes and from 0.9 to 0.55 in a small project, eight prompts each.
+
+The developer suite ran with real processes on Windows with Python 3.12: 320 tests, 2 skipped, none failed. The release package updated a fresh 3.0.0 workspace and a copy of the real one. Every note stayed identical and the installed hooks answered.
 
 No live Codex session, native Linux or macOS run is claimed for this version. Screening is a heuristic, checked only on the examples in the tests.
 
