@@ -52,7 +52,7 @@ python start.py connect "WORKSPACE" --project Atlas --client codex
 
 Review the new definitions in a fresh client session. For a global connection, preview the global-hooks command with --remove before applying removal and registering again. Edited files require manual review.
 
-The default install leaves hooks off. Once connected, Balanced requests an English lookup from your existing assistant when nothing matched. This can cost an extra tool call and one continuation if missed. See [lookup verification](AUTOMATION.md#verify-an-english-lookup). Add --project "Field Notes" for local automation, and --client claude or --client codex to select one client. The multiproject bridge is a separate preview-first step. See [Agent automation](AUTOMATION.md). Never connect the same project to two independent memory systems without reviewing both.
+The default install leaves hooks off. Once connected, Balanced requests an English lookup from your existing assistant when nothing matched, or only part of a prompt in another language did. This can cost an extra tool call. The assistant may skip it when the message needs no memory. See [lookup verification](AUTOMATION.md#verify-an-english-lookup). Add --project "Field Notes" for local automation, and --client claude or --client codex to select one client. The multiproject bridge is a separate preview-first step. See [Agent automation](AUTOMATION.md). Never connect the same project to two independent memory systems without reviewing both.
 
 ## What gets installed
 

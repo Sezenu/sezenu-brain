@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.1.0
+
+**Finding notes**
+
+- A partial match in another language no longer ends the search. The hook used to show an unrelated note and stop there. It now shows that note and asks your assistant for an English lookup as well, with room for two more notes.
+- The assistant may skip a lookup that needs nothing from earlier work, such as small talk or a general question. Skipping it is silent. Only a prompt that names the past in English still insists.
+- A match that rests on words inside a quote alone comes last and no longer starts a conflict warning.
+
+**Privacy**
+
+- Notes with a password on a command line, such as `sshpass -p`, `docker login -p` or `curl -u name:value`, are withheld. So are wallet recovery phrases and table rows with a secret word in one of the added languages beside a value. Variables and stand-ins such as `<password>` pass.
+- More marks keep a note private: a `private` or `confidential` tag, `is_private`, `confidential`, `sensitivity`, `privacy`, `access` and `remote_allowed: false`. `doctor --names` lists the notes that are left out, and why.
+
+**Speed**
+
+- A prompt takes about half the processor time. Reading a note no longer reserves 4 MB, a note that passed screening is not checked again until it or a rule changes, and a prompt starts one process instead of two. Only keyed hashes of passed notes are kept, never their text.
+
+**Update** with `python -I -B update.py --apply` in your workspace, then open a new session. Hook definitions did not change.
+
 ## 3.0.0
 
 The memory now runs itself and knows who said what.
