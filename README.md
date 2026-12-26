@@ -8,8 +8,6 @@
 
 Python 3.11+, no third-party packages, no account · [MIT](LICENSE) · [Latest release](https://github.com/Sezenu/sezenu-brain/releases/latest)
 
-**Source preview** · [Optional project sync](docs/PROJECT-SYNC.md) carries screened project notes between trusted machines through your private GitHub repository. Off by default. Git history retains shared records. The current release does not include this preview.
-
 ## Install with one prompt
 
 Paste this into an assistant that can download files and run commands.
@@ -28,8 +26,9 @@ After setup, hooks deliver the notes and ask your agent to save. You work as usu
 - **Learns from your corrections.** When you say no and pick something else, the agent is asked to save what it proposed, what you chose and the words you typed.
 - **Knows you in every project.** Facts about you live in `Brain/Owner/` and open each session. Everything else stays in its project unless you share it.
 - **Shares between repositories when you say so.** Put the api, web and app of one product in a [group](docs/WORKSPACES.md#share-notes-between-projects) and they read each other's notes. Any project can also let others see its note titles, so an agent learns where the answer is without reading it. Both are off by default.
+- **Moves between your machines when you say so.** [Project sync](docs/PROJECT-SYNC.md) carries the screened notes of one project through a private GitHub repository of yours. New and off by default. Everyone who can read that repository can read the notes, and Git history keeps what was shared.
 - **Says who said it.** `quotes the owner` means that the quoted words, in that order, are in a prompt you typed in that session, or that you marked your own file in `Brain/Owner/` with `Said: owner`. The agent writes the rest of its note. An agent's summary never replaces a note that quotes you.
-- **Finds notes in other languages.** If the first search finds nothing or only a weak match, the hook asks your agent for an English lookup. The agent skips it when a message needs nothing from earlier work. No extra model is needed.
+- **Finds notes the way you ask.** A long, chatty message or text typed without accents can still find its note. If the first search finds nothing or only a weak match, the hook asks your agent for an English lookup. The agent skips it when a message needs nothing from earlier work. No extra model is needed.
 - **Belongs to you.** Plain Markdown files, readable in any editor or in [Obsidian](docs/OBSIDIAN.md). Change agents and keep the memory.
 
 ![A correction is saved with the exact words. A session in another project starts with it.](assets/correction.gif)
@@ -56,8 +55,8 @@ python brain.py forget "Owner/Dates.md" --project Atlas    # preview, then repea
 python brain.py doctor                                     # notes, links and hooks that did not finish
 ```
 
-- Add `[no-memory]` to a request to keep it out of memory. Mark a note `private: true` to keep it from hooks, lookups and MCP. Notes that look like they hold a password, key or recovery phrase are held back too, and `doctor --names` lists them. This is a heuristic, so keep secrets out of notes.
-- Sezenu contacts GitHub only when you install, update or check for a release, or turn on release notices. Your agent sends the notes it receives to its own provider. Review [local exclusions](SECURITY.md#local-exclusions) and [what the labels can and cannot prove](SECURITY.md#who-said-a-note) first.
+- Add `[no-memory]` to a request to keep it out of memory. Mark a note `private: true`, or tag it `private`, to keep it from hooks, lookups and MCP. The word works in [about 30 languages](docs/HOOKS.md). Notes that look like they hold a password, key or recovery phrase are held back too, and `doctor --names` lists them. This is a heuristic, so keep secrets out of notes.
+- Sezenu contacts GitHub only when you install, update or check for a release, or turn on release notices or project sync. Only project sync sends notes. Your agent sends the notes it receives to its own provider. Review [local exclusions](SECURITY.md#local-exclusions) and [what the labels can and cannot prove](SECURITY.md#who-said-a-note) first.
 - To check quotes, Sezenu keeps keyed hashes of your prompts in `.sezenu-state` until the session ends. After 48 hours they are no longer used, and a later session start or prompt removes them. It does not keep the text.
 - Notes are unencrypted local files. `forget` does not reach Git history, backups or provider transcripts.
 
@@ -74,9 +73,10 @@ Work in several repositories? [Link each folder](docs/WORKSPACES.md) to its proj
 
 ## What is tested
 
-| Part | State in 3.1.0 |
+| Part | State in 3.2.0 |
 | --- | --- |
-| Commands, hooks, update from 3.0.0 on Windows | Tested with real processes |
+| Commands, hooks, update from 3.1.0 on Windows | Tested with real processes |
+| Project sync | Tested on Windows with a disposable repository and used in one private project |
 | macOS and Linux | Supported by the code, not run natively |
 | Live sessions | A few in Claude Code on Windows. Codex and MCP clients not yet |
 

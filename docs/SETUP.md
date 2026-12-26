@@ -69,6 +69,7 @@ Sezenu Brain/
   retrieval.py      Original and English query fusion
   worklog.py        Opaque session markers
   automation.py     Routing and per-project policy
+  project_sync.py   Optional sync of one project through a private repository
   memory_server.py  Read-only project tools for MCP clients
   .agents/skills/  Codex skills
   .claude/skills/  Claude Code skills
