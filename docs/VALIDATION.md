@@ -2,15 +2,17 @@
 
 Each entry describes its own release. 3.0 removed several features that older entries measured, with their scripts and guides.
 
-## Project sync preview
-
-Two fictional vaults exchanged notes and task state through a disposable Git repository on Windows. Tests with an in-memory journal covered competing writers, a lost acknowledgement, an interrupted file replacement, private records, scope, provenance, retirement and conflict resolution. Separate Cloud checks confirmed retrieval and a return handoff in a private integration. These checks do not establish automatic hook delivery by a Cloud host or guarantee delivery after a workspace is discarded.
-
-## Search and screening after 3.1.0
+## 3.2.0
 
 A public set of 700 invented notes and 400 spoken-style questions, in one language that is not English, comes with an open and a closed part. The search was tuned on the 257 open questions and on the older questions below. The 143 closed ones were used once, at the end. There the prompt hook delivered the right note for 43 of 89 questions, against 32 with 3.1.0. An unrelated note came with 40 of 54 prompts that need none, against 41, which is still high. One rule for short prompts was corrected after that run. On the older questions over the notes of one real notebook, the hook and the lookup together reached 91 of 112 notes, against 83, and prompts that need no note brought one 11 times out of 62, against 23. These older questions had been used for tuning before. Notes and questions there are in different languages, so the hook alone finds few of them. Hook times with 700 notes did not change.
 
 Old and new screening withheld the same notes among 659 real and 700 invented ones. Invented values were used for the new spellings. The marks in other languages were not reviewed by native speakers.
+
+Project sync: two fictional vaults exchanged notes and task state through a disposable Git repository on Windows. Tests with an in-memory journal covered competing writers, a lost acknowledgement, an interrupted file replacement, private records, scope, provenance, retirement and conflict resolution. Separate Cloud checks confirmed retrieval and a return handoff in a private integration. These checks do not establish automatic hook delivery by a Cloud host or guarantee delivery after a workspace is discarded.
+
+The developer suite ran with real processes on Windows with Python 3.12: 352 tests, 2 skipped, none failed. The release package installed a fresh workspace, updated one built from the 3.1.0 tag and updated a copy of a real one with 3,229 files. Every note stayed identical. In the first two the installed hooks found a decision from a long prompt and kept a note with a private tag in another language and a note with a password out.
+
+No live client session, native Linux or macOS run is claimed for this version. Screening is a heuristic, checked only on the examples in the tests.
 
 ## 3.1.0
 
