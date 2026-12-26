@@ -6,7 +6,7 @@
 | --- | --- |
 | Install or move | [Setup](SETUP.md) · [Platforms](PLATFORMS.md) · [Health and recovery](CARE.md) · [Update](UPDATE.md) |
 | Connect assistants | [Hooks](HOOKS.md) · [Connections](CONNECTIONS.md) · [MCP](MCP.md) |
-| Work across repositories | [Workspaces](WORKSPACES.md) · [Skills](../skills/README.md) |
+| Work across repositories | [Workspaces](WORKSPACES.md) · [Project sync](PROJECT-SYNC.md) · [Skills](../skills/README.md) |
 | Use memory | [Daily](DAILY.md) · [Command line](GUIDE.md) · [Workflows](WORKFLOWS.md) · [Continuity](CONTINUITY.md) |
 | Recover a session | [Coverage and recovery](COVERAGE.md) |
 | Choose what travels | [Notes about you](GUIDE.md#what-memory-knows-about-you) · [Global defaults](GLOBAL.md) · [Project memory](PROJECT-MEMORY.md) · [Built-in memory](BUILT-IN-MEMORY.md) |

@@ -8,6 +8,8 @@
 
 Python 3.11+, no third-party packages, no account · [MIT](LICENSE) · [Latest release](https://github.com/Sezenu/sezenu-brain/releases/latest)
 
+**Source preview** · [Optional project sync](docs/PROJECT-SYNC.md) carries screened project notes between trusted machines through your private GitHub repository. Off by default. Git history retains shared records. The current release does not include this preview.
+
 ## Install with one prompt
 
 Paste this into an assistant that can download files and run commands.

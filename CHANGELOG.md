@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added opt-in [project sync](docs/PROJECT-SYNC.md) for private GitHub repositories. One project can resume across workstations and Cloud sessions. Concurrent edits retain both revisions for review. Enable or disable automatic startup and CLI save synchronization separately for each project.
+- Added a portable runtime builder for private Cloud adapters. Existing installations and projects stay local until explicitly connected.
+
 ## 3.1.0
 
 **Finding notes**

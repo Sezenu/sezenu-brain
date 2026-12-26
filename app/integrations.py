@@ -477,6 +477,9 @@ def set_aside(name, error):
     return f"Local state {name} was damaged and set aside. Saved notes are not affected."
 
 
+SYNC_STARTED = False
+
+
 def open_session(args, payload, root, project, work, client, mode, vault, settings, budget):
     """Notes first. Everything after them uses only the space and time that is left."""
     import sqlite3
@@ -486,6 +489,15 @@ def open_session(args, payload, root, project, work, client, mode, vault, settin
     child = bool(payload.get("agent_id"))
     limit = budget * 3
     parallel, own, notices = False, None, []
+    if not child and (HERE / "project_sync.py").is_file():
+        import project_sync
+        global SYNC_STARTED
+        try:
+            SYNC_STARTED = project_sync.setting(HERE / "Brain", project).is_file()
+            if SYNC_STARTED and (message := project_sync.automatic(HERE / "Brain", project, startup=True)):
+                notices.append(message)
+        except (ValueError, OSError):
+            notices.append("Cannot inspect the local sync setting.")
     try:
         parallel = continuity.start(HERE, project, work, client)
         own = continuity.source(HERE, project, work)
@@ -594,7 +606,10 @@ def here(event, payload, limit, stamp=None):
     import threading
     turn = threading.Lock()
 
-    def expire():
+    def expire(extended=False):
+        if not extended and event == "SessionStart" and SYNC_STARTED:
+            threading.Timer(8, expire, args=(True,)).start()
+            return
         if turn.acquire(blocking=False):
             try:
                 if READY:

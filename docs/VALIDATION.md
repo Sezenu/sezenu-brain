@@ -2,6 +2,10 @@
 
 Each entry describes its own release. 3.0 removed several features that older entries measured, with their scripts and guides.
 
+## Project sync preview
+
+Two fictional vaults exchanged notes and task state through a disposable Git repository on Windows. Tests with an in-memory journal covered competing writers, a lost acknowledgement, an interrupted file replacement, private records, scope, provenance, retirement and conflict resolution. Separate Cloud checks confirmed retrieval and a return handoff in a private integration. These checks do not establish automatic hook delivery by a Cloud host or guarantee delivery after a workspace is discarded.
+
 ## 3.1.0
 
 Private notes of one real notebook, about 440 files, served as the test material on one Windows computer. Questions in the owner's language, which is not English, were written by an assistant that did not know the search. It also wrote the English phrases, so no live translation is measured. Two sets were used for tuning. On a third set, used once after the rule was fixed, the right note reached the assistant for 27 of 38 questions, against 16 in 3.0.0. The hook alone delivered it for 10, against 11: the gain comes from asking for the lookup, which costs a tool call. Corrections after a review brought the same set to 28, which is no longer an independent result.

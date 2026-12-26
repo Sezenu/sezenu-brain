@@ -68,7 +68,7 @@ def runtime_files():
     for filename in ("update.py", "global_memory.py", "coverage_report.py", "integrations.py", "welcome.py",
                      "memory_server.py", "workspaces.py", "vault_library.py", "workspace_tools.py",
                      "index_store.py", "release_info.py", "automation.py", "worklog.py", "continuity.py",
-                     "safe_write.py", "agent_lookup.py", "session_import.py", "session_sources.py",
+                     "safe_write.py", "project_sync.py", "sync_git.py", "agent_lookup.py", "session_import.py", "session_sources.py",
                      "evidence.py", "owner.py", "recall.py", "lexical.py", "retrieval.py", "languages.json"):
         yield filename, (HERE / filename).read_bytes()
     for name, guides in SKILL_GUIDES.items():

@@ -1171,7 +1171,8 @@ def main():
     if (Path(__file__).parent / "workspace_tools.py").is_file():
         if str(Path(__file__).resolve().parent) not in sys.path:
             sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import agent_lookup
+        import agent_lookup, project_sync
+        project_sync.register(commands)
         agent_lookup.register(commands)
         import continuity, workspaces, vault_library, coverage_report, global_memory, owner
         scoped_commands = {
@@ -1195,6 +1196,11 @@ def main():
             args.body, args.link = choice_body(args.situation, args.proposed, args.chosen, args.why), []
         if args.command in ("add", "handoff", "choice"):
             save(root, args)
+        elif args.command == "sync":
+            try:
+                project_sync.run(root, args)
+            except (OSError, RuntimeError, ValueError, KeyError, TypeError, RecursionError):
+                parser.exit(2, "Sync incomplete. Check connectivity, destination, records and replica state. Retry.\n")
         elif args.command == "supersede":
             supersede(root, args)
         elif args.command in scoped_commands:
@@ -1230,6 +1236,10 @@ def main():
         elif args.command != "init":
             args.query = getattr(args, "query", None) or ""
             retrieve(root, args)
+        if (args.command in ("handoff", "choice", "add", "supersede")
+                or args.command == "task" and args.action != "list") and not getattr(args, "owner", False):
+            if "project_sync" in locals() and (notice := project_sync.automatic(root, args.project)):
+                print(notice, file=sys.stderr)
     except (ValueError, OSError) as error:
         # The message alone. A full command list would bury it.
         parser.exit(2, f"{parser.prog}: error: " + ("Cannot inspect this vault." if args.command == "doctor" else str(error)) + "\n")
