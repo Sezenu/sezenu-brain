@@ -2,11 +2,11 @@
 
 Search uses the notes the caller has already selected. It keeps no index, contacts no service and does not change the notes. Results contain a score relative to this query and pool, the original note and its highest-scoring passage. Equal scores preserve input order.
 
-The matcher folds Unicode case, accents and dash variants. It splits compounds at punctuation and keeps issue IDs such as `OPS-72` and 12-character hexadecimal task IDs intact. A full ID requires an exact match in the title, aliases, task ID or body when that ID or its series exists in the project. Otherwise it does not block other matches, so UTF-8 or SHA-256 can appear in a question. Numbers of three or more digits are search terms. Several IDs request any of them. A family prefix such as `OPS-` can also find `OPS-72`.
+The matcher folds Unicode case, accents and dash variants, and reads ı, ł, ø and đ as i, l, o and d. It splits compounds at punctuation and keeps issue IDs such as `OPS-72` and 12-character hexadecimal task IDs intact. A full ID requires an exact match in the title, aliases, task ID or body when that ID or its series exists in the project. Otherwise it does not block other matches, so UTF-8 or SHA-256 can appear in a question. Numbers of three or more digits are search terms. Several IDs request any of them. A family prefix such as `OPS-` can also find `OPS-72`.
 
 Short conversational requests in the default query language are filtered. Other scripts can be searched directly. When spellings differ, the matcher can use a shared stem or a single edit, including a transposition. These are heuristics. They can confuse related words and cannot translate text. Japanese and Chinese text is indexed as character pairs, and Latin words inside it are found. Thai is not segmented.
 
-Strict mode favors nearby evidence. A rare standalone term can qualify. Longer prompts require several terms in the same passage or its heading. Pasted text is reduced to at most 12 matched terms by document frequency. Repeating a term in one note cannot increase its frequency score.
+Strict mode favors nearby evidence. A rare standalone term can qualify. A match that covers every term of the prompt qualifies. Otherwise it needs a minimum weight, which grows with the length of the prompt, because a long one shares more words by chance. Rare words weigh more. Words in one passage or its heading count fully, words spread over the rest of the note count half, and less in a long note. A prompt is reduced to at most 24 matched terms, the rarest first. Pasted text needs four of them in one passage. Repeating a term in one note cannot increase its frequency score.
 
 ## Add aliases to one note
 

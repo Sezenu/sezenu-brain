@@ -111,7 +111,7 @@ class ProjectScope(unittest.TestCase):
         self.assertIn("first decision", parts)
         self.assertIn("next decision", parts)
         self.assertNotIn("value", parts)
-        for marker in ("private: yes", "status: archived", "status: superseded", "visibility: private"):
+        for marker in ("private: yes", "status: archived", "status: superseded", "visibility: private", "tags: [private]", "privado: true"):
             self.assertFalse(project("---\n"+marker+"\n---\nFirst cut approved. Token count high."))
         self.assertFalse(project("First cut approved. [no-memory] Do not save."))
 

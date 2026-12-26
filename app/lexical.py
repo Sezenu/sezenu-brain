@@ -28,6 +28,8 @@ _MAX_DICT = 65536
 # Scripts written without spaces. A run becomes overlapping pairs, so a word matches inside a sentence.
 _DENSE = re.compile("([\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+)")
 _KANA = re.compile("[\u3040-\u309f]+")
+# Letters that Unicode does not split into a base letter and a mark. People type them without the mark.
+UNACCENTED = str.maketrans("łøđı", "lodi")
 
 
 def _fold(text):
@@ -35,7 +37,7 @@ def _fold(text):
         return text.lower()
     folded = unicodedata.normalize("NFKD", text.casefold().translate(_DASH))
     marks = {ord(c): None for c in set(folded) if unicodedata.combining(c)}
-    return unicodedata.normalize("NFC", folded.translate(marks))
+    return unicodedata.normalize("NFC", folded.translate(marks)).translate(UNACCENTED)
 
 
 def _tokens(text):
@@ -256,6 +258,16 @@ def _matches(query, frequency):
     return mapping
 
 
+def _document(note, table):
+    """The terms of the title and aliases, each passage with its terms, and the terms of the whole note."""
+    spans = _passages(note)
+    title = set(_terms(next(spans), table))
+    for alias in getattr(note, "search_aliases", ()):
+        title.update(_terms(alias, table))
+    parts = [(text, set(_terms(text, table))) for text in spans]
+    return title, parts, title.union(*(part for _, part in parts))
+
+
 def rank(pool, query, *, strict=False, root=None, limit=12):
     """Return (relative score, original note, best contiguous passage) in stable order."""
     if limit <= 0 or not query:
@@ -271,23 +283,21 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
         if remaining <= 0 or len(docs) >= 5000:
             break
         remaining -= min(len(note.body), 65536)
-        spans = _passages(note)
-        title = set(_terms(next(spans), table))
-        for alias in getattr(note, "search_aliases", ()):
-            title.update(_terms(alias, table))
-        parts = [(text, set(_terms(text, table))) for text in spans]
-        words = title.union(*(part for _, part in parts))
+        title, parts, words = _document(note, table)
         frequency.update(words)
         docs.append((note, title, parts, words))
+    if not docs:
+        return []
     ids = binding(ids, {w for w in frequency if _ID.fullmatch(w)})
     candidates = set(terms[:80]) | set(terms[-80:]) | ids | (frequency.keys() & set(terms))
     mapping = _matches(candidates, frequency)
     counts = Counter()
     for _, _, _, words in docs:
         counts.update({mapping[w][0] for w in words if w in mapping})
-    # Count a concept once per note. Repeated boilerplate cannot dominate a paste.
+    # Count a concept once per note. Repeated boilerplate cannot dominate a paste. A long question
+    # brings many rare words that say nothing, so too short a list loses the ones that do.
     selected = sorted((w for w in terms if counts[w]),
-                      key=lambda w: (w not in ids, counts[w], -len(w)))[:12]
+                      key=lambda w: (w not in ids, counts[w], -len(w)))[:24]
     pasted = len(query) > 1500 or len(terms) > 120
     if strict and pasted and len(docs) >= 5:
         selected = [w for w in selected if w in ids or counts[w] * 4 <= len(docs)]
@@ -296,6 +306,10 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
              if len(m[0]) >= 5 and (any(c.isupper() for c in m[0][1:])
                                     or query[m.end():m.end()+1] in ("'", "’"))}
     weights = {w: 1 + log((1 + len(docs)) / (1 + counts[w])) for w in selected}
+    # What a match must weigh to be shown unasked, counted in words that a single note holds.
+    # A longer prompt shares more words by chance.
+    needed = min(3.75, 1.8 + .1 * len(terms)) * (1 + log((1 + len(docs)) / 2))
+    usual = sum(len(note.body) for note, *_ in docs) / len(docs) or 1
 
     def evidence(words):
         hits = {}
@@ -311,6 +325,8 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
         if ids and ids.isdisjoint(words):
             continue
         headings = evidence(title)
+        # Words spread over the note count half, and less in a long note, which holds some of anything.
+        whole = .5 * sum(weights[w] * f for w, f in evidence(words).items()) / (.6 + .4 * min(4, len(note.body) / usual))
         best, passage = 0., ""
         for text, part in parts or [(note.title, set())]:
             local = evidence(part)
@@ -320,29 +336,30 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
             if not hits:
                 continue
             explicit = not ids.isdisjoint(hits)
+            score = whole + sum(weights[w] * f for w, f in hits.items())
+            score += .35 * sum(weights[w] * f for w, f in headings.items())
+            score += .2 * sum(weights[w] * f for w, f in local.items())
             if strict and not explicit:
                 if pasted and len(hits) < (4 if len(docs) >= 5 else 2):
                     continue
-                if len(hits) == 1 and not any(
-                        w in named and counts[w] == 1 and hits[w] == 1 for w in hits):
+                if len(hits) == 1:
                     word = next(iter(hits))
-                    if (len(terms) > 3 or counts[word] > max(1, len(docs) // 5)
+                    known = word in named and counts[word] == 1 and hits[word] == 1
+                    if not known and (
+                            len(terms) > 3 or counts[word] > max(1, len(docs) // 5)
                             or (word.isascii() and len(word) < 6 and hits[word] != .85
                                 and not (word.isdecimal() and (len(word) > 3 or word in headings)))
                             or (len(terms) > 1 and word not in headings and len(word) < 9
                                 and not (word.isdecimal() and len(word) > 3))):
                         continue
-                elif len(hits) < min(3, (len(selected) + 2) // 3):
+                elif not pasted and score < needed and len(hits) < len(terms):
                     continue
             archive = getattr(note, "source", "").startswith("Library/")
             if archive and not explicit and len(terms) >= 5 and not headings and not named.intersection(hits):
                 if not any(len(w) >= 6 and counts[w] * 2 <= len(docs) for w in hits):
                     continue
-            score = sum(weights[w] * f for w, f in hits.items())
             if archive and len(headings) >= 2:
                 score += sum(weights[w] * f for w, f in headings.items())
-            score += .35 * sum(weights[w] * f for w, f in headings.items())
-            score += .2 * sum(weights[w] * f for w, f in local.items())
             if explicit:
                 score += 20
             if score > best:

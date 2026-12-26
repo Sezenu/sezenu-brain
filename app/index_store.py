@@ -31,7 +31,7 @@ def build(root, brain):
         with closing(sqlite3.connect(path)) as db:
             db.executescript("""
                 PRAGMA application_id=1398427202;
-                PRAGMA user_version=5;
+                PRAGMA user_version=6;
                 CREATE TABLE files (source TEXT PRIMARY KEY, stamp TEXT);
                 CREATE TABLE words (term TEXT, source TEXT, PRIMARY KEY(term,source)) WITHOUT ROWID;
             """)
@@ -73,7 +73,7 @@ def candidates(root, query, raw=None):
             return None
         with closing(connect(path)) as db:
             if (db.execute("pragma application_id").fetchone()[0] != 1398427202 or
-                    db.execute("pragma user_version").fetchone()[0] != 5):
+                    db.execute("pragma user_version").fetchone()[0] != 6):
                 return None
             known = dict(db.execute("SELECT source,stamp FROM files"))
             terms = set(query)

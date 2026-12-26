@@ -20,10 +20,9 @@ _ACTION = re.compile(r"\b(?:allow(?:ed)?|enable[ds]?|approve[ds]?|use|require[ds
 def plain(word):
     """Case and accent folding, so text typed without accents still compares."""
     text = unicodedata.normalize("NFKD", word.casefold())
-    return "".join(c for c in text if not unicodedata.combining(c)).translate(_UNACCENTED)
+    return "".join(c for c in text if not unicodedata.combining(c)).translate(lexical.UNACCENTED)
 
 
-_UNACCENTED = str.maketrans("łøđı", "lodi")
 # The negation and number words above cover only some languages. A prompt mostly
 # in another one cannot be compared word by word. These are common request words,
 # written without accents, that do not occur in the covered languages.

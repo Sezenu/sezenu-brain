@@ -5,6 +5,17 @@
 - Added opt-in [project sync](docs/PROJECT-SYNC.md) for private GitHub repositories. One project can resume across workstations and Cloud sessions. Concurrent edits retain both revisions for review. Enable or disable automatic startup and CLI save synchronization separately for each project.
 - Added a portable runtime builder for private Cloud adapters. Existing installations and projects stay local until explicitly connected.
 
+**Finding notes**
+
+- A long, chatty prompt finds its note more often. The search kept only the twelve rarest words of a prompt and then asked for several of them in one passage. It now keeps 24, also counts words spread over the note, and asks a long prompt for more evidence than a short one. Short prompts bring fewer unrelated notes.
+- Letters such as ı, ł, ø and đ match i, l, o and d, so text typed without them is found. The optional [index](docs/WORKFLOWS.md) of an earlier release is ignored until you rebuild it.
+
+**Privacy**
+
+- `private: true` also works in about 30 other languages, as a property, a value or a tag: `privado: true`, `vertraulich: ja`, `tags: [privé]`. So do `sensitive: true`, `secret: true` and slips such as `visibilty: private`. An archive import now honors every mark that notes do, tags included.
+- More spellings of a password are withheld: a remark or a number after the label (`Password (guest): …`, `Password 2: …`), `user/pass: …`, encoded signs such as `%3D`, CDATA, PHP `define`, SQL `IDENTIFIED BY`, names such as `DB_PASS` and signed storage links.
+- A note is no longer withheld for a mask or a variable alone on its line, such as `password: [REDACTED]` or `password: ${DB_PASS}`, or for `Total tokens: 12,500,000`.
+
 ## 3.1.0
 
 **Finding notes**

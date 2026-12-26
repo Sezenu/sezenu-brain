@@ -203,7 +203,7 @@ def project_text(raw, rel, mtime, *, labels=None):
     except UnicodeDecodeError:
         return None
     if ("\0" in text or recall.opted_out(text)
-            or PRIVATE.search(text) or Path(rel).name.casefold() in {"agents.md","claude.md","skill.md"}):
+            or PRIVATE.search(text) or brain.private_mark(text) or Path(rel).name.casefold() in {"agents.md","claude.md","skill.md"}):
         return None
     if re.search(r"-----BEGIN [^\n]*PRIVATE KEY-----", text):
         return None

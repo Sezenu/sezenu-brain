@@ -352,6 +352,51 @@ class Screening(unittest.TestCase):
             with self.subTest(front=front):
                 self.assertEqual(mark(front), "")
 
+    def test_private_marks_in_other_languages(self):
+        def mark(front):
+            return brain.private_mark("---\n" + front + "\n---\n\nPier colors.")
+        for front in ("privado: true", "priv\u00e9: oui", "prive\u0301: true", "Vertraulich: ja", "gizli: evet", "G\u0130ZL\u0130: true", "poufne: tak",
+                      "luottamuksellinen: true", "конфиденциально: да", "απόρρητο: true", "סודי: true", "محرمانه: true", "गोपनीय: true",
+                      "非公開: true", "机密: true", "비공개: true", "riêng tư: true", "ความลับ: true", "tags: [privé]", "tags:\n  - trabajo\n  - privado",
+                      "etiquetas: [privado]", "schlagwörter: vertraulich", "теги: [приватно]", "タグ: [非公開]", "tags: '#ev #gizli'",
+                      "access: vertraulich", "status: poufne", "sensitive: true", "secret: true",
+                      # A second tag field on the same line.
+                      "{labels: fiction, tags: private}", '{"labels": "x", "tags": "private"}', "labels: [garden\ntags: private",
+                      # Misspelled, with a clear value.
+                      "visibilty: private", "visiblity: privado", "prviate: true", "confidental: yes"):
+            with self.subTest(front=front):
+                self.assertTrue(mark(front))
+        for front in ("privado: false", "privé: non", "vertraulich: nein", "gizli: hayır", "非公開: いいえ", "tags: [jardin privé]",
+                      "etiquetas: [trabajo]", "title: privado", "primate: true", "privates: 3", "tags: [kubernetes, secret]", "keywords: [private, public]", "visibilty: public", "topic: vertraulich"):
+            with self.subTest(front=front):
+                self.assertEqual(mark(front), "")
+
+    def test_more_ways_to_write_a_password(self):
+        for text in ("user/pass: admin/marigold", "login and pass = admin marigold", "Wi-Fi password (guest): marigold", "Access Key [None]: marigold",
+                     "Password 2: marigold", "Wi-Fi lösenord (gäst): marigold", "wifi_salasana: 12345678", "Heslo 2: marigold7",
+                     "password\\u003dmarigold", "password%3Dmarigold", "password&#61;marigold", "password&nbsp;:&nbsp;marigold",
+                     "<password><![CDATA[marigold]]></password>", "define( 'DB_PASSWORD', 'marigold' );",
+                     "CREATE USER app IDENTIFIED BY 'marigold';", "$env:DB_PASS = 'marigold'",
+                     "https://box.example.test/a?sv=1&sig=abcDEF123456ghiJKL7890%3D",
+                     # A stand-in beside a real value, or a name that only resembles one.
+                     "password: [REDACTED]\ntoken: marigold", "password: ${x}marigold", "password: $marigold", "password: required7",
+                     "password: must marigold", "token: 482913", "password: <b>marigold</b>", "DB_PASSWORD=$UMMER2024", "password: %MARIGOLD%",
+                     "password: must be exactly marigold77", "password: [REDACTED] marigold", "password: $DB_PASS  # marigold",
+                     "Password: required\nmarigold77", "password: [REDACTED]\n\nmarigold77", "password: {{marigold77}}", "token: 482.913",
+                     "DB_PASSWORD=$DB_PASS\n# old value marigold77", "password: ***\n---\nmarigold77", "Password: <password>\n```\nmarigold77\n```",
+                     "password: [REDACTED]\nvalue: marigold", "password: ***\nmarigold77 | wifi", '{"password": "[REDACTED]", "value": "marigold"}',
+                     "password: ***" + "\n" * 2100 + "marigold77", "token: 482.913.204", "Backup tokens: 482,913",
+                     # A stand-in must not hide what the other rules read.
+                     "Assistant: must never remember this", "PORT=$DB_PORT mysql -uroot -pmarigold", "AUTH=$AUTH docker login -u ci -p marigold",
+                     "Recovery phrase: [REDACTED]\n" + " ".join(WORDS), "session%3AaZ3kQ9xWv7LmT2pRb8YcN4dHs6JfGe"):
+            self.assertDelivery(text, True)
+        for text in ("password: [REDACTED]", '"password": "[REDACTED]", "user": "dana"', "password: ********", "password: ${DB_PASS}", "password: $DB_PASS",
+                     "password = %DB_PASS%", "token: {{ api_token }}", "password: <your-password>", "password: [REDACTED]\nuser: dana", "passwort: ${DB_PASS}",
+                     "salasana: [REDACTED]", "Total tokens: 12.500.000", "Total token: 12,500,000", "# Setup\n\npassword: [REDACTED]\n\n## Next\n\nCall the port office.",
+                     "Tokens: 1.2 million", "tokens: 200k", "Pin 4: ground", "PIN [4]: ground", "Token 3: the red one", "Tokens [1]: a survey", "define('CACHE_KEY', 'articles');",
+                     "The bug was identified by 'Marigold' last week.", "The first_pass = 3 of 5", "bypass: on"):
+            self.assertDelivery(text, False)
+
     def test_long_notes_are_fast(self):
         size = 1 << 20
 
@@ -362,12 +407,15 @@ class Screening(unittest.TestCase):
         for text in (fill(" " * 4000 + "\n", "|\n"), fill(" ", "docker login -p"), fill(" ", "- a", "b"), fill("mnemonic "),
                      fill("mysql "), fill('mysql "'), fill("; mysql -p "), fill('"', "mysql "), fill(";", "mysql"),
                      fill("recovery phrase: "), fill("1. ", "seed phrase: "), fill("- abc\n"), fill("| \u015fifre "),
-                     fill("\n", "", "| mysql")):
+                     fill("\n", "", "| mysql"), fill("password (a) "), fill("password: ${A"), fill("password: ****\n"), fill("password: ***, 'a': 1, "), fill("user a "), fill("token: 1.000"), fill("%3d"),
+                     fill("define('"), fill("identified with a ")):
             with self.subTest(start=text[:12]):
                 start = time.perf_counter()
                 recall.NOTE_SENSITIVE.structured(text)
+                recall.NOTE_SENSITIVE.keyword(recall._written(text))
                 self.assertLess(time.perf_counter() - start, 5)
-        for front in (fill("status: ok\n"), fill("tags: [\n"), fill("{status:"), fill("{tags: a "), fill("- x, tags:\n", "tags:\n")):
+        for front in (fill("status: ok\n"), fill("tags: [\n"), fill("{status:"), fill("{tags: a "), fill("- x, tags:\n", "tags:\n"),
+                      fill("visible: x\n"), fill("a: b, privado: ")):
             with self.subTest(front=front[:12]):
                 start = time.perf_counter()
                 brain.private_mark("---\n" + front + "\n---\nx")

@@ -79,6 +79,30 @@ class RetrievalTests(unittest.TestCase):
             self.assertTrue(lexical.rank([target], query + " orbit", strict=True), query)
             self.assertTrue(lexical.rank([target], query), query)
 
+    def test_letters_typed_without_their_mark(self):
+        for word, query in (("kır yıldızı", "KIR YILDIZI"), ("ırmak kapısı", "irmak kapisi"), ("łąka źródło", "laka zrodlo"),
+                            ("smørrebrød kødgryde", "smorrebrod kodgryde"), ("đường biển", "duong bien")):
+            target = note("Guide", word)
+            for pair in ((word, query), (query, word)):
+                target = note("Guide", pair[0])
+                self.assertTrue(lexical.rank([target, note("Other", "orbit")], pair[1], strict=True), pair)
+
+    def test_a_long_chatty_question_finds_its_note(self):
+        chatter = ("so I was on the phone with the neighbour again this morning and she kept talking about her roses, "
+                   "anyway before I forget, ")
+        right = note("Greenhouse", "The boiler man is Osric. He charges ninety crowns for each visit.")
+        pool = [right, *(note(f"Diary {i}", f"Neighbour called about roses, day {i}. Forgot the phone.") for i in range(12)),
+                *(note(f"Shelf {i}", f"Paint shelf {i} in the workshop.") for i in range(20))]
+        found = lexical.rank(pool, chatter + "what does the greenhouse boiler man charge for each visit", strict=True)
+        self.assertIs(found[0][1], right)
+        self.assertFalse(lexical.rank(pool, "tell me a joke about a penguin who wants to paint the moon, my day was long and grey",
+                                      strict=True))
+
+    def test_a_short_question_that_a_note_covers_is_answered(self):
+        pool = [note("Oven repair", "The oven door hinge was replaced in March."),
+                *(note(f"Bakery {i}", "The bakery oven door schedule.") for i in range(5)), *(note(f"Garden {i}", "Water the beans.") for i in range(5))]
+        self.assertIs(lexical.rank(pool, "oven door", strict=True)[0][1], pool[0])
+
     def test_best_passage(self):
         target = note("News", "Introductory text. " * 90 + "Glasswork cobalt schedule.")
         pool = [note("Intro", "News general schedule glasswork"), target]

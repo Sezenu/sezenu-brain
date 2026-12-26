@@ -466,13 +466,57 @@ def label(note):
     return f"{note.kind} · {voice(note)}"
 
 
-_FALSE = ("false", "no", "off", "0")
 # Front-matter keys without separators, and the name a reason shows.
 _PRIVATE_KEYS = {"private": "private", "visibility": "visibility", "exclude": "exclude", "excluded": "excluded",
                  "status": "status", "isprivate": "is_private", "confidential": "confidential", "sensitivity": "sensitivity",
                  "privacy": "privacy", "access": "access", "remoteallowed": "remote_allowed", "tag": "tag", "tags": "tags"}
 
 
+def _bare(word):
+    """One spelling for a mark: no case, accents, spaces, underscores or hyphens."""
+    word = word.casefold()
+    if not word.isascii():
+        word = "".join(c for c in unicodedata.normalize("NFKD", word) if not unicodedata.combining(c)).replace("ı", "i")
+    return word.replace(" ", "").replace("_", "").replace("-", "")
+
+
+# "Private", "secret" and "confidential" as a property, a value or a tag in further languages: Arabic, Bulgarian,
+# Catalan, Chinese, Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian,
+# Indonesian, Italian, Japanese, Korean, Norwegian, Persian, Polish, Portuguese, Romanian, Russian, Slovak, Spanish,
+# Swedish, Thai, Turkish, Ukrainian and Vietnamese. Words that mostly mean "personal" are left out.
+_PRIVATE_WORDS = {_bare(word): word for word in """private confidential
+privado privada confidencial privat confidentiel confidentielle privé privée privato privata confidenziale riservato riservata
+secreto secreta segreto segreta vertraulich geheim vertrouwelijk geheime prywatne prywatny prywatna poufne poufny soukromé soukromý soukromá důvěrné důvěrný
+súkromné súkromný dôverné privatno povjerljivo privát bizalmas titkos confidențial tajne tajný tajné fortrolig fortroligt konfidentiellt hemlig hemligt hemmelig
+yksityinen luottamuksellinen salainen özel gizli ιδιωτικό απόρρητο εμπιστευτικό
+приватно приватный приватная приватне приватна конфиденциально конфіденційно секретно таємно частно поверително
+خاص سري سرية خصوصی محرمانه פרטי סודי חסוי निजी गोपनीय
+私密 私有 机密 機密 保密 隐私 隱私 非公開 極秘 プライベート 비공개 기밀 비밀
+riêng-tư bí-mật rahasia ส่วนตัว ความลับ""".split()}
+# Names of the field that holds tags.
+_TAG_KEYS = {_bare(word) for word in """tag tags label labels etiqueta etiquetas étiquette étiquettes etichetta etichette
+schlagwort schlagwörter etikett etiketten etiket etiketler etykieta etykiety štítek štítky štítok tagit tunnisteet ετικέτα ετικέτες
+тег теги метка метки мітки етикет етикети وسم وسوم برچسب תגית תגיות टैग 标签 標籤 タグ 태그 nhãn thẻ ป้ายกำกับ แท็ก""".split()}
+_PRIVATE_KEYS = {**_PRIVATE_WORDS, "secret": "secret", "sensitive": "sensitive", **_PRIVATE_KEYS, **dict.fromkeys(_TAG_KEYS, "tags")}
+_NO = {_bare(word) for word in """false no off 0 non não nein falsch faux falso nee nej nei nie ne ei hayır yanlış όχι нет ні не لا خیر לא नहीं 否 いいえ
+아니오 không tidak bukan ไม่""".split()}
+
+
+def _slips(word):
+    """The word with any one letter missing. Two spellings that share a slip are one edit apart."""
+    return {word[:i] + word[i + 1:] for i in range(len(word))} | {word}
+
+
+_SLIPS = [(key, _slips(key)) for key in ("private", "visibility", "confidential")]
+
+
+def _misspelled(key):
+    if key == "primate":
+        return ""
+    return next((right for right, slips in _SLIPS if abs(len(key) - len(right)) < 2 and slips & _slips(key)), "")
+
+
+_KEY = re.compile(r"(?m)(?:^|[{,])[ \t]*[\x22']?([^\W\d_][^\n:,{}\[\]\x22'#]{0,60})[\x22']?[ \t]*:[ \t]*")
 _MARK_VALUE = re.compile(r"\[?[ \t]*[\x22']?([^\n,\x22'\]{}]{0,200})")
 _TAG_LINE = re.compile(r"\[[^\]]*\]?|[^\n}]*")
 _TAG_BLOCK = re.compile(r"[^\n]*+(?:\n[ \t]*+(?:[-#][^\n]*+)?)*+")
@@ -481,40 +525,40 @@ _TAG_BLOCK = re.compile(r"[^\n]*+(?:\n[ \t]*+(?:[-#][^\n]*+)?)*+")
 def private_mark(text):
     """The front-matter field that keeps a note to its owner, or an empty string."""
     block = re.match(r"[ \t]*---[ \t]*\n(.*?)^[ \t]*---[ \t]*$", text, re.S | re.M)
-    front = block[1] if block else ""  # Once: each use of the group copies it.
-    fields = re.finditer(r"(?m)(?:^|[{,])[ \t]*[\x22']?([A-Za-z](?:[ _-]?[A-Za-z]){0,30})[\x22']?[ \t]*:[ \t]*",
-                         front)
+    front = unicodedata.normalize("NFC", block[1]) if block else ""  # Once: each use of the group copies it.
     tagged = 0  # The end of the last tag value that was read.
-    for field in fields:
-        if field.end() < tagged and field[1] in ("tag", "tags"):
-            continue  # Inside a list that was read already.
+    for field in _KEY.finditer(front):
         # isPrivate, is_private, Is-Private and "is private" are one key.
-        key = field[1].casefold()
-        if not key.isalpha():
-            key = key.replace(" ", "").replace("_", "").replace("-", "")
-        if key not in _PRIVATE_KEYS:
-            continue
-        if key in ("tag", "tags"):
-            if field.end() >= tagged:
-                private, tagged = _private_tag(front, field.end())
-                if private:
-                    return _PRIVATE_KEYS[key]
+        name = _bare(field[1].rstrip())
+        key = name if name in _PRIVATE_KEYS else _misspelled(name)
+        if not key or key in _TAG_KEYS and field.end() < tagged:
+            continue  # Not a mark, or inside a list that was read already.
+        if key in _TAG_KEYS:
+            private, tagged = _private_tag(front, field.end())
+            if private:
+                return _PRIVATE_KEYS[key]
             continue
         value = _MARK_VALUE.match(front, field.end())[1]
         value = (re.sub(r"(?:^|[ \t])#.*", "", value) if "#" in value else value).strip().casefold()
-        if (value not in ("internal", "public", "shared") if key == "visibility"
-                else value in ("excluded", "archived", "superseded", "private", "rejected", "secret", "true")
-                if key == "status"
-                else value in ("high", "sensitive", "secret", "private", "confidential", "restricted")
-                if key == "sensitivity"
-                else value in ("private", "confidential", "secret") if key in ("privacy", "access")
-                else value in _FALSE if key == "remoteallowed" else value not in _FALSE):
+        bare = _bare(value)
+        if key != name:  # Misspelled. Only a clear value counts, since another word can look alike.
+            hidden = bare in _PRIVATE_WORDS if key == "visibility" else bare in ("true", "yes", "on", "1")
+        else:
+            hidden = (value not in ("internal", "public", "shared") if key == "visibility"
+                      else value in ("excluded", "archived", "superseded", "private", "rejected", "secret", "true")
+                      if key == "status"
+                      else value in ("high", "sensitive", "secret", "private", "confidential", "restricted")
+                      if key == "sensitivity"
+                      else value in ("private", "confidential", "secret") if key in ("privacy", "access")
+                      else bare in _NO if key == "remoteallowed" else bare not in _NO)
+            hidden = hidden or key in ("status", "sensitivity", "privacy", "access") and bare in _PRIVATE_WORDS
+        if hidden:
             return _PRIVATE_KEYS[key]
     return ""
 
 
 def _private_tag(block, start):
-    """Whether the tag value, inline list or block list here holds private or confidential, and where it ends."""
+    """Whether the tag value, inline list or block list here holds a private mark, and where it ends."""
     found = _TAG_LINE.match(block, start)
     value = found[0].strip()
     if not value or value == "#" or value.startswith("# "):
@@ -523,7 +567,10 @@ def _private_tag(block, start):
     # A tag may hold spaces: "private equity" is one.
     items = re.split(r"[,\[\]{}\n]|[ \t](?=#)", value.casefold())
     tags = (item.strip(" \t\"'").removeprefix("-").strip(" \t\"'#") for item in items)
-    return any(part in ("private", "confidential") for tag in tags for part in tag.split("/")), found.end()
+    # A second tag field inside a value that was read to the end of its line.
+    tags = (rest if (cut := tag.partition(":"))[1] and _bare(cut[0].strip(" \t\"'")) in _TAG_KEYS and (rest := cut[2].strip(" \t\"'#"))
+            else tag for tag in tags)
+    return any(_bare(part.strip()) in _PRIVATE_WORDS for tag in tags for part in tag.split("/")), found.end()
 
 
 _META = re.compile(r"# [^\n]+\n\nKind: (\w+) *\nCreated: (\S+) *\n(?:Said: (\w+) *\n)?(?:(?:Project|Home): \[\[.*?\]\]\n)?")

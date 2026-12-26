@@ -6,6 +6,12 @@ Each entry describes its own release. 3.0 removed several features that older en
 
 Two fictional vaults exchanged notes and task state through a disposable Git repository on Windows. Tests with an in-memory journal covered competing writers, a lost acknowledgement, an interrupted file replacement, private records, scope, provenance, retirement and conflict resolution. Separate Cloud checks confirmed retrieval and a return handoff in a private integration. These checks do not establish automatic hook delivery by a Cloud host or guarantee delivery after a workspace is discarded.
 
+## Search and screening after 3.1.0
+
+A public set of 700 invented notes and 400 spoken-style questions, in one language that is not English, comes with an open and a closed part. The search was tuned on the 257 open questions and on the older questions below. The 143 closed ones were used once, at the end. There the prompt hook delivered the right note for 43 of 89 questions, against 32 with 3.1.0. An unrelated note came with 40 of 54 prompts that need none, against 41, which is still high. One rule for short prompts was corrected after that run. On the older questions over the notes of one real notebook, the hook and the lookup together reached 91 of 112 notes, against 83, and prompts that need no note brought one 11 times out of 62, against 23. These older questions had been used for tuning before. Notes and questions there are in different languages, so the hook alone finds few of them. Hook times with 700 notes did not change.
+
+Old and new screening withheld the same notes among 659 real and 700 invented ones. Invented values were used for the new spellings. The marks in other languages were not reviewed by native speakers.
+
 ## 3.1.0
 
 Private notes of one real notebook, about 440 files, served as the test material on one Windows computer. Questions in the owner's language, which is not English, were written by an assistant that did not know the search. It also wrote the English phrases, so no live translation is measured. Two sets were used for tuning. On a third set, used once after the rule was fixed, the right note reached the assistant for 27 of 38 questions, against 16 in 3.0.0. The hook alone delivered it for 10, against 11: the gain comes from asking for the lookup, which costs a tool call. Corrections after a review brought the same set to 28, which is no longer an independent result.

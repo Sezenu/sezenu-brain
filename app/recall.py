@@ -4,7 +4,7 @@ from bisect import bisect_left
 from collections import Counter
 from dataclasses import replace
 import hashlib
-from itertools import zip_longest
+from itertools import islice, zip_longest
 import os
 import json
 from pathlib import Path
@@ -89,10 +89,14 @@ _EVERYDAY_WORDS = (
     "암호(?!화)", r"has[lł]",
 )
 _MARKUP = r"[*_\"'\x60’]{0,3}"
+# "Wi-Fi password (guest): x" and "Secret Access Key [None]: x". "Tokens [1]" is a footnote.
+_REMARK = r"(?:\s?(?:\([^()\n]{1,30}\)|\[(?!\d)[^\[\]\n]{1,30}\]))?"
+# "Password 2: x". Only after words for a password: "Pin 4: ground" is a wire and "Token 3: the red one" a list.
+_QUALIFIER = r"(?:" + _REMARK + r"|\s#?\d{1,2})"
 _DIGIT = r"(?=[^\s\d]{0,200}\d)"
-_SUFFIX = r")[^\s:=/\\.,;()<>{}\[\]|]{0,20}(?:" + _MARKUP + r"\s*[:=]"
-SECRET_VALUE = (r"\b(?:" + "|".join(_SECRET_WORDS) + _SUFFIX + r"|\s+" + _DIGIT + r"\S{6,})|"
-                r"\b(?:" + "|".join(_EVERYDAY_WORDS) + _SUFFIX + r"\s*" + _MARKUP + _DIGIT + r"\S{6,}|\s+"
+_SUFFIX = r")[^\s:=/\\.,;()<>{}\[\]|]{0,20}(?:" + _MARKUP + _QUALIFIER + _MARKUP + r"\s*[:=]"
+SECRET_VALUE = (r"(?<![^\W_])(?:" + "|".join(_SECRET_WORDS) + _SUFFIX + r"|\s+" + _DIGIT + r"\S{6,})|"
+                r"(?<![^\W_])(?:" + "|".join(_EVERYDAY_WORDS) + _SUFFIX + r"\s*" + _MARKUP + _DIGIT + r"\S{6,}|\s+"
                 + _DIGIT + r"\S{8,})")
 
 
@@ -100,7 +104,7 @@ SECRET_VALUE = (r"\b(?:" + "|".join(_SECRET_WORDS) + _SUFFIX + r"|\s+" + _DIGIT 
 STEMS = ("key", "pass", "pwd", "pin", "secret", "credential", "token", "contras", "senha", "wachtw", "clave", "auth", "cookie",
          "pw", "bearer", "://", "sk-", "k_live", "k_test", "glpat", "npm_", "hf_", "aiza", "ghp_", "gho_", "ghu_", "ghs_", "ghr_",
          "github", "akia", "xox", "kode", "salasan", "sandi", "parol", "laluan", "losenord", "sifre", "khau", "lozink", "hesl",
-         "jelsz", "hasl")
+         "jelsz", "hasl", "identified", "sig=", "define")
 
 
 def _without(text, unwanted):
@@ -392,11 +396,17 @@ class Filter:
 
     def terms(self, text):
         """Keywords and long runs, which read the same on one line."""
-        skip = False
+        return self.keyword(text) or self.long_run(text)
+
+    def keyword(self, text):
         if self.stems and text.isascii():
             lowered = text.lower()
-            skip = not any(stem in lowered for stem in self.stems)
-        return (None if skip else self.words.search(text)) or next((m for m in RUN.finditer(text) if not _readable(m[0])), None)
+            if not any(stem in lowered for stem in self.stems):
+                return None
+        return self.words.search(text)
+
+    def long_run(self, text):
+        return next((m for m in RUN.finditer(text) if not _readable(m[0])), None)
 
 
 SENSITIVE = Filter(
@@ -445,16 +455,16 @@ _FIELD = (r"(?:password|passwd|secret(?!ar)|credential|token(?!i[sz])(?!s\s*[:=]
           r"s?[\w-]{0,24}" + _MARKUP + r"\]?\s*")
 NOTE_SENSITIVE_KEYWORDS = (
     # "max_tokens: 4096" is a limit, not a token.
-    r"(?<![^\W_])(?!tokens\s*(?:[:=]|to)\s*\d{1,7}(?!\S))(?:" + _NAMES + r")(?:" + _MARKUP + r"(?:\s?\([^)\n]{1,30}\))?\s*(?=[:=]|->)|"
+    r"(?<![^\W_])(?!tokens\s*(?:[:=]|to)\s*\d{1,7}(?!\S))(?:" + _NAMES + r")(?:" + _MARKUP + _REMARK + _MARKUP + r"\s*(?=[:=]|->)|"
     # "The password is swordfish." holds a value. "The token is rotated weekly" describes one.
     r"(?=(?:\s+(?:for|to|of|on|in)(?:\s+[\w.-]{1,30}){1,3})?\s+(?:is|was|es|ist|est|lautet)\s+" + _ONE_WORD + r")|"
     r"(?=\s*[は是]\s*[\x21-\x7e]{6})|(?=\s+[\x22'\x60“‘]\S)|"
     r"(?=\s+to\s+(?:[\x22'\x60]|[^\s\d]*\d))|"
     r"(?=[\s|]{1,8}" + _MARKUP + _DIGIT + r"[^\s|]{6,}))|"
     # Names in code and settings: clientSecret, PGPASSWORD, SECRET_KEY, jwt-secret.
-    r"(?<!<)" + _FIELD + r"(?=[:=]|>\s*[^<\s])|"
+    r"(?<!<)" + _FIELD + r"(?=[:=]|>\s*(?:<!\[CDATA\[\s*)?[^<\s])|"
     # Without an end tag "<password> ssh host" is a stand-in: a space and a plain word, a cell border or a closing mark.
-    r"(?<=<)" + _FIELD + r"(?=[:=]|>(?=[^<]{0,200}</)\s*[^<\s]|"
+    r"(?<=<)" + _FIELD + r"(?=[:=]|>\s*<!\[CDATA\[\s*[^<\s]|>(?=[^<]{0,200}</)\s*[^<\s]|"
     r">(?! +(?:\||[^\W\d_](?:[^\W\d_]|-){0,30}(?![^\s.,;)\x60\x22']))|[\x60\x22')\].,;]{1,3}(?!\S))\s*[^<\s])|--[a-z-]{0,20}(?:password|token|secret|key)[\s=]+(?!flag|option|argument)(?=\S)|"
     # Each check follows its literal, so the search can skip to that literal.
     r"_key(?<=[a-z0-9]_key)(?<!sort_key)(?<!primary_key)(?<!foreign_key)(?<!cache_key)(?<!partition_key)(?<!group_key)"
@@ -465,7 +475,13 @@ NOTE_SENSITIVE_KEYWORDS = (
     r"(?<!composite key)\s*(?=[:=])|"
     r"(?:auth(?:orization)?(?<!\wauth)(?<!\wauthorization)|cookie(?<!\wcookie)|pw(?<!\wpw))\s*(?=[:=])|\bbearer\s+" + _DIGIT + r"\S{8,}|"
     r"-----BEGIN [^-]*PRIVATE KEY|://(?:[^/\s:@]*:[^/\s@]+|[^/\s:@]{16,})@|" + _KEY_SHAPES + r"|sk-(?<![a-z0-9]sk-)[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{8,}|"
-    r"github_pat_|AKIA[A-Z0-9]{16}|xox[baprs]-"
+    r"github_pat_|AKIA[A-Z0-9]{16}|xox[baprs]-|"
+    # One label for a name and a password, a short setting name, PHP and SQL statements and a signed storage address.
+    r"(?<![^\W_])(?:user(?:[ _-]?name)?|login|e?mail)\s?(?:[/&,+|]|and)\s?pass\s*(?=[:=])|"
+    r"(?:db|database|sql|mysql|pg|postgres|mongo|redis|smtp|mail|email|ftp|ssh|user|admin|root|login)_pass\s*(?=[:=]\s*[\x22']?[^\s\x22']{4})|"
+    r"(?<![^\W_])(?:passwords?|passwd|passphrase|passcode|mot de passe|contrasena|passwort|senha|wachtwoord|пароль)\s#?\d{1,2}\s*(?=[:=]|->)|"
+    r"\bdefine\s?\(\s?[\x22']\w{0,40}(?:pass|password|secret|token|salt|(?:auth|api|secret|private|access|encryption|logged_in|nonce)_key)[\x22']\s?,\s?(?=[\x22'][^\x22'\s]{6})|"
+    r"\b(?:user|role|login)\s[^\n;]{1,120}?\bidentified\s(?:with\s\S{1,60}\s)?by\s(?=[\x22'][^\x22'\s]{4})|[?&]sig=(?=[\w%+/=-]{16})"
 )
 
 
@@ -476,6 +492,53 @@ SECRET_TITLE = re.compile(r"(?!(?:reset|rotate|refresh|forgot|forgotten|change|h
 # A labeled commit or checksum is public information.
 _HASH = re.compile(r"\b(?:commits?|revision|rev|head|merged?|sha-?1|sha-?256|digest|checksum)\b[\s:=\x60(@-]{1,4}"
                    r"[0-9a-f]{40}(?:[0-9a-f]{24})?(?![0-9a-z])", re.I)
+
+
+# A mask or a variable in the place of a value, and a number of tokens. A note may keep these.
+_VARIABLE = r"(?-i:(?:[A-Z][A-Z0-9]{0,20}_){0,4}(?:PASS|PASSWORD|PASSWD|PWD|TOKEN|SECRET|KEY|AUTH)(?:_[A-Z]{1,20}){0,3})"
+_STAND_IN = re.compile(
+    r"[ \t]{0,3}(?:[:=]|->)[ \t]{0,3}[\x22'\x60]?(?:\[(?:redacted|hidden|masked|removed)\]|\*{3,40}|\u2022{3,40}|"
+    r"<(?:(?:your|my|the)[ _-])?(?:password|passwd|token|secret|api[ _-]?key|key)>|"
+    r"\$\{" + _VARIABLE + r"\}|\$" + _VARIABLE + r"|%" + _VARIABLE + r"%|\{\{ ?(?:[\w-]{1,20}[_.-]){0,3}(?:password|token|secret|key) ?\}\})"
+    r"[\x22'\x60]?[)}\]]{0,3}[.,;]?(?![^\s])", re.I)
+_TOKEN_COUNT = re.compile(
+    r"(?<!backup )(?<!recovery )(?<!access )(?<!reset )(?<!login )\b(?:tokens[*_ \t]{0,4}[:=][*_ \t]{0,4}(?:\d{1,3}(?:[.,]\d{3}){1,4}|\d{1,4}(?:[.,]\d{1,2})?[ \t]?(?:k|m|bn?|thousand|million|billion))|"
+    r"(?:total|used|toplam|gesamt|totaal|totale|всего) token[*_ \t]{0,4}[:=][*_ \t]{0,4}\d{1,3}(?:[.,]\d{3}){2,4})(?=[.,;)]?(?:\s|$))", re.I)
+# What may follow a mask: the next field of the same object, or a line that is a field, a heading or a closing sign.
+_NEXT_FIELD = re.compile(r"[ \t]{0,9}[\x22'][^\W\d][\w .-]{0,40}[\x22'] ?:")
+_NEXT_LINE = re.compile(r"[ \t>*-]{0,20}(?:#|[}\])]|\x60{3}|-{3}|[\x22'*_\x60]{0,3}[^\W\d][\w .-]{0,40}[\x22'*_\x60]{0,3} ?[:=|])")
+# An equals sign, a colon or a space written as a code, as in text copied from a web page or a script.
+_ENCODED = ((re.compile(r"\\u003d|%3d|&#61;|&#x3d;|&equals;", re.I), "="), (re.compile(r"\\u003a|%3a|&#58;|&#x3a;|&colon;", re.I), ":"),
+            (re.compile(r"\\u00a0|&nbsp;|&#160;|&#xa0;", re.I), " "))
+
+
+# A word that could be the value after all, and a field that often holds it.
+_LIKELY = re.compile(r"(?=[^\s\d]{0,60}\d)(?=[^\sA-Za-z]{0,60}[A-Za-z])[^\s]{6}|"
+                     r"^[ \t>*{,\x22'-]{0,20}(?:value|old|new|real|actual|current|previous|admin|root|hint)\b", re.I)
+
+
+def _alone(match):
+    """Drop a stand-in only when no real value seems to stand behind it, on its line or the next three."""
+    after = match.string[match.end():match.end() + 2000]
+    line, _, rest = after.partition("\n")
+    rows = [row for row in rest.split("\n") if row.strip()][:3]
+    if not after.strip() and match.end() + 2000 < len(match.string):
+        return match[0]  # Only blanks so far. The note goes on.
+    if line.strip() and not _NEXT_FIELD.match(line) or rows and not _NEXT_LINE.match(rows[0]):
+        return match[0]
+    parts = [*line.split(","), *rows]
+    return match[0] if any(_LIKELY.search(part[:400]) or len(part) > 400 for part in parts) else " . "
+
+
+def _written(text):
+    """The text that the keyword rules read: codes resolved, without what cannot be a secret."""
+    if "%3" in text or "&" in text or "\\u00" in text:
+        for code, sign in _ENCODED:
+            text = code.sub(sign, text)
+    # Each mask reads the lines behind it. A note with more of them than anyone writes keeps them all.
+    if next(islice(_STAND_IN.finditer(text), 200, None), None) is None:
+        text = _STAND_IN.sub(_alone, text)
+    return _TOKEN_COUNT.sub(" . ", text)
 
 
 def _previous_policy():
@@ -574,15 +637,16 @@ def suppressed(text):
                 or SENSITIVE.structured(text))
 
 
-def private_text(value, sensitive=None, opt_out=None):
+def private_text(value, sensitive=None, opt_out=None, written=None):
+    """The keyword rules read the text in written instead, if there is one. All other rules read the value as it is."""
     sensitive, opt_out = sensitive or SENSITIVE, opt_out or OPT_OUT
     text = _clean(value)
-    folded = _fold(text)
     plain = _plain(text)
-    return bool(private_term(folded) or opted_out(value, opt_out) or sensitive.terms(text) or sensitive.structured(value)
+    words = text if written is None else _clean(written)
+    return bool(private_term(_fold(text)) or opted_out(value, opt_out) or sensitive.structured(value)
+                or sensitive.long_run(text) or plain != text and sensitive.long_run(plain) or sensitive.keyword(words)
                 # The expressions ignore case, so folding ASCII text cannot add a match.
-                or not text.isascii() and sensitive.words.search(folded)
-                or plain != text and sensitive.terms(plain))
+                or not words.isascii() and (sensitive.words.search(_fold(words)) or sensitive.keyword(_plain(words))))
 
 
 _SECRET_HEADING = re.compile(r"^(?:#{1,6} +|\*\*)?(?:[\w-]+ ){0,2}(?:passwords|credentials)(?:\*\*)?:?[ \t]*$", re.I | re.M)
@@ -606,7 +670,8 @@ def _safe(note):
         source = source.replace("/", " ")
     if _secret_title(note):
         return False
-    return not private_text(source + "\n" + text, NOTE_SENSITIVE, MEMORY_OPT_OUT if not _previous else OPT_OUT)
+    text = source + "\n" + text
+    return not private_text(text, NOTE_SENSITIVE, MEMORY_OPT_OUT if not _previous else OPT_OUT, _written(text))
 
 
 def withheld(note):
@@ -615,7 +680,7 @@ def withheld(note):
         return ""
     if note.private:
         return f'the property "{note.private}" that marks it as private'
-    text = _fold(_clean(" ".join((note.source.replace("/", " "), note.title, note.body, note.properties))))
+    text = _fold(_clean(_written("\n".join((note.source.replace("/", " "), note.title, note.body, note.properties)))))
     if match := opted_out("\n".join((note.title, note.body, note.properties)), MEMORY_OPT_OUT):
         return f'the phrase "{match[0]}"'
     if _secret_title(note):
