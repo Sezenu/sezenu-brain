@@ -68,6 +68,7 @@ class RetrievalTests(unittest.TestCase):
         for query in ("3 major bugs", "fix the 3 mails", "2 junior devs", "3 майки"):
             self.assertEqual(lexical.dated(query, pool), query)
         self.assertIn("2026-05-03", lexical.dated("3 mayısta", pool))
+        self.assertTrue(any(form.search("3 december") for form in lexical.spoken_dates()))
         # A date in the question leaves the product name as it was typed.
         self.assertIs(lexical.rank(pool, "What about our PostGIS setup from 3 December then", strict=True)[0][1], pool[3])
 
@@ -77,6 +78,10 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(lexical.query_terms("the die is cast"), {"die", "cast"})
         self.assertEqual(lexical.query_terms("the son of the king"), {"son", "king"})
         self.assertTrue(lexical.topicless("ne var ne yok"))
+        # Every list holds the words as the search splits them.
+        for query in ("और यह क्या है", "y qué es esto", "und was ist das", "и что это", "ما هذا من هنا", "to je co", "ini apa ya"):
+            with self.subTest(query=query):
+                self.assertTrue(lexical.topicless(query))
 
     def test_a_short_number_says_which_one(self):
         pool = [note("Lab 5 notes", "The green pump and its hose."), note("Lab 4 notes", "The green pump."), note("Lab 14", "The green pump.")]

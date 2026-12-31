@@ -4,17 +4,18 @@
 
 **Finding notes**
 
+- Everyday words such as "how", "today" or "please" no longer count as a topic in 27 languages besides English, so fewer unrelated notes arrive. In return the hook alone misses a few right notes that it used to bring. The English lookup asks for those.
 - After a weak match in another language the hook also brings the newest related note, so a decision that changed no longer arrives alone in its old form.
 - A weak match on one or two words that only the text of a note shares brings no note. The hook just asks your assistant for the English lookup.
 - "3 December", in about 25 languages, finds the note dated 2026-12-03. "Lab 4" prefers Lab 4 over Lab 5.
 - Messages such as "commit and push" ask for no lookup, in several languages.
-- The wait at each prompt is shorter in a large project: 1.35 instead of 2.11 seconds with 930 notes on one Windows computer. Nothing new is stored on disk for it.
+- The wait at each prompt is shorter in a large project: 1.53 instead of 1.77 seconds with 930 notes on one busy Windows computer. Nothing new is stored on disk for it.
 
 **Privacy**
 
 - "Don't use my notes for this" now works in plain words, in about 25 languages. It holds for that turn. `[no-memory]` works as before.
-- A private note stays private in a file with unresolved merge conflicts and in copies such as `Trip 2.md`, `Trip - Copy.md` or a `sync-conflict` file.
-- A password alone on the line below its label or heading is withheld, and so are `DbPass: …` and `SmtpPwd=…`.
+- A private note stays private in a file with unresolved merge conflicts and in copies such as `Trip 2.md`, `Trip - Copy.md` or a `sync-conflict` file. Project sync keeps those copies here too.
+- A password alone on the line below its label or heading is withheld, and so are `DbPass: …`, `SmtpPwd=…` and a table with a column for PIN codes.
 - A note is no longer withheld for a version or commit after "pin", for "Cookie: accept only essential ones", for "no memory cliff" or for a picture embedded in it. Embedded pictures and drawings are left out of the text that assistants read.
 - A report from a helper agent that quotes `[no-memory]` no longer mutes your session in Claude Code.
 

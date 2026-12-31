@@ -28,7 +28,7 @@ After setup, hooks deliver the notes and ask your agent to save. You work as usu
 - **Shares between repositories when you say so.** Put the api, web and app of one product in a [group](docs/WORKSPACES.md#share-notes-between-projects) and they read each other's notes. Any project can also let others see its note titles, so an agent learns where the answer is without reading it. Both are off by default.
 - **Moves between your machines when you say so.** [Project sync](docs/PROJECT-SYNC.md) carries the screened notes of one project through a private GitHub repository of yours. New and off by default. Everyone who can read that repository can read the notes, and Git history keeps what was shared.
 - **Says who said it.** `quotes the owner` means that the quoted words, in that order, are in a prompt you typed in that session, or that you marked your own file in `Brain/Owner/` with `Said: owner`. The agent writes the rest of its note. An agent's summary never replaces a note that quotes you.
-- **Finds notes the way you ask.** A long, chatty message or text typed without accents can still find its note. "3 December" finds that day's handoff. When a decision has changed, a weak match brings the later note too. If the first search finds nothing or only a weak match, the hook asks your agent for an English lookup. The agent skips it when a message needs nothing from earlier work. No extra model is needed.
+- **Finds notes the way you ask.** A long, chatty message or text typed without accents can still find its note. Everyday words are left out of the search in 28 languages. "3 December" finds that day's handoff. When a decision has changed, a weak match brings the later note too. If the first search finds nothing or only a weak match, the hook asks your agent for an English lookup. The agent skips it when a message needs nothing from earlier work. No extra model is needed.
 - **Belongs to you.** Plain Markdown files, readable in any editor or in [Obsidian](docs/OBSIDIAN.md). Change agents and keep the memory.
 
 ![A correction is saved with the exact words. A session in another project starts with it.](assets/correction.gif)
@@ -84,9 +84,9 @@ Measured on invented notes with spoken-style questions in a language other than 
 
 | Question | Result |
 | --- | --- |
-| Does the hook alone bring the right note? | 44 of 89 closed questions |
-| And with the English lookup? | 127 of 149 open questions, which were also used for tuning |
-| Does an unrelated note come along when none is needed? | 33 of 54 closed prompts. This is still too often |
+| Does the hook alone bring the right note? | 46 of 80 unseen questions |
+| And with the English lookup? | 128 of 149 questions that were also used for tuning |
+| Does an unrelated note come when none is needed? | 15 of 80 unseen prompts |
 | How long does a prompt wait? | 0.7 seconds with 96 notes, 1.4 with 930, on one Windows computer |
 
 [Details and limits](docs/VALIDATION.md) for this and earlier releases.

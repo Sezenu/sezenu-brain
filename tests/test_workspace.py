@@ -30,6 +30,9 @@ class WorkspaceTests(unittest.TestCase):
         self.cli("add", "Plan", "--body", "Amber signage", *project)
         self.cli("index")
         self.assertIn("Plan", self.cli("search", "amber", *project))
+        self.cli("add", "Visit 2026-12-03", "--body", "Teal lamps", *project)
+        self.cli("index")
+        self.assertIn("Visit", self.cli("search", "3 December", *project))
         path = self.home / "Brain/Projects/Station/Plan.md"
         path.write_text("# Plan\n\nCerulean platform", encoding="utf8")
         self.assertIn("Plan", self.cli("search", "cerulean", *project))

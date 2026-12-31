@@ -4,19 +4,22 @@ Each entry describes its own release. 3.0 removed several features that older en
 
 ## 3.3.0
 
-The public set of invented notes from the 3.2.0 entry was used again, with 160 further questions and 120 about decisions that had changed. The rules for weak matches were chosen on the 257 open questions. There the prompt hook delivered the right note for 74 of 149 questions, against 78 with 3.2.0, and hook and lookup together for 127, against 126. An unrelated note came with 53 of 108 prompts that need none, against 77. This is the price of showing fewer chance matches: the hook alone finds slightly less there.
+The public set of invented notes from the 3.2.0 entry was used again, with its further question sets, all in one language that is not English. The rules were chosen on the open and the further questions. The last set was opened once, after the search rules were final.
 
-| Set | Right note, hook alone | Unrelated note |
+| Set | Right note, hook alone | Unrelated note when none is needed |
 | --- | --- | --- |
-| Changed decisions | 86 of 120, before 66 | not measured |
-| Further questions | 87 of 160, before 97 | 51 of 160, before 74 |
-| Closed questions, run once at the end | 44 of 89, before 43 | 33 of 54, before 40 |
+| Last questions, opened once | 46 of 80, before 56 | 15 of 80, before 32 |
+| Open questions | 75 of 149, before 78 | 37 of 108, before 77 |
+| Further questions | 89 of 160, before 97 | 30 of 160, before 74 |
+| Changed decisions | 83 of 120, before 66 | not measured |
 
-Of 60 questions about a changed decision, 13 brought only the old one, before 37. The closed questions had also been used once for 3.2.0. An unrelated note still comes with half of the prompts that need none.
+So the hook shows about half as many unrelated notes and misses some right ones that it used to bring. Hook and lookup together found 128 of the 149 open questions, before 126. The other sets have no prepared English wordings. Of 60 questions about a changed decision, 13 brought only the old one, before 37.
 
-Times are the median of seven fresh processes on one Windows computer. A prompt took 1.35 seconds with about 930 notes, before 2.11, and 0.73 with 96 notes, before 0.79. The faster ranking alone returned the same notes and passages as the old one for 80 questions on two projects.
+On 112 questions over the English notes of one real notebook, asked in another language, the hook alone found 13 and hook and lookup together 83. Asked in English the hook found 74. Prompts that need no note brought one 1 time out of 62. These questions had been used for tuning before.
 
-Old and new screening were compared on 1,196 real files. Four notes that had been withheld without need became readable and none became hidden. Invented private notes, copies, conflicting versions and passwords below a heading stayed out of the hook text. Each new expression was timed on long runs of one repeated character or word.
+Times on one Windows computer: the prompt hook took a median of 1.53 seconds in a project with about 930 notes, before 1.77, and 0.86 in a small project, before 0.85. Old and new ran alternately, nine times each, while other programs were busy. The faster ranking alone returned the same notes and passages as the old one for 80 questions on two projects. In a random comparison a note that matched only by a piece of a cut web address could be ranked differently.
+
+Old and new screening were compared on 1,196 real files. Four notes that had been withheld without need became readable and none became hidden. A separate read-only review with invented notes then found 14 faults in the new rules, among them passphrases of plain words, a PIN column and copies in project sync that would have been let through. The privacy faults were fixed and have tests. One difference in ranking was accepted and is described above. Each new expression was timed on long runs of one repeated character or word.
 
 The word lists in other languages were not reviewed by native speakers. No live client session, native Linux or macOS run is claimed for this version.
 

@@ -1,6 +1,7 @@
 """Local passage retrieval over caller-selected notes. No persistent search state."""
 
 from collections import Counter, defaultdict
+from functools import lru_cache
 from heapq import heappush, heappushpop
 from math import log
 from pathlib import Path
@@ -105,12 +106,18 @@ def _named(name):
 
 _MONTH = "(?:" + "|".join(f"(?P<m{at}>" + "|".join(map(_named, row.split("|"))) + ")" for at, row in enumerate(_MONTHS, 1)) + r")|(?P<short>" + "|".join(_SHORT) + r")\.?"
 _YEAR = r"(?:,? (?:de |del )?(?P<year>[12]\d{3})(?!\w))?"
-_SPOKEN = tuple(re.compile(form) for form in (
+_SPOKEN = (
     r"(?<![\w.:-])(?P<day>\d{1,2})(?:\.|st|nd|rd|th|er)? (?:of |de |η )?(?:" + _MONTH + r")(?!\w)" + _YEAR,
     r"(?<!\w)(?:" + _MONTH + r") (?:the )?(?P<day>\d{1,2})(?:st|nd|rd|th)?(?![\w:]|[.,]\d)" + _YEAR,
     r"(?<![\w.])(?P<day>\d{1,2})\.(?P<month>\d{1,2})\.(?P<year>[12]\d{3})(?!\w)",
     r"(?<!\w)(?P<day>\d{1,2}) thang (?P<month>\d{1,2})(?!\w)(?: nam (?P<year>[12]\d{3}))?",
-    r"(?:(?P<year>[12]\d{3}) ?[年년] ?)?(?<!\d)(?P<month>\d{1,2}) ?[月월] ?(?P<day>\d{1,2}) ?[日일]"))
+    r"(?:(?P<year>[12]\d{3}) ?[年년] ?)?(?<!\d)(?P<month>\d{1,2}) ?[月월] ?(?P<day>\d{1,2}) ?[日일]")
+
+
+@lru_cache(maxsize=1)
+def spoken_dates():
+    """Compiled only for a prompt with a number, because it takes longer than most searches."""
+    return tuple(map(re.compile, _SPOKEN))
 
 
 def dated(query, pool):
@@ -118,7 +125,7 @@ def dated(query, pool):
     if len(query) > 1500 or not any(map(str.isdecimal, query)):
         return query
     text = _fold(query)
-    for form in _SPOKEN:
+    for form in spoken_dates():
         found = form.search(text)
         if not found:
             continue
@@ -162,7 +169,7 @@ def _agreement(wanted, text):
 # around a request. Spanish, French, German, Portuguese, Italian, Dutch, Swedish, Danish, Norwegian, Finnish, Polish, Czech,
 # Hungarian, Romanian, Turkish, Indonesian, Vietnamese, Swahili, Filipino, Russian, Ukrainian, Bulgarian, Greek, Arabic,
 # Persian, Hebrew and Hindi.
-_EVERYDAY = tuple(frozenset(_fold(line).split()) for line in """
+_EVERYDAY = tuple(frozenset(_tokens(line)) for line in """
 el la los las un una unos unas de del al a y o u e que qué cual cuál cuales quien quién como cómo cuando cuándo donde dónde por porque para con sin en entre sobre es son era fue ser está están estaba hay ha he hemos tiene tengo tenemos yo tú me te se nos mi mis tu tus su sus lo le les esto este esta estos estas eso ese esa no sí si ya muy más menos también solo pero otro otra mismo todo todos toda ahora hoy luego quiero quieres puedo puedes puede hacer haz hazme dame dime pon escribe añade muestra necesito debe favor uno dos tres cuatro cinco bien así algo nada cada hasta desde
 le la les l un une des de du d et ou où que qui quoi quel quelle quels quelles comment quand pourquoi pour par avec sans dans en sur sous entre est sont était c ce cet cette ces ça il elle on nous vous je j tu me m te se s mon ma mes ton ta tes son sa ses notre nos votre vos leur ne n pas plus moins très aussi seulement mais donc si oui non y a ai as avons avez ont avait être avoir fait faire fais faut peux peut veux veut dis donne écris ajoute montre mets besoin merci deux trois quatre cinq même autre tout tous toute maintenant aujourd hui bien alors chaque jusqu depuis
 der die das den dem des ein eine einen einem einer eines und oder aber dass ob wenn weil wie was wer wo wann warum welche welcher welches welchen für mit ohne von vom zu zum zur in im ins an am auf aus bei nach über unter zwischen ist sind war waren sein hat haben habe hatte hatten wird werden wurde ich du er sie es wir ihr mich mir dich dir uns mein meine unser unsere dein deine sich nicht kein keine nur auch noch schon sehr mehr weniger so da hier dann jetzt heute mal bitte kann kannst können soll sollen muss müssen will möchte mach mache machen gib sag schreib zeig füge brauche eins zwei drei vier fünf gleich andere alle alles jede doch denn ja nein bis seit

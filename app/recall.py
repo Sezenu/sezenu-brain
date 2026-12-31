@@ -3,6 +3,7 @@
 from bisect import bisect_left
 from collections import Counter
 from dataclasses import replace
+from functools import lru_cache
 import hashlib
 from itertools import islice, zip_longest
 import os
@@ -451,7 +452,7 @@ _NOT_USE = (r"(?:do not|don't|dont|never|without) (?:us(?:e|ing)|read(?:ing)?|ch
             r"(?:anvand inte|las inte|ignorera)", r"(?:bruk ikke|ikke bruk|brug ikke|ikke brug|les ikke|laes ikke|ignorer)", r"ala (?:kayta|lue)",
             r"nu (?:folosi|folositi|citi|consulta)|ignora", r"(?:jangan|tanpa) (?:gunakan|pakai|baca|menggunakan|membaca)|abaikan")
 _BETWEEN = r"(?: (?:the|any|of|my|your|our|saved|old|older|earlier|previous|personal|mis?|mes|les|tes|vos|meine|deine|die|as|minhas|suas|le|mie|tue|gli|i|miei|mijn|jouw|de|moich|twoich|me|moje|mina|dina|mine|mit|min|mun|minun|mele)){0,4} "
-_LEAVE_OUT = re.compile(_plain(
+_LEAVE_OUT = _plain(
     r"(?<!\w)no (?:notes|memory) (?:for (?:this|now|today)|this time|please)(?!\w)|"
     r"(?<!\w)(?:without|sin|sans|senza|sem|ohne|zonder|bez|utan|uten|uden)(?: any of)? (?:my|our|mis|mes|(?:le )?mie|(?:as )?minhas|meine|mijn|moich|mych|"
     r"mina|mine) (?:(?:old|own|personal|saved) )?(?:notes|notas|notizen|note|notities|notatek|poznamek|anteckningar|notater|noter|memory|memoria)(?!\w)|"
@@ -468,7 +469,19 @@ _LEAVE_OUT = re.compile(_plain(
     r"(?<!\w)μη(?:ν)? (?:χρησιμοποι|διαβα)\w* (?:τις |τη |την )?(?:σημειωσεις|μνημη)|"
     r"(?:不要|别|別|不用|勿)(?:使用|用|读|讀|看|查|参考|參考)?(?:我的?|这些|這些)?(?:笔记|筆記|记忆|記憶)|(?:メモ|ノート|記憶|メモリ)(?:を|は)(?:使わ|見|読ま|参照し)な(?:い|く)|"
     r"(?:메모|노트|기억)(?:를|을|는|은)? ?(?:사용하지|쓰지|보지|읽지) ?(?:마|말)|(?:لا|بدون) (?:تستخدم|تقرا|استخدام|قراءة) (?:ال)?(?:ملاحظات|ذاكرة)\w*|"
-    r"(?:אל|בלי) (?:תשתמש|להשתמש|תקרא) ב?(?:הערות|פתקים|זיכרון)|(?:नोटस|नोट्स|नोट|मेमोरी) (?:का )?(?:उपयोग|इस्तेमाल) (?:मत|न)|(?:ไม่ต้อง|อย่า)(?:ใช้|อ่าน|ดู)(?:บันทึก|โน้ต|ความจำ)"), re.I)
+    r"(?:אל|בלי) (?:תשתמש|להשתמש|תקרא) ב?(?:הערות|פתקים|זיכרון)|(?:नोटस|नोट्स|नोट|मेमोरी) (?:का )?(?:उपयोग|इस्तेमाल) (?:मत|न)|(?:ไม่ต้อง|อย่า)(?:ใช้|อ่าน|ดู)(?:บันทึก|โน้ต|ความจำ)")
+# Every request holds one of these. Most prompts hold none, and compiling the rule takes longer than the rest of a prompt.
+_NOTE_STEMS = tuple(map(_plain, ("note", "nota", "noti", "notl", "notat", "memor", "memoi", "brain", "recuerdos", "souvenirs", "gedachtnis", "speicher",
+                                 "erinnerung", "anotac", "appunti", "aantekening", "geheugen", "pamie", "poznamk", "pamet", "anteckning", "minne",
+                                 "hukommelse", "muisti", "catatan", "ingatan", "hafiza", "belle", "beyn", "kaydetme", "hatirlama", "jegyzet", "ghi chu",
+                                 "bo nho", "заметк", "запис", "памят", "нотатк", "пам'ят", "бележк", "σημειωσ", "μνημη", "笔记", "筆記", "记忆",
+                                 "記憶", "メモ", "ノート", "메모", "노트", "기억", "ملاحظات", "ذاكرة", "הערות", "פתקים", "זיכרון", "नोट",
+                                 "मेमोरी", "บันทึก", "โน้ต", "ความจำ")))
+
+
+@lru_cache(maxsize=1)
+def _leave_out():
+    return re.compile(_LEAVE_OUT, re.I)
 
 
 # "Never start without checking my notes" and "why did you ignore my notes?" ask for them.
@@ -485,7 +498,9 @@ class _LeaveOut:
     """Requests to leave the notes out. A second negation around one turns it into the opposite."""
 
     def search(self, text):
-        for found in _LEAVE_OUT.finditer(text):
+        if not any(stem in text for stem in _NOTE_STEMS):
+            return None
+        for found in _leave_out().finditer(text):
             before = text[max(0, found.start() - 120):found.start()]
             if _KEEPS.search(before) and (_BARE.match(found[0]) or "?" in text[found.end():found.end() + 80]):
                 continue
