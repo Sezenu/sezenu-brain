@@ -1,6 +1,7 @@
 """Local passage retrieval over caller-selected notes. No persistent search state."""
 
 from collections import Counter, defaultdict
+from heapq import heappush, heappushpop
 from math import log
 from pathlib import Path
 import json
@@ -40,22 +41,40 @@ def _fold(text):
     return unicodedata.normalize("NFC", folded.translate(marks)).translate(UNACCENTED)
 
 
-def _tokens(text):
-    for match in _WORD.finditer(_fold(text)):
-        for word in (match[0],) if match[0].isascii() else _DENSE.split(match[0]):
-            if _DENSE.fullmatch(word):
-                if len(word) <= 2 or _KANA.fullmatch(word):
-                    if len(word) <= 96:
-                        yield word
-                else:
-                    yield from (word[i:i + 2] for i in range(len(word) - 1))
-            elif 0 < len(word) <= 96:
-                word = word.strip("-")
-                # A date is one word. Its year alone would match every dated title.
-                if _ID.fullmatch(word) or _DATE.fullmatch(word):
+def _split(run):
+    """The words of one unbroken run of letters, digits and hyphens."""
+    for word in (run,) if run.isascii() else _DENSE.split(run):
+        if _DENSE.fullmatch(word):
+            if len(word) <= 2 or _KANA.fullmatch(word):
+                if len(word) <= 96:
                     yield word
-                else:
-                    yield from filter(None, word.split("-"))
+            else:
+                yield from (word[i:i + 2] for i in range(len(word) - 1))
+        elif 0 < len(word) <= 96:
+            word = word.strip("-")
+            # A date is one word. Its year alone would match every dated title.
+            if _ID.fullmatch(word) or _DATE.fullmatch(word):
+                yield word
+            else:
+                yield from filter(None, word.split("-"))
+
+
+def _tokens(text):
+    for run in _WORD.findall(_fold(text)):
+        yield from _split(run)
+
+
+def _bag(text, table, known):
+    """The distinct terms of a text. Notes share most of their words, so known keeps how each run was split."""
+    if table:
+        return set(_terms(text, table))
+    found = set()
+    for run in set(_WORD.findall(_fold(text))):
+        words = known.get(run)
+        if words is None:
+            words = known[run] = tuple(filter(_useful, _split(run)))
+        found.update(words)
+    return found
 
 
 def identifiers(query):
@@ -173,8 +192,8 @@ def _terms(text, table):
             yield term
 
 
-def _passages(note):
-    """Search aliases like a title but return the note's own prose."""
+def _layout(note):
+    """The title with the search aliases, and the note's own prose on one line."""
     body = note.body[:65536]
     title = note.title[:512] + " " + (getattr(note, "task_id", None) or "")
     if body.startswith("---\n"):
@@ -191,7 +210,11 @@ def _passages(note):
         else:
             lines.append(line)
     body = " ".join(" ".join(lines).split())
-    yield title[:4096]
+    return title[:4096], body
+
+
+def _windows(body):
+    """Overlapping passages of the prose."""
     start = 0
     while start < len(body):
         end = start + 205
@@ -258,14 +281,13 @@ def _matches(query, frequency):
     return mapping
 
 
-def _document(note, table):
-    """The terms of the title and aliases, each passage with its terms, and the terms of the whole note."""
-    spans = _passages(note)
-    title = set(_terms(next(spans), table))
+def _document(note, table, splits):
+    """The terms of the title and aliases, the prose, and the terms of the whole note."""
+    title, body = _layout(note)
+    heading = _bag(title, table, splits)
     for alias in getattr(note, "search_aliases", ()):
-        title.update(_terms(alias, table))
-    parts = [(text, set(_terms(text, table))) for text in spans]
-    return title, parts, title.union(*(part for _, part in parts))
+        heading |= _bag(alias, table, splits)
+    return heading, body, heading | _bag(body, table, splits)
 
 
 def rank(pool, query, *, strict=False, root=None, limit=12):
@@ -277,15 +299,15 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
     if not terms:
         return []
     ids = {w for w in terms if _ID.fullmatch(w)}
-    docs, frequency = [], Counter()
+    docs, frequency, splits = [], Counter(), {}
     remaining = 4_000_000
     for note in pool:
         if remaining <= 0 or len(docs) >= 5000:
             break
         remaining -= min(len(note.body), 65536)
-        title, parts, words = _document(note, table)
+        title, body, words = _document(note, table, splits)
         frequency.update(words)
-        docs.append((note, title, parts, words))
+        docs.append((note, title, body, words))
     if not docs:
         return []
     ids = binding(ids, {w for w in frequency if _ID.fullmatch(w)})
@@ -320,16 +342,30 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
                     hits[q] = max(hits.get(q, 0), factor)
         return hits
 
-    results = []
-    for note, title, parts, words in docs:
+    def total(hits):
+        return sum(weights[w] * f for w, f in hits.items())
+
+    queue = []
+    for place, (note, title, body, words) in enumerate(docs):
         if ids and ids.isdisjoint(words):
+            continue
+        spread = evidence(words)
+        if not spread:
             continue
         headings = evidence(title)
         # Words spread over the note count half, and less in a long note, which holds some of anything.
-        whole = .5 * sum(weights[w] * f for w, f in evidence(words).items()) / (.6 + .4 * min(4, len(note.body) / usual))
+        whole = .5 * total(spread) / (.6 + .4 * min(4, len(note.body) / usual))
+        # No passage can score more than one that holds every matching word of the note.
+        most = whole + 1.2 * total(spread) + 1.35 * total(headings) + (20 if ids else 0)
+        queue.append((-most, place, note, headings, body, whole))
+    queue.sort(key=lambda item: item[:2])
+    results, kept = [], []
+    for most, place, note, headings, body, whole in queue:
+        if len(kept) == limit and -most < kept[0] - 1e-9:
+            break  # The rest cannot enter the list, so their passages are never split.
         best, passage = 0., ""
-        for text, part in parts or [(note.title, set())]:
-            local = evidence(part)
+        for text in _windows(body) if body else (note.title,):
+            local = evidence(_bag(text, table, splits)) if body else {}
             hits = headings.copy()
             for key, value in local.items():
                 hits[key] = max(value, hits.get(key, 0))
@@ -365,5 +401,7 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
             if score > best:
                 best, passage = score, text
         if best:
-            results.append((best, note, passage))
-    return sorted(results, key=lambda item: -item[0])[:limit]
+            results.append((best, place, note, passage))
+            (heappush if len(kept) < limit else heappushpop)(kept, best)
+    results.sort(key=lambda item: (-item[0], item[1]))
+    return [(score, note, passage) for score, _, note, passage in results[:limit]]

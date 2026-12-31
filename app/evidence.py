@@ -250,9 +250,8 @@ def _neighbors(pool, lead, terms, ids, seen):
         note = resolved.get(key)
         if note is None or note.source in seen:
             continue
-        spans = lexical._passages(note)
-        next(spans)  # Exclude title aliases and front matter from returned prose.
-        passage = max(spans, key=lambda s: len(terms & lexical.topic_terms(s)), default="")
+        # The prose only, without title aliases and front matter.
+        passage = max(lexical._windows(lexical._layout(note)[1]), key=lambda s: len(terms & lexical.topic_terms(s)), default="")
         if not passage:
             continue
         item = _candidate((lead.row[0] * .55, note, passage), terms, ids, True)

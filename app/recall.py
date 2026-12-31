@@ -956,7 +956,7 @@ def topic_hits(terms, *texts):
 def heading(note):
     """The title of a note with its aliases."""
     import lexical
-    return " ".join((next(lexical._passages(note)), *note.search_aliases))
+    return " ".join((lexical._layout(note)[0], *note.search_aliases))
 
 
 def elsewhere(brain, root, project, query, best=0, seen=(), seconds=8):
