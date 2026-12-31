@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.3.0
+
+**Finding notes**
+
+- After a weak match in another language the hook also brings the newest related note, so a decision that changed no longer arrives alone in its old form.
+- A weak match on one or two words that only the text of a note shares brings no note. The hook just asks your assistant for the English lookup.
+- "3 December", in about 25 languages, finds the note dated 2026-12-03. "Lab 4" prefers Lab 4 over Lab 5.
+- Messages such as "commit and push" ask for no lookup, in several languages.
+- The wait at each prompt is shorter in a large project: 1.35 instead of 2.11 seconds with 930 notes on one Windows computer. Nothing new is stored on disk for it.
+
+**Privacy**
+
+- "Don't use my notes for this" now works in plain words, in about 25 languages. It holds for that turn. `[no-memory]` works as before.
+- A private note stays private in a file with unresolved merge conflicts and in copies such as `Trip 2.md`, `Trip - Copy.md` or a `sync-conflict` file.
+- A password alone on the line below its label or heading is withheld, and so are `DbPass: …` and `SmtpPwd=…`.
+- A note is no longer withheld for a version or commit after "pin", for "Cookie: accept only essential ones", for "no memory cliff" or for a picture embedded in it. Embedded pictures and drawings are left out of the text that assistants read.
+- A report from a helper agent that quotes `[no-memory]` no longer mutes your session in Claude Code.
+
+**Tasks and handoffs**
+
+- `Status: done`, written by hand in a task, closes it.
+- `--done`, `--next` or `--decision` given twice keeps both texts. The first one used to be lost.
+- When a hook continues a turn, it tells the assistant how to end it: with the complete answer in Codex, which folds earlier messages, and with one short line in Claude Code.
+
+**Update** with `python -I -B update.py --apply` in your workspace, then open a new session. If you use the optional index, run `python brain.py index` once. Hook definitions did not change.
+
 ## 3.2.0
 
 **Finding notes**

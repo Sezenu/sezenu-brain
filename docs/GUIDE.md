@@ -63,7 +63,7 @@ python brain.py task list --project "Newsletter"
 python brain.py task list --project "Newsletter" --all --json
 ```
 
-After checking the result, replace `ID` in `python brain.py task done ID --project "Newsletter"` with the returned task ID. Completion appends a new receipt. It preserves the original note. Keep its Task ID and both records together in the project folder. Context can pin the three most recent open tasks in addition to the handoff and preferences.
+After checking the result, replace `ID` in `python brain.py task done ID --project "Newsletter"` with the returned task ID. Completion appends a new receipt. It preserves the original note. You can also write `Status: done` as the first line of the task file. Keep its Task ID and both records together in the project folder. Context can pin the three most recent open tasks in addition to the handoff and preferences.
 
 ## Read the actual source
 

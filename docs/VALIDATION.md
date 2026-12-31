@@ -2,6 +2,24 @@
 
 Each entry describes its own release. 3.0 removed several features that older entries measured, with their scripts and guides.
 
+## 3.3.0
+
+The public set of invented notes from the 3.2.0 entry was used again, with 160 further questions and 120 about decisions that had changed. The rules for weak matches were chosen on the 257 open questions. There the prompt hook delivered the right note for 74 of 149 questions, against 78 with 3.2.0, and hook and lookup together for 127, against 126. An unrelated note came with 53 of 108 prompts that need none, against 77. This is the price of showing fewer chance matches: the hook alone finds slightly less there.
+
+| Set | Right note, hook alone | Unrelated note |
+| --- | --- | --- |
+| Changed decisions | 86 of 120, before 66 | not measured |
+| Further questions | 87 of 160, before 97 | 51 of 160, before 74 |
+| Closed questions, run once at the end | 44 of 89, before 43 | 33 of 54, before 40 |
+
+Of 60 questions about a changed decision, 13 brought only the old one, before 37. The closed questions had also been used once for 3.2.0. An unrelated note still comes with half of the prompts that need none.
+
+Times are the median of seven fresh processes on one Windows computer. A prompt took 1.35 seconds with about 930 notes, before 2.11, and 0.73 with 96 notes, before 0.79. The faster ranking alone returned the same notes and passages as the old one for 80 questions on two projects.
+
+Old and new screening were compared on 1,196 real files. Four notes that had been withheld without need became readable and none became hidden. Invented private notes, copies, conflicting versions and passwords below a heading stayed out of the hook text. Each new expression was timed on long runs of one repeated character or word.
+
+The word lists in other languages were not reviewed by native speakers. No live client session, native Linux or macOS run is claimed for this version.
+
 ## 3.2.0
 
 A public set of 700 invented notes and 400 spoken-style questions, in one language that is not English, comes with an open and a closed part. The search was tuned on the 257 open questions and on the older questions below. The 143 closed ones were used once, at the end. There the prompt hook delivered the right note for 43 of 89 questions, against 32 with 3.1.0. An unrelated note came with 40 of 54 prompts that need none, against 41, which is still high. One rule for short prompts was corrected after that run. On the older questions over the notes of one real notebook, the hook and the lookup together reached 91 of 112 notes, against 83, and prompts that need no note brought one 11 times out of 62, against 23. These older questions had been used for tuning before. Notes and questions there are in different languages, so the hook alone finds few of them. Hook times with 700 notes did not change.

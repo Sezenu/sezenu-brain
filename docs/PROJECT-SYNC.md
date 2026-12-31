@@ -19,7 +19,7 @@ A connected parent session fetches before startup recall. CLI saves and task cha
 
 Use a separate empty vault in a writable, private directory outside the checkout. Initialize only this project with the engine's `ensure_project`. A fresh task must fetch before reading and sync after each save, including a handoff before it finishes. Where client hooks are unavailable, include these steps in the repository instructions and wrap the save commands. Startup then depends on the agent following the instructions. Verify access from a fresh task. A Cloud workspace discarded before its first successful push can lose pending notes. Never put a credential in the repository, vault, arguments or logs.
 
-The source helper `python tools/project_sync.py bundle --tag v3.2.0` builds a runtime archive from a reviewed local tag plus the two sync modules. Pin its reported digest in a private adapter before extracting. It never packages the user's notebook. An adapter may use `trusted_source=True` only on a replica that trusts the original author's provenance. Default imports quarantine new owner claims and edits to owner-quoted notes. Cloud summaries must stay agent-authored unless the normal quote checks ran.
+The source helper `python tools/project_sync.py bundle --tag v3.3.0` builds a runtime archive from a reviewed local tag plus the two sync modules. Pin its reported digest in a private adapter before extracting. It never packages the user's notebook. An adapter may use `trusted_source=True` only on a replica that trusts the original author's provenance. Default imports quarantine new owner claims and edits to owner-quoted notes. Cloud summaries must stay agent-authored unless the normal quote checks ran.
 
 ## What travels
 
