@@ -210,9 +210,22 @@ _APPROVAL = re.compile(
         key=lambda word: (-len(word), word))) + r")(?:[\s,.!…،、，。]+|$)){1,6}")
 
 
+# "commit and push", "commitle ve pushla", "ok, haz commit y push". What to do is on the screen, not in a note.
+_ROUTINE = {part for word in _APPROVALS.replace("\n", "|").split("|") for part in evidence.plain(word).split()} | set(
+    """ok okay yes sure please thanks and then now it them this that all changes everything the my go ahead run tests test
+    et y e i u ve und en og och ja a haz faz fais mach esto isto ca das alles todo tudo tout tutto los las les o os cambios bunu hepsini simdi
+    sonra et at lutfen и а все это 一下 吧 して ください""".split())
+_GIT = re.compile(r"(?:commit|push|pull|merge|rebase|stage)[^\W\d_]{0,6}|git|(?:за)?(?:пуш|комм?ит)\w{0,4}|提交|推送|コミット|プッシュ|커밋\w{0,3}|푸시\w{0,3}")
+
+
 def routine(prompt):
-    if _APPROVAL.fullmatch(evidence.plain(prompt)):
+    plain = evidence.plain(prompt)
+    if _APPROVAL.fullmatch(plain):
         return True
+    if len(prompt) <= 80 and not _QUESTION.search(prompt):
+        words = re.findall(r"[^\W_]+", plain)
+        if any(map(_GIT.fullmatch, words)) and all(w in _ROUTINE or _GIT.fullmatch(w) for w in words):
+            return True
     if re.fullmatch(r"[\s,.!…]*(?:(?:ok(?:ay)?|thanks?|thank you|yes|sure|go ahead|continue|"
                     r"merci|oui|"
                     r"sí|gracias|continúa|danke|ja|weiter|vale|好的|谢谢|ありがとう)(?:[\s,.!…]+|$)){1,6}", prompt, re.I):
@@ -300,8 +313,14 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
     duty = not balanced or bool(_PAST.search(prompt))
     weak = ask and balanced and bool(rows) and not stats.get("conflicts")
     if weak:
-        rows = rows[:1]
-        slots += 1  # The doubtful note does not take the place of a note that the search finds.
+        # A later note on the subject may have changed what the best match says. Dates tell them apart.
+        later = [row for row in rows[1:] if not row[-1].startswith("Library/") and row[-2] > rows[0][-2]][:1]
+        rows = rows[:1] + later
+        shared, asked, heading = stats.get("shared", (3, 3, 1))
+        if shared < 3 and shared < asked and not heading:
+            rows = []  # One or two words somewhere in its text are chance. The search alone decides.
+        slots += len(rows)  # Doubtful notes do not take the place of a note that the search finds.
+        limit += sum(len(json.dumps(row, ensure_ascii=False).encode()) + 1 for row in later)
     prefix = [WARNING] if stats.get("conflicts") else []
     ticket = secrets.token_hex(12)
     if ask:
@@ -353,7 +372,7 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
         tags.append(tag)
         volatile |= row[0].split()[0] in ("task", "handoff", "decision")
     if weak and tags:
-        limit += len(lines[-1].encode()) + 1
+        limit += len(lines[-len(tags)].encode()) + 1
     context = "\n".join(lines)
     info = dict(mode=mode, translated=stats.get("translated", 0),
                 original=stats.get("original", 0), conflicts=stats.get("conflicts", 0),
@@ -392,6 +411,11 @@ def cancel(home, session):
                           THEN CASE WHEN can_retry THEN 'missed' ELSE 'skipped' END ELSE status END WHERE session=?""", (session,))
 
 
+def retry_reason(home, project, row):
+    return (RETRY + row["ticket"] + ". No completed English search. " + instruction(home, project, row["ticket"])
+            + " Do not repeat the original task or bypass a permission denial." + worklog.closing(row["client"]))
+
+
 def stop(home, project, session, mode, already_active):
     with ledger(home) as db:
         if db is None:
@@ -413,9 +437,7 @@ def stop(home, project, session, mode, already_active):
         if not retry:
             db.execute("UPDATE lookups SET constraints_hash=NULL WHERE ticket=?", (row["ticket"],))
         if retry:
-            return {"decision": "block", "reason": RETRY + row["ticket"] + ". No completed English search. "
-                    + instruction(home, project, row["ticket"])
-                    + " Do not repeat the original task or bypass a permission denial."}
+            return {"decision": "block", "reason": retry_reason(home, project, row)}
         return {"systemMessage": "Sezenu Brain: English lookup unverified for this turn. No further retry."}
 
 
@@ -429,13 +451,11 @@ def is_retry(home, session, prompt, project):
     with ledger(home) as db:
         if db is None:
             return False
-        row = db.execute("SELECT ticket FROM lookups WHERE session=? AND status='retry_requested'",
+        row = db.execute("SELECT ticket, client FROM lookups WHERE session=? AND status='retry_requested'",
                          (session,)).fetchone()
         if not row:
             return False
-        reason = (RETRY + row["ticket"] + ". No completed English search. "
-                  + instruction(home, project, row["ticket"])
-                  + " Do not repeat the original task or bypass a permission denial.")
+        reason = retry_reason(home, project, row)
         return prompt.removesuffix(" " + worklog.OWNERSHIP) in (reason, reason + save_hint(session))
 
 

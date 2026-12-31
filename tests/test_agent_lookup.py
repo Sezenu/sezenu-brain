@@ -240,6 +240,34 @@ class AgentSearch(unittest.TestCase):
         self.assertNotIn("agent-search", str(self.hook(prompt="¿Bicycle shed?", session="full")))
         self.assertNotIn("agent-search", str(self.hook(prompt="Move the bicycles to the north wall", session="english")))
 
+    def test_a_weak_match_brings_the_later_note_or_nothing(self):
+        def shown(*rows, **stats):
+            text = "\n".join([recall.HEADER, *(json.dumps(row) for row in rows)])
+            return agent_lookup.plan(self.home, "Atlas", f"{abs(hash(text + str(stats))):024x}"[:24], "claude", "wo steht das regal im lager", text, 350, "balanced",
+                                     str(rows) + str(stats), "retry", stats)
+        old = ["note", "Shelf", "The shelf stands in the north.", "2026-01-05", "Projects/Atlas/Shelf.md"]
+        new = ["note", "Shelf moved", "The shelf stands in the south.", "2026-03-05", "Projects/Atlas/Shelf moved.md"]
+        other = ["note", "Lamp", "A lamp hangs in the store.", "2025-01-05", "Projects/Atlas/Lamp.md"]
+        found = shown(old, other, new)
+        self.assertIn("Shelf.md", found)
+        self.assertIn("Shelf moved.md", found)
+        self.assertNotIn("Lamp.md", found)
+        self.assertNotIn("Shelf moved.md", shown(new, old).partition("Shelf moved.md")[2])
+        # One or two words that only its text shares are chance.
+        self.assertNotIn("Shelf.md", shown(old, shared=(2, 5, 0)))
+        self.assertIn("agent-search", shown(old, shared=(2, 5, 0)))
+        self.assertIn("Shelf.md", shown(old, shared=(2, 5, 1)))
+
+    def test_routine_git_messages(self):
+        for text in ("commit and push", "ok, commit it", "haz commit y push", "commit et push", "commit ve push et", "закоммить", "提交 推送"):
+            self.assertTrue(agent_lookup.routine(text), text)
+        for text in ("why did we push the release", "commit message convention", "push notifications", "commit and push?"):
+            self.assertFalse(agent_lookup.routine(text), text)
+
+    def test_a_continued_turn_ends_the_way_the_client_shows_it(self):
+        for client, words in (("codex", "complete answer"), ("claude", "do not repeat it")):
+            self.assertIn(words, agent_lookup.retry_reason(self.home, "Atlas", dict(ticket="a" * 24, client=client)))
+
     def test_best_match_is_shortened_rather_than_replaced(self):
         best = ["decision", "Moved tile storage", "Map tiles moved to RocksDB. " + "The old engine was slow. " * 8,
                 "Projects/Atlas/Moved tile storage.md"]

@@ -77,6 +77,77 @@ def _bag(text, table, known):
     return found
 
 
+# The first letters of each month's name, in about 25 languages.
+_MONTHS = tuple("|".join(sorted({_fold(name) for name in row.split()}, key=lambda name: (-len(name), name))) for row in (
+    "januar janvier enero janeiro gennaio stycz leden ledna tammiku ocak ianuarie янв січ ιανουαρ يناير ינואר जनवरी",
+    "februar fevrier febrero fevereiro febbraio luty lutego unor helmiku subat februarie фев лют φεβρουαρ فبراير פברואר फरवरी",
+    "march mars marzo marco marzec marca marz maart brezen brezna maaliskuu mart maret marcius марта март берез μαρτ مارس מרץ मार्च",
+    "april avril abril aprile kwiet duben dubna huhtiku nisan aprilie апр квіт απριλ ابريل אפריל अप्रैल",
+    "may mai mayo maio maggio maj maja kveten kvetna toukoku mayis mei majus мая маи трав μαι مايو מאי मई",
+    "june juin junio junho giugno czerw cerven cervna kesaku haziran iunie juni junius июн черв ιουν يونيو יוני जून",
+    "july juillet julio julho luglio lipiec lipca cervenec cervence heinaku temmuz iulie juli julius июл лип ιουλ يوليو יולי जुलाई",
+    "august aout agosto sierp srpen srpna eloku agustos agustus авг серп αυγουστ اغسطس אוגוסט अगस्त",
+    "september septembre septiembre setembro settembre wrzes zari syysku eylul septembrie szeptember сен верес σεπτεμβρ سبتمبر ספטמבר सितंबर",
+    "october octobre octubre outubro ottobre oktober pazdz rijen rijna lokaku ekim octombrie окт жовт οκτωβρ اكتوبر אוקטובר अक्टूबर",
+    "november novembre noviembre novembro listopad marrasku kasim noiembrie ноя листопад νοεμβρ نوفمبر נובמבר नवंबर",
+    "december decembre diciembre dezembro dicembre dezember grudzien grudnia prosin jouluku aralik desember decembrie дек груд δεκεμβρ ديسمبر דצמבר दिसंबर"))
+_SHORT = {name: at + 1 for at, row in enumerate(("jan ene janv", "feb fev", "mar", "apr abr avr", "", "jun", "jul", "aug ago", "sep sept", "oct okt",
+                                                 "nov", "dec dez dic des")) for name in row.split()}
+_MONTH = "(?:" + "|".join(f"(?P<m{at}>{row})" for at, row in enumerate(_MONTHS, 1)) + r")\w{0,6}|(?P<short>" + "|".join(_SHORT) + r")\.?"
+_YEAR = r"(?:,? (?:de |del )?(?P<year>[12]\d{3})(?!\w))?"
+_SPOKEN = tuple(re.compile(form) for form in (
+    r"(?<![\w.:-])(?P<day>\d{1,2})(?:\.|st|nd|rd|th|er)? (?:of |de |η )?(?:" + _MONTH + r")(?!\w)" + _YEAR,
+    r"(?<!\w)(?:" + _MONTH + r") (?:the )?(?P<day>\d{1,2})(?:st|nd|rd|th)?(?![\w:]|[.,]\d)" + _YEAR,
+    r"(?<![\w.])(?P<day>\d{1,2})\.(?P<month>\d{1,2})\.(?P<year>[12]\d{3})(?!\w)",
+    r"(?<!\w)(?P<day>\d{1,2}) thang (?P<month>\d{1,2})(?!\w)(?: nam (?P<year>[12]\d{3}))?",
+    r"(?:(?P<year>[12]\d{3}) ?[年년] ?)?(?<!\d)(?P<month>\d{1,2}) ?[月월] ?(?P<day>\d{1,2}) ?[日일]"))
+
+
+def dated(query, pool):
+    """Write a spoken date the way notes do, "3 December" as 2026-12-03, when a note here has that day."""
+    if len(query) > 1500 or not any(map(str.isdecimal, query)):
+        return query
+    text = _fold(query)
+    for form in _SPOKEN:
+        found = form.search(text)
+        if not found:
+            continue
+        parts = found.groupdict()
+        month = parts.get("month") or _SHORT.get(parts.get("short")) or next(at for at in range(1, 13) if parts.get(f"m{at}"))
+        month, day = int(month), int(parts["day"])
+        if not (1 <= month <= 12 and 1 <= day <= 31):
+            continue
+        written = re.compile(rf"(?<!\d){parts['year'] or '[12][0-9]{3}'}-{month:02}-{day:02}(?!\d)")
+        known = {m for note in pool for m in written.findall(note.title + " " + note.body[:65536])}
+        return text[:found.start()] + " " + max(known) + " " + text[found.end():] if known else query
+    return query
+
+
+# "Lab 4", "week 12", "4. hafta": too short to be a word of its own, but it says which one is meant.
+_NUMBERED = re.compile(r"(?<![\w.:-])([^\W\d_]{2,24})[ #-]{1,2}(\d{1,2})(?![\w%:]|[.,-]\d)|"
+                       r"(?<![\w.:-])(\d{1,2})(?:\.|st|nd|rd|th|er|e|a|o)? ([^\W\d_]{2,24})(?!\w)")
+
+
+def _numbered(text):
+    pairs = {}
+    for a, number, other, b in _NUMBERED.findall(text):
+        word = a or b
+        if word not in _GENERIC and len(pairs) < 8:
+            pairs.setdefault(word[:5], set()).add(int(number or other))
+    return pairs
+
+
+def _agreement(wanted, text):
+    """More for the number that was asked for, less for another number beside the same word."""
+    if not wanted:
+        return 1.
+    held = defaultdict(set)
+    for a, number, other, b in _NUMBERED.findall(_fold(text)):
+        held[(a or b)[:5]].add(int(number or other))
+    shared = [(numbers, held[word]) for word, numbers in wanted.items() if word in held]
+    return 1. if not shared else 1.35 if any(a & b for a, b in shared) else .75
+
+
 def identifiers(query):
     return {w for w in _tokens(query) if _ID.fullmatch(w)}
 
@@ -294,7 +365,9 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
     """Return (relative score, original note, best contiguous passage) in stable order."""
     if limit <= 0 or not query:
         return []
+    query = dated(query, pool)
     table = _dictionary(root)
+    wanted = _numbered(_fold(query)) if len(query) <= 1500 and any(map(str.isdecimal, query)) else {}
     terms = list(dict.fromkeys(_terms(query[:16000], table)))
     if not terms:
         return []
@@ -357,10 +430,11 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
         whole = .5 * total(spread) / (.6 + .4 * min(4, len(note.body) / usual))
         # No passage can score more than one that holds every matching word of the note.
         most = whole + 1.2 * total(spread) + 1.35 * total(headings) + (20 if ids else 0)
-        queue.append((-most, place, note, headings, body, whole))
+        agrees = _agreement(wanted, note.title + " " + body)
+        queue.append((-most * agrees, place, note, headings, body, whole, agrees))
     queue.sort(key=lambda item: item[:2])
     results, kept = [], []
-    for most, place, note, headings, body, whole in queue:
+    for most, place, note, headings, body, whole, agrees in queue:
         if len(kept) == limit and -most < kept[0] - 1e-9:
             break  # The rest cannot enter the list, so their passages are never split.
         best, passage = 0., ""
@@ -398,6 +472,7 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
                 score += sum(weights[w] * f for w, f in headings.items())
             if explicit:
                 score += 20
+            score *= agrees
             if score > best:
                 best, passage = score, text
         if best:

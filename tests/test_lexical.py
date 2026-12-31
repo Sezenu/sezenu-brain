@@ -53,6 +53,20 @@ class RetrievalTests(unittest.TestCase):
             self.assertIs(lexical.rank(pool, query, strict=True)[0][1], pool[found], query)
         self.assertFalse(lexical.rank(pool, "requests time out after 30 seconds", strict=True))
 
+    def test_a_spoken_date_finds_the_day(self):
+        pool = [note("Handoff 2026-12-03 101010 UTC", "Fixed the pump."), note("Handoff 2026-11-03 101010 UTC", "Moved the lamp."),
+                note("Handoff 2025-12-03 101010 UTC", "Painted the pier.")]
+        for query in ("on 3 December", "December 3rd", "3 décembre", "3. Dezember", "3 de diciembre", "3 grudnia", "3 aralıkta", "3 joulukuuta",
+                      "3 декабря", "12月3日", "12월 3일", "3.12.2026"):
+            self.assertIs(lexical.rank(pool, query, strict=True)[0][1], pool[0], query)
+        self.assertIs(lexical.rank(pool, "3 December 2025", strict=True)[0][1], pool[2])
+        self.assertEqual(lexical.dated("4 December, may 3 pumps run?", pool), "4 December, may 3 pumps run?")
+
+    def test_a_short_number_says_which_one(self):
+        pool = [note("Lab 5 notes", "The green pump and its hose."), note("Lab 4 notes", "The green pump."), note("Lab 14", "The green pump.")]
+        self.assertIs(lexical.rank(pool, "green pump in lab 4", strict=True)[0][1], pool[1])
+        self.assertIs(lexical.rank(pool, "green pump in the 5th lab", strict=True)[0][1], pool[0])
+
     def test_text_without_spaces(self):
         pool = [note("保存先", "データベースはPostgreSQLを採用した。"), note("港", "港のクレーンはOPS-72で点検する。"),
                 note("地図", "地图图块保存在本地磁盘。")]

@@ -436,8 +436,42 @@ MEMORY_OPT_OUT = re.compile(
     r"\b(?:no[ _-]?memory" + _PROGRAM + r"|" + _SPEAKER + r"(?:do not|don't|dont|never) (?:use (?:the |my )?memory|remember)"
     r"|without memory" + _PROGRAM + r"|sin memoria|sans memoire|ohne speicher|non memorizzare)\b"
 )
+# In a note "no memory cliff" is about a program. The words count there as a tag or as a request of their own.
+NOTE_OPT_OUT = re.compile(MEMORY_OPT_OUT.pattern.replace("no[ _-]?memory", r"no(?:[_-]?memory|[ ]memory(?=\s*(?:$|[\]\n.,;:!?)]|please\b|for\b)))", 1))
+# A request to leave the notes out of one answer or to keep a message out of them, in further languages. Prompts only:
+# a note may quote it. Written without accents, like the folded text it is matched against.
+_NOTES = (r"(?:notes?|memory|memories|brain)", r"(?:notas?|memoria|recuerdos)", r"(?:notes|memoire|souvenirs)",
+          r"(?:notizen|gedachtnis|speicher|erinnerungen)", r"(?:notas?|anotacoes|memoria)", r"(?:note|appunti|memoria)",
+          r"(?:notities|aantekeningen|geheugen)", r"(?:notatek|notatki|pamieci|pamiec)", r"(?:poznamky|pamet)",
+          r"(?:anteckningar(?:na)?|minnet?)", r"(?:noter(?:ne)?|notat(?:er|ene|erne)|hukommelsen|minnet)", r"(?:muistiinpanoj\w*|muistia)",
+          r"(?:notitele|notite|memoria)", r"(?:catatan|memori|ingatan)")
+_NOT_USE = (r"(?:do not|don't|dont|never|without) (?:us(?:e|ing)|read(?:ing)?|check(?:ing)?|look(?:ing)? (?:at|in|into)|consult(?:ing)?|search(?:ing)?)|ignore",
+            r"(?:no|sin) (?:uses?|usar|utilices|utilizar|leas|leer|mires|mirar|consultes|consultar)|ignora",
+            r"(?:n'utilise[zs]? pas|n'utiliser pas|ne (?:lis|lisez|regarde|regardez|consulte|consultez) pas|sans (?:utiliser|lire|consulter))|ignore[zr]?",
+            r"(?:ignoriere|ohne)", r"nao (?:uses?|usar|utilizes?|leias?|consultes?)|ignor[ea]|sem usar", r"(?:non|senza) (?:usare|utilizzare|leggere|consultare|guardare)|ignora",
+            r"negeer", r"nie (?:uzywaj|korzystaj z|czytaj|zagladaj do)|zignoruj|bez uzywania", r"(?:nepouzivej|nepouzivejte|necti|ignoruj)",
+            r"(?:anvand inte|las inte|ignorera)", r"(?:bruk ikke|ikke bruk|brug ikke|ikke brug|les ikke|laes ikke|ignorer)", r"ala (?:kayta|lue)",
+            r"nu (?:folosi|folositi|citi|consulta)|ignora", r"(?:jangan|tanpa) (?:gunakan|pakai|baca|menggunakan|membaca)|abaikan")
+_BETWEEN = r"(?: (?:the|any|my|your|our|saved|mis?|mes|les|tes|vos|meine|deine|die|as|minhas|suas|le|mie|tue|gli|i|miei|mijn|jouw|de|moich|twoich|me|moje|mina|dina|mine|mit|min|mun|minun|mele)){0,3} "
+NO_NOTES = re.compile(_plain(
+    r"(?<!\w)(?:" + "|".join(rf"(?:{verb}){_BETWEEN}{noun}" for verb, noun in zip(_NOT_USE, _NOTES)) + r")(?!\w)"
+    # "The notes column" and "memory usage" belong to a program.
+    r"(?![ -](?:apps?|fields?|columns?|tables?|files?|pages?|apis?|tabs?|views?|leaks?|cach\w+|map\w*|usage|limits?|pools?|blocks?|"
+    r"address\w*|bandwidth|cards?|release|section|component)\b)|"
+    # The verb comes last or changes its ending.
+    r"\b(?:benutze?|verwende|nutze?|lies|gebruik|lees)(?: (?:bitte|alsjeblieft))?" + _BETWEEN + r"(?:notizen|gedachtnis|erinnerungen|notities|aantekeningen|geheugen)(?: (?:dafur|hierfur|hiervoor|dabei|jetzt|nu))? (?:nicht|niet)\b|"
+    r"\b(?:notlar\w{0,8}|hafiza\w{0,6}|bellek\w{0,6}|bellegi\w{0,4}|beyn\w{0,6})(?: (?:hic|simdi|burada|bunda|bunun icin))? (?:kullanma|kullanmadan|bakma|bakmadan|okuma|okumadan)(?:yin|yin lutfen)?\b|"
+    r"\b(?:bunu|bu (?:sohbet|konusma|mesaj|oturum)\w{0,4}) (?:hafizaya |beyne |notlara )?(?:kaydetme|hatirlama)(?:yin)?\b|"
+    r"\bne (?:haszn[a]ld|olvasd)(?: \w{1,4}){0,2} (?:jegyzet\w*|memori\w*)|\b(?:dung|khong) (?:dung|doc|su dung) (?:cac )?(?:ghi chu|bo nho)|"
+    r"(?<!\w)не (?:используи|использовать|читаи|смотри|використовуи|читаите|използваи)(?:те)? (?:в )?(?:мои |моі |моите |эти )?(?:заметк|запис|памят|нотатк|пам'ят|бележк)\w*|"
+    r"(?<!\w)μη(?:ν)? (?:χρησιμοποι|διαβα)\w* (?:τις |τη |την )?(?:σημειωσεις|μνημη)|"
+    r"(?:不要|别|別|不用|勿)(?:使用|用|读|讀|看|查|参考|參考)?(?:我的?|这些|這些)?(?:笔记|筆記|记忆|記憶)|(?:メモ|ノート|記憶|メモリ)(?:を|は)(?:使わ|見|読ま|参照し)な(?:い|く)|"
+    r"(?:메모|노트|기억)(?:를|을|는|은)? ?(?:사용하지|쓰지|보지|읽지) ?(?:마|말)|(?:لا|بدون) (?:تستخدم|تقرا|استخدام|قراءة) (?:ال)?(?:ملاحظات|ذاكرة)\w*|"
+    r"(?:אל|בלי) (?:תשתמש|להשתמש|תקרא) ב?(?:הערות|פתקים|זיכרון)|(?:नोटस|नोट्स|नोट|मेमोरी) (?:का )?(?:उपयोग|इस्तेमाल) (?:मत|न)|(?:ไม่ต้อง|อย่า)(?:ใช้|อ่าน|ดู)(?:บันทึก|โน้ต|ความจำ)"), re.I)
+
+
 # Saved notes discuss tokens and passwords. Withhold one only for a value, a key or an opt-out.
-_NAMES = (r"(?:api|private|access)[ _-]?keys?|passwords?|passwd|pwd|pin|passphrase|passcode|secrets?|credentials?|"
+_NAMES = (r"(?:api|private|access)[ _-]?keys?|passwords?|passwd|pwd|passphrase|passcode|secrets?|credentials?|"
           r"tokens?|mot de passe|contrasena|passwort|senha|wachtwoord|пароль|密码|パスワード|clave[ _-]?privada")
 # A table row that names a secret in its first cell. A header row is followed by dashes.
 def _row(words):
@@ -445,7 +479,7 @@ def _row(words):
                       + r"([^\s|]{1,100}?)" + _MARKUP + r" ?(?=\||$)(\|? ?$)?(?![^\n]*+\n[ >]{0,20}\|? ?:?-{3})", re.I | re.M)
 
 
-_ROWS = (_row(_plain(_NAMES) + "|(?:" + "|".join(map(_plain, _SECRET_WORDS)) + r")[^\s|:=]{0,20}?"),
+_ROWS = (_row(_plain(_NAMES) + "|pin|(?:" + "|".join(map(_plain, _SECRET_WORDS)) + r")[^\s|:=]{0,20}?"),
          _row("(?:" + "|".join(map(_plain, _EVERYDAY_WORDS)) + r")[^\s|:=]{0,20}?"))
 _KEY_SHAPES = (r"[srp]k_(?:live|test)_[a-z0-9]{8,}|glpat-[\w-]{10,}|npm_[a-z0-9]{20,}|hf_(?<![a-z0-9]hf_)[a-z0-9]{20,}|"
                r"AIza[\w-]{30,}")
@@ -453,6 +487,8 @@ _ONE_WORD = (r"(?!(?:not|now|in|valid|invalid|null|none|empty|missing|wrong|corr
              r"revoked|hashed|encrypted|rotated|stored|cached|stale|set|unset|used|unused)\b)(?:[\x22'\x60*_]|\S*\d|[^\s.,;!]+[.,;!]?(?:\s*$|\s+(?-i:[A-Z#\[])))")
 _FIELD = (r"(?:password|passwd|secret(?!ar)|credential|token(?!i[sz])(?!s\s*[:=]\s*\d{1,7}(?!\S))|(?:api|access|private)[_-]?key)"
           r"s?[\w-]{0,24}" + _MARKUP + r"\]?\s*")
+# "Cookie: accept only essential" is a sentence. Three plain words in a row are no key.
+_PROSE = r"(?![:=]\s{0,3}(?:[^\W\d_]{1,20}[ ,]{1,2}){2}[^\W\d_]{1,20}(?![\w=+/-]))"
 NOTE_SENSITIVE_KEYWORDS = (
     # "max_tokens: 4096" is a limit, not a token.
     r"(?<![^\W_])(?!tokens\s*(?:[:=]|to)\s*\d{1,7}(?!\S))(?:" + _NAMES + r")(?:" + _MARKUP + _REMARK + _MARKUP + r"\s*(?=[:=]|->)|"
@@ -472,13 +508,17 @@ NOTE_SENSITIVE_KEYWORDS = (
     # A table with a column for them.
     r"(?<![^\W_])(?:" + _NAMES + r")\s*\|(?=[^\n]{0,200}?\|\s*:?-{3})|"
     r"key(?<!\wkey)(?<!primary key)(?<!foreign key)(?<!cache key)(?<!sort key)(?<!partition key)(?<!unique key)"
-    r"(?<!composite key)\s*(?=[:=])|"
-    r"(?:auth(?:orization)?(?<!\wauth)(?<!\wauthorization)|cookie(?<!\wcookie)|pw(?<!\wpw))\s*(?=[:=])|\bbearer\s+" + _DIGIT + r"\S{8,}|"
+    r"(?<!composite key)\s*(?=[:=])" + _PROSE + r"|"
+    # A PIN is digits. "Pin 2.4.1", "pin a1b2c3d" and "PIN: see the label" name a version, a commit or a place.
+    r"(?<![^\W_])pins?(?: ?(?:code|number|no\.?))?" + _MARKUP + _REMARK + _MARKUP + r"\s{0,3}(?:(?:[:=]|->|is|was)\s{0,3})?" + _MARKUP + r"(?=\d{4,8}(?![\w-]|\.\d))|"
+    r"(?<![^\W_])pins?(?: ?(?:code|number|no\.?))?" + _MARKUP + _REMARK + _MARKUP + r"(?:\s{0,3}(?:[:=]|->)\s{0,3}|\s(?:is|was)\s)"
+    r"(?![\x22'\x60]?(?:v?\d{1,4}\.\d|(?=\d{0,40}[a-f])[0-9a-f]{7,40}(?!\w)))(?=" + _ONE_WORD + r")|"
+    r"(?:auth(?:orization)?(?<!\wauth)(?<!\wauthorization)|cookie(?<!\wcookie)|pw(?<!\wpw))\s*(?=[:=])" + _PROSE + r"|\bbearer\s+" + _DIGIT + r"\S{8,}|"
     r"-----BEGIN [^-]*PRIVATE KEY|://(?:[^/\s:@]*:[^/\s@]+|[^/\s:@]{16,})@|" + _KEY_SHAPES + r"|sk-(?<![a-z0-9]sk-)[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{8,}|"
     r"github_pat_|AKIA[A-Z0-9]{16}|xox[baprs]-|"
     # One label for a name and a password, a short setting name, PHP and SQL statements and a signed storage address.
     r"(?<![^\W_])(?:user(?:[ _-]?name)?|login|e?mail)\s?(?:[/&,+|]|and)\s?pass\s*(?=[:=])|"
-    r"(?:db|database|sql|mysql|pg|postgres|mongo|redis|smtp|mail|email|ftp|ssh|user|admin|root|login)_pass\s*(?=[:=]\s*[\x22']?[^\s\x22']{4})|"
+    r"(?:db|database|sql|mysql|pg|postgres|mongo|redis|smtp|imap|mail|email|ftp|ssh|wifi|user|admin|root|login)[_-]?(?:pass|pwd)\s*(?=[:=]\s*[\x22']?[^\s\x22']{4})|"
     r"(?<![^\W_])(?:passwords?|passwd|passphrase|passcode|mot de passe|contrasena|passwort|senha|wachtwoord|пароль)\s#?\d{1,2}\s*(?=[:=]|->)|"
     r"\bdefine\s?\(\s?[\x22']\w{0,40}(?:pass|password|secret|token|salt|(?:auth|api|secret|private|access|encryption|logged_in|nonce)_key)[\x22']\s?,\s?(?=[\x22'][^\x22'\s]{6})|"
     r"\b(?:user|role|login)\s[^\n;]{1,120}?\bidentified\s(?:with\s\S{1,60}\s)?by\s(?=[\x22'][^\x22'\s]{4})|[?&]sig=(?=[\w%+/=-]{16})"
@@ -632,7 +672,7 @@ def suppressed(text):
     if not isinstance(text, str) or len(text) > 16000:
         return True
     folded = _fold(_clean(text))
-    return bool(private_term(folded) or opted_out(text) or SENSITIVE.words.search(folded)
+    return bool(private_term(folded) or opted_out(text) or opted_out(text, NO_NOTES) or SENSITIVE.words.search(folded)
                 or SENSITIVE.terms(_clean(text)) or SENSITIVE.terms(_plain(_clean(text)))
                 or SENSITIVE.structured(text))
 
@@ -652,8 +692,27 @@ def private_text(value, sensitive=None, opt_out=None, written=None):
 _SECRET_HEADING = re.compile(r"^(?:#{1,6} +|\*\*)?(?:[\w-]+ ){0,2}(?:passwords|credentials)(?:\*\*)?:?[ \t]*$", re.I | re.M)
 
 
+# "## Password" or "Password:" with one word on the next line. The word needs no digit to be one.
+_BELOW = re.compile(
+    r"^[ >]{0,8}(?:(#{1,6} )|[-*+] )?(?:\*\*)?(?:[\w-]{1,30} ){0,3}?(?:(passwords?|passwd|pwd|passphrase|passcode|mot de passe|contrasena|"
+    r"passwort|kennwort|senha|wachtwoord|пароль|密码|密碼|パスワード|" + "|".join(map(_plain, _SECRET_WORDS)) + r")|"
+    r"(?:pin(?: code)?|secret|token|(?:api|access|private|secret)[ _-]?key)s?)(?: ?\([^()\n]{1,30}\))?(?:\*\*)?(:?)(?:\*\*)?[ ]?\n"
+    r"(?:[ ]?\n){0,2}[ >]{0,8}(?:[-*+] |\d{1,2}[.)] )?[\x60*\x22']{0,3}([^\s\x60*\x22'|<>\[\](){}/#:][^\s\x60\x22'|<>\[\]/]{3,63})[\x60*\x22']{0,3}[ ]?$", re.I | re.M)
+
+
+def _value_below(text):
+    text = re.sub(r"[^\S\n]+", " ", _plain(text))
+    for found in _BELOW.finditer(text):
+        value = found[4]
+        if not (found[1] or found[3]) or re.search(r"\.[a-z]{1,4}$|^[-=_.]+$", value) or not _held(value):
+            continue
+        if found[2] and value.lower().strip(".,;:!") not in _DESCRIBES and value[-1] not in ".:," or _cell_value(value, False):
+            return True
+    return False
+
+
 def _secret_title(note):
-    return bool(_SECRET_HEADING.search(note.body)) or any(SECRET_TITLE.fullmatch(_fold(_clean(name)).strip(" .:"))
+    return bool(_SECRET_HEADING.search(note.body)) or _value_below(note.body) or any(SECRET_TITLE.fullmatch(_fold(_clean(name)).strip(" .:"))
                for name in (note.title, note.source.rsplit("/", 1)[-1].removesuffix(".md")))
 
 
@@ -671,7 +730,7 @@ def _safe(note):
     if _secret_title(note):
         return False
     text = source + "\n" + text
-    return not private_text(text, NOTE_SENSITIVE, MEMORY_OPT_OUT if not _previous else OPT_OUT, _written(text))
+    return not private_text(text, NOTE_SENSITIVE, NOTE_OPT_OUT if not _previous else OPT_OUT, _written(text))
 
 
 def withheld(note):
@@ -681,7 +740,7 @@ def withheld(note):
     if note.private:
         return f'the property "{note.private}" that marks it as private'
     text = _fold(_clean(_written("\n".join((note.source.replace("/", " "), note.title, note.body, note.properties)))))
-    if match := opted_out("\n".join((note.title, note.body, note.properties)), MEMORY_OPT_OUT):
+    if match := opted_out("\n".join((note.title, note.body, note.properties)), NOTE_OPT_OUT):
         return f'the phrase "{match[0]}"'
     if _secret_title(note):
         return "a title or heading that names secrets"

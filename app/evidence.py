@@ -280,6 +280,7 @@ def _similarity(a, b):
 def select(pool, query, ranked, limit=3):
     """Select from live notes first. The archive fills only the places they leave empty."""
     pool = list(pool)
+    query = lexical.dated(query, pool)
     old = [n for n in pool if n.source.startswith("Library/")]
     if not old or len(old) == len(pool):
         return _select(pool, query, ranked, limit)
@@ -363,6 +364,8 @@ def _select(pool, query, ranked, limit=3):
         and (lead.hits == terms or (anchor and not quantities(query)))
         and all(c.hits != terms and c.row[0] < .8 * lead.row[0] for c in items)
     )
+    heading = lexical.topic_terms(" ".join((lead.row[1].title, *lead.row[1].search_aliases)))
+    stats["shared"] = len(lead.hits), len(terms), len(lexical._matches(terms, dict.fromkeys(heading, 1)))
     chosen = [lead]
     if conflicts and limit > 1:
         chosen.append(conflicts[0])

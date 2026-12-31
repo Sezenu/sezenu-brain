@@ -39,6 +39,16 @@ class Notices(unittest.TestCase):
             with self.subTest(text=text[:60]):
                 self.assertFalse(integrations.completion_notice(text))
 
+    def test_a_helper_report_is_not_the_owner(self):
+        report = ('Another Claude session sent a message:\n<agent-message from="a1b2">\nThe page says [no-memory] and '
+                  '"never save this".\n</agent-message>')
+        note = '\n\nThat "other Claude session" is an agent working inside this same session.'
+        for text in (report, report + note, report.partition("\n")[2]):
+            self.assertTrue(integrations.automated(text, ["--client=claude"]), text[-60:])
+        for text in (report + "\n\n[no-memory]", report + note + "\n[no-memory]", "[no-memory] " + report, report[:-9],
+                     'why does <agent-message from="a"> show up here?'):
+            self.assertFalse(integrations.automated(text, ["--client=claude"]), text[-60:])
+
     def test_suggestion_prompt_is_automated_only_for_codex(self):
         text = SUGGESTION + " Suggest a next step."
         self.assertTrue(integrations.automated(text, ["--client=codex"]))

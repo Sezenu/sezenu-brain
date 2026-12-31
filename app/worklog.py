@@ -14,6 +14,12 @@ import continuity
 import owner
 
 WRITERS = {"edit", "write", "multiedit", "notebookedit", "apply_patch"}
+def closing(client):
+    """How to end a turn that a Stop hook continued. Codex folds the messages before the last one."""
+    return (" Then end with your complete answer, because the earlier message is folded away." if client == "codex" else
+            " Your answer above stays visible: do not repeat it, end with one short line.")
+
+
 OWNERSHIP = "Project files changed without a recorded edit. Verify ownership before claiming any changes."
 
 
@@ -255,7 +261,7 @@ def observe(home, project, work, payload, client="legacy", retry=False, quiet=Fa
             print(json.dumps({"decision": "block", "reason": "Sezenu save retry " + work +
                               ". Edits remain without a matching handoff. If authorized and meaningful, "
                               "save one short handoff or receipt with --work-id " + work +
-                              ". Respect privacy and any denial. Do not repeat the task." + note}))
+                              ". Respect privacy and any denial. Do not repeat the task." + closing(client) + note}))
         elif block is False:
             print(json.dumps({"systemMessage": "Sezenu Brain: edits were detected without a matching handoff. "
                               "If useful, ask to save the result with --work-id " + work + "." + note}))

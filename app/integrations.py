@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:  # -I leaves the script folder off the path.
     sys.path.insert(0, str(HERE))
 try:
-    from recall import Filter, MEMORY_OPT_OUT, opted_out
+    from recall import Filter, MEMORY_OPT_OUT, NO_NOTES, opted_out
 except Exception:
     if __name__ != "__main__":
         raise
@@ -62,6 +62,20 @@ def completion_notice(prompt):
     return True
 
 
+# Claude Code hands over a helper's report as a prompt. It may quote an opt-out or the owner, and is neither.
+_PEER = re.compile(r"\s*(?:Another Claude session sent a message[^\n<]{0,80}\s*)?<agent-message from=\"[^\"\n]{1,200}\"[^>\n]{0,200}>")
+_PEER_END = "</agent-message>"
+_PEER_NOTE = 'That "other Claude session" is '
+
+
+def helper_report(prompt):
+    """True only when the whole prompt is one report. Words that the owner adds behind it still count."""
+    if not _PEER.match(prompt) or _PEER_END not in prompt:
+        return False
+    after = prompt[prompt.rindex(_PEER_END) + len(_PEER_END):].strip()
+    return not after or after.startswith(_PEER_NOTE) and "\n" not in after
+
+
 # Codex Desktop sends this to an unsaved fork that drafts the next message.
 SUGGESTION = "This is an app-generated request for a suggested next user message."
 
@@ -69,7 +83,7 @@ SUGGESTION = "This is an app-generated request for a suggested next user message
 def automated(prompt, argv):
     """Prompts a client writes itself. They are not the user speaking."""
     codex = "--client=codex" in argv or ("--client", "codex") in zip(argv, argv[1:])
-    return completion_notice(prompt) or bool(codex and prompt.startswith(SUGGESTION)
+    return completion_notice(prompt) or helper_report(prompt) or bool(codex and prompt.startswith(SUGGESTION)
                                              and not opted_out(prompt))
 
 
@@ -310,7 +324,7 @@ def handle(args, payload, event, root, project, mode, work, client):
         explicit = bool(payload.get("explicit_opt_out") is True or opted_out(said, MEMORY_OPT_OUT))
         # "Do not save it yet" pauses this turn. Only a phrase that names memory discards unsaved edits.
         # A word such as token skips the lookup below, and edits are still noticed.
-        paused = bool(explicit or payload.get("opt_out") is True or opted_out(said))
+        paused = bool(explicit or payload.get("opt_out") is True or opted_out(said) or opted_out(said, NO_NOTES))
         worklog.privacy(HERE, project, work, paused, preserve_window=not explicit)
     if event in ("SessionStart", "PreCompact", "SessionEnd") or (
             event == "UserPromptSubmit" and (suppressed or mode != "balanced")):
@@ -685,7 +699,7 @@ def main():
         ends = text if len(data) <= MAX_PAYLOAD else text[:32768] + "\n" + text[-32768:]
         envelope["explicit_opt_out"] = "[no-memory]" in text.casefold() or bool(opted_out(ends, MEMORY_OPT_OUT))
         # A prompt too large to read in full keeps its pause.
-        envelope["opt_out"] = len(data) > MAX_PAYLOAD or bool(opted_out(ends))
+        envelope["opt_out"] = len(data) > MAX_PAYLOAD or bool(opted_out(ends) or opted_out(ends, NO_NOTES))
     elif event == "UserPromptSubmit":
         envelope["opt_out"] = True
     if len(data) > MAX_PAYLOAD and event == "UserPromptSubmit":

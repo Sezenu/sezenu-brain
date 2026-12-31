@@ -182,6 +182,41 @@ class BrainTests(unittest.TestCase):
         self.assertFalse(any(r["pinned"] for r in self.rows("context", *project)))
         self.assertIn("Broken links: 0", self.cli("doctor"))
 
+    def test_a_task_closed_by_hand(self):
+        pool = [brain.Note(f"Projects/Atlas/Task {i}.md", "Paint", "task", 1.0, body, f"{i:012x}", properties=front)
+                for i, (body, front) in enumerate((("Status: done\n\nBlue.", ""), ("**Status:** Done", ""), ("Blue.", "status: completed\n"),
+                                                   ("Status: waiting", ""), ("Blue.\nStatus: done is the last step.", "")))]
+        self.assertEqual([n.status for n in brain.tasks(pool)], ["done"] * 3 + ["open"] * 2)
+
+    def test_a_repeated_flag_keeps_both_texts(self):
+        self.cli("handoff", "--project", "Atlas", "--done", "Painted the pier.", "--done", "Fixed the lamp.", "--next", "Rest.")
+        saved = next((self.root / "Projects/Atlas").glob("Handoff *.md")).read_text(encoding="utf-8")
+        self.assertIn("Painted the pier.\nFixed the lamp.", saved)
+
+    def test_copies_and_unfinished_merges_stay_private(self):
+        folder = self.root / "Projects/Atlas"
+        folder.mkdir(parents=True, exist_ok=True)
+        mark, body = "---\nprivate: true\n---\n", "# Trip\n\nWe leave on Monday morning.\nThe red bag stays home.\n"
+        files = {"Trip": mark + body, "Trip 2": body, "Trip (1)": body, "Trip - Kopie": body,
+                 "Trip.sync-conflict-20260102-101112-ABCDEFG": "# Trip\n\nAn older text.\n",
+                 "Ours": "<<<<<<< HEAD\n" + mark + "=======\n---\ntags: [a]\n---\n>>>>>>> b\n# Plan\n\nText",
+                 "Theirs": "<<<<<<< HEAD\n---\ntags: [a]\n---\n=======\n" + mark + ">>>>>>> b\n# Plan\n\nText",
+                 "Trip 3": "# Trip 3\n\nAnother journey entirely.\nBy night train.\n",
+                 "Open": "<<<<<<< HEAD\nold\n=======\nnew\n>>>>>>> b\n", "Atlas 2": "# Atlas 2\n\nPlain.\n"}
+        for name, text in files.items():
+            (folder / (name + ".md")).write_text(text, encoding="utf-8")
+        open_notes = {Path(n.source).stem for n in brain.notes(self.root, folder) if not n.private}
+        self.assertEqual(open_notes, {"Trip 3", "Open", "Atlas 2"})
+
+    def test_an_embedded_picture_does_not_hide_its_note(self):
+        folder = self.root / "Projects/Atlas"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "Lamp.md").write_text("# Lamp\n\nThe lamp ![](data:image/png;base64," + "iVBORw0KGgoAAAANSUhEUg9" * 40 + ") is blue.", encoding="utf-8")
+        note = next(n for n in brain.notes(self.root, folder) if n.title == "Lamp")
+        self.assertIn("is blue.", note.body)
+        self.assertNotIn("iVBOR", note.body)
+        self.assertFalse(brain.withheld(note))
+
     def test_task_pins_and_project_boundaries(self):
         project = ("--project", "Map")
         self.cli("handoff", *project, "--done", "Looked", "--next", "Plan")

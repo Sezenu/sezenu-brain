@@ -276,6 +276,47 @@ class Screening(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(recall.suppressed(text))
 
+    def test_a_plain_request_to_leave_the_notes_out(self):
+        for text in ("don't use my notes for this", "Please ignore my notes.", "answer without using my notes", "no uses mis notas",
+                     "Benutze meine Notizen nicht", "n'utilise pas mes notes", "não use as minhas notas", "non usare le mie note",
+                     "gebruik mijn notities niet", "nie używaj moich notatek", "använd inte mina anteckningar",
+                     "bruk ikke notatene mine", "jangan gunakan catatan saya", "notlarımı kullanma", "hafızayı kullanma",
+                     "не используй мои заметки", "不要用我的笔记", "メモを使わないで", "메모를 사용하지 마", "لا تستخدم الملاحظات"):
+            with self.subTest(text=text):
+                self.assertTrue(recall.opted_out(text, recall.NO_NOTES))
+                self.assertTrue(recall.suppressed(text))
+                # A note may quote the request.
+                self.assertFalse(brain.withheld(brain.Note("Projects/Atlas/Plan.md", "Plan", "note", 1.0, text)))
+        for text in ("don't forget to use my notes", "use my notes from yesterday", "do not use tabs in my notes app", "ignore the notes column",
+                     "never use memory-mapped files here", "ignore memory usage for now", "notlarımı kullan", "no notes were found, why?"):
+            with self.subTest(text=text):
+                self.assertFalse(recall.opted_out(text, recall.NO_NOTES))
+
+    def test_values_without_a_label_beside_them(self):
+        for text in ("## Password\nlighthouse", "## Password\n\n- lighthouse", "Wi-Fi password:\nLighthouse", "**Kennwort:**\n`Leuchtturm`",
+                     "## API key\nab12Cd34Ef", "DbPass: Tiger-Lamp-42", "SmtpPwd=Lamp-4242", "PIN:\n4821", "pin code is 482133", "PIN: lighthouse"):
+            self.assertDelivery(text, True)
+        for text in ("## Password\nReaders reset it by mail.", "## Token\n- refresh\n- access", "## Password\n- validator.ts",
+                     "## Password\n[[Login flow]]", "She forgot the password\nyesterday", "Pin 2.4.1 of the parser", "pin a1b2c3d is active",
+                     "PIN: see the panel label", "Cookie: accept only essential ones", "Auth: handled by the gateway team.",
+                     "The export has no memory cliff in the last step."):
+            self.assertDelivery(text, False)
+        for text in ("no memory", "Plan the fair, no memory please", "no-memory"):
+            self.assertDelivery(text, True)
+
+    def test_new_expressions_stay_fast(self):
+        for seed in ("a", " ", "-", "pin: ", "## password\n", "do not use my ", "<<<<<<<\n", "data:a/", "3 dec ", "`", "\n"):
+            text = (seed * 250_000)[:250_000]
+            started = time.perf_counter()
+            recall.opted_out(text, recall.NO_NOTES)
+            recall._value_below(text)
+            brain._EMBEDDED.sub("", text)
+            brain.private_mark(text)
+            brain._CLOSED.search(text)
+            integrations.helper_report(text)
+            with self.subTest(seed=seed):
+                self.assertLess(time.perf_counter() - started, 6)
+
     def test_carried_over_expressions(self):
         policy = {"SENSITIVE": r"harbor ledger|[a-z0-9_+/=-]{32,}", "OPT_OUT": r"\bskip the journal\b"}
         sensitive, opt_out = recall._merged(recall.SENSITIVE, recall.OPT_OUT, policy)

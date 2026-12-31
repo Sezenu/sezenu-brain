@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -522,8 +523,32 @@ _TAG_LINE = re.compile(r"\[[^\]]*\]?|[^\n}]*")
 _TAG_BLOCK = re.compile(r"[^\n]*+(?:\n[ \t]*+(?:[-#][^\n]*+)?)*+")
 
 
+def _sides(text):
+    """Both versions of a file that a merge left with conflict markers."""
+    versions, part = ([], []), None
+    for line in text.split("\n"):
+        if line.startswith("<<<<<<<"):
+            part = 0
+        elif part is not None and line.startswith("|||||||"):
+            part = 2  # The common ancestor, which neither side kept.
+        elif part is not None and line.startswith("======="):
+            part = 1
+        elif part is not None and line.startswith(">>>>>>>"):
+            part = None
+        else:
+            for side, lines in enumerate(versions):
+                if part in (None, side):
+                    lines.append(line)
+    return ["\n".join(lines).strip() for lines in versions]
+
+
 def private_mark(text):
     """The front-matter field that keeps a note to its owner, or an empty string."""
+    if text.startswith("<<<<<<<") or "\n<<<<<<<" in text:
+        # Either version may hold the mark. The owner has not chosen one yet.
+        for side in _sides(text):
+            if "<<<<<<<" not in side and (mark := private_mark(side)):
+                return mark
     block = re.match(r"[ \t]*---[ \t]*\n(.*?)^[ \t]*---[ \t]*$", text, re.S | re.M)
     front = unicodedata.normalize("NFC", block[1]) if block else ""  # Once: each use of the group copies it.
     tagged = 0  # The end of the last tag value that was read.
@@ -594,9 +619,12 @@ def owner_notes(root, include=None):
 
 def read_note(root, path, audit=None, info=None):
     info = info or path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_BYTES:
+    if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
         return None
-    with path.open("rb") as stream:
+    with open(path, "rb") as stream:
+        info = os.fstat(stream.fileno())  # A folder listing knows neither the links nor always the latest size.
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_BYTES:
+            return None
         # A read of a fixed size reserves all of it, for every note on every prompt.
         data = stream.read(info.st_size + 1)
         if len(data) > info.st_size:  # The note grew since it was listed.
@@ -614,7 +642,7 @@ def read_note(root, path, audit=None, info=None):
     kind, created, said = "note", info.st_mtime, ""
     meta = _META.match(text)
     task_id, labels, properties = None, (), ""
-    private = private_mark(text)
+    private = private_mark(text) or copied_mark(path, text)
     front = None if meta else re.match(r"---\n(.*?\n)?---\n\s*(?=# )", text, re.S)
     if front and (below := _META.match(text[front.end():])):
         # Obsidian writes tags and other properties above the generated heading.
@@ -655,6 +683,39 @@ def read_note(root, path, audit=None, info=None):
                 search_aliases=labels, properties=properties, private=private or private_mark(text), said=said)
 
 
+# "Name (1).md", "Name 2.md" and "Name - Copy.md", and the names that sync programs give a conflicting version.
+_CONFLICT = re.compile(r"(.+?)(?:\.sync-conflict-\d{8}-\d{6}[\w-]*| \([^()]*conflict[^()]*\)|[ ._-]+conflict(?:ed)?(?:[ ._-]+copy)?[ ._-]*[\d-]*)", re.I)
+_COPY = re.compile(r"(.+?)(?: \([^()]{1,80}\)| \d{1,2}|(?: -)? (?:copy|copie|copia|cópia|kopie|kopia|kopi|kopya|kópia|másolat|копия|копія|"
+                   r"αντίγραφο|副本|コピー|복사본|نسخة)(?: \(?\d{1,2}\)?)?)", re.I)
+
+
+def copied_mark(path, text):
+    """The private mark of the note that this file is a copy of. Marking the note later leaves its copies unmarked."""
+    conflict = _CONFLICT.fullmatch(path.stem)
+    found = conflict or _COPY.fullmatch(path.stem)
+    if not found:
+        return ""
+    original = path.with_name(found[1].rstrip() + path.suffix)
+    try:
+        info = original.lstat()
+        if not stat.S_ISREG(info.st_mode) or blocked(original, info) or info.st_size > MAX_BYTES:
+            return ""
+        other = decode(original.read_bytes()).replace("\r\n", "\n").replace("\r", "\n").strip()
+    except (OSError, UnicodeError):
+        return ""
+    mark = private_mark(other)
+    if mark and not conflict:  # "Plan 2" can be a note of its own. A copy shares most of its lines.
+        mine, theirs = ({line.strip() for line in t.split("\n") if len(line.strip()) > 3} for t in (text, other))
+        if 2 * len(mine & theirs) < min(len(mine), len(theirs)):
+            return ""
+    return mark
+
+
+# A picture or a drawing written into the note as letters. No search needs it, and nobody reads it.
+_EMBEDDED = re.compile(r"data:[\w.+-]{1,40}/[\w.+-]{1,80}(?:;[\w=-]{1,40}){0,3};base64,[A-Za-z0-9+/=]{64,}|"
+                       r"(?<=\x60\x60\x60compressed-json\n)[A-Za-z0-9+/=\s]{64,}(?=\x60\x60\x60)")
+
+
 class Audit:
     """Resolve links against scanned Markdown names, never against the filesystem."""
 
@@ -688,15 +749,16 @@ def notes(root, folder, audit=None, include=None):
             return
         if not folder.is_dir():
             return
-        paths = sorted(folder.iterdir())
+        with os.scandir(folder) as listing:
+            paths = sorted(((folder / entry.name, entry) for entry in listing), key=lambda pair: pair[0])
     except OSError:
         skip()
         return
-    for path in paths:
-        if path.name.startswith("."):
+    for path, entry in paths:
+        if entry.name.startswith("."):
             continue
         try:
-            info = path.lstat()
+            info = entry.stat(follow_symlinks=False)
             if blocked(path, info):
                 skip(path)
                 continue
@@ -716,6 +778,8 @@ def notes(root, folder, audit=None, include=None):
                     path.parent.parent == root / "Projects"
                     and path.stem == path.parent.name and note.body == HUB_BODY
                 ):
+                    if "base64," in note.body or "compressed-json" in note.body:
+                        note.body = _EMBEDDED.sub("[embedded data]\n", note.body)
                     yield note
         except (UnicodeError, OSError):
             skip(path)
@@ -924,6 +988,10 @@ def read_one(root, args):
         print(f"{title} [{label(note)}]\n  {note.source}\n{note.body}")
 
 
+# Written by hand in the file, as a property or as the first line.
+_CLOSED = re.compile(r"[ \t*_]{0,4}status[*_]{0,2}[ \t]?:[ \t*_\x22']{0,4}(?:done|completed?|closed|finished)[ \t*_.\x22']{0,4}$", re.I | re.M)
+
+
 def tasks(pool):
     """Pair each task with its completion receipt in the same project."""
     def key(note):
@@ -932,7 +1000,8 @@ def tasks(pool):
     completed = {key(n) for n in pool if n.kind == "completion"}
     for note in pool:
         if note.kind == "task":
-            note.status = "done" if key(note) in completed else "open"
+            closed = key(note) in completed or _CLOSED.match(note.body) or _CLOSED.search(note.properties)
+            note.status = "done" if closed else "open"
             yield note
 
 
@@ -1136,6 +1205,13 @@ def required(value):
     return value.strip()
 
 
+class Joined(argparse.Action):
+    """A flag given twice keeps both texts, each on its own line."""
+    def __call__(self, parser, namespace, values, option_string=None):
+        earlier = getattr(namespace, self.dest, None)
+        setattr(namespace, self.dest, f"{earlier}\n{values}" if earlier else values)
+
+
 def line(value):
     if len(value.splitlines()) > 1:
         raise argparse.ArgumentTypeError("Expected one line.")
@@ -1176,7 +1252,7 @@ def main():
     handoff.add_argument("--work-id", help="Opaque session reference supplied by the hook.")
     handoff.add_argument("--project", type=line, required=True)
     for field in ("done", "next", "decision"):
-        handoff.add_argument("--" + field, type=required, required=field != "decision")
+        handoff.add_argument("--" + field, type=required, action=Joined, required=field != "decision")
     single = commands.add_parser("read", help="Read a single note by vault-relative path.")
     single.add_argument("source", type=line)
     single.add_argument("--project", type=line)
