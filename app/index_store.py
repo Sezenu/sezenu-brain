@@ -79,7 +79,8 @@ def candidates(root, query, raw=None):
             terms = set(query)
             if raw:
                 import lexical
-                if (root / "glossary.json").exists() or len(raw) > 1500:
+                # A date in words is written another way in the notes.
+                if (root / "glossary.json").exists() or len(raw) > 1500 or any(form.search(lexical._fold(raw)) for form in lexical._SPOKEN):
                     return None
                 freq = {row[0]: 1 for row in db.execute("SELECT DISTINCT term FROM words")}
                 terms.update(lexical._matches(set(lexical._tokens(raw)), freq))

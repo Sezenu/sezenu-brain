@@ -63,14 +63,14 @@ def completion_notice(prompt):
 
 
 # Claude Code hands over a helper's report as a prompt. It may quote an opt-out or the owner, and is neither.
-_PEER = re.compile(r"\s*(?:Another Claude session sent a message[^\n<]{0,80}\s*)?<agent-message from=\"[^\"\n]{1,200}\"[^>\n]{0,200}>")
+_PEER = re.compile(r"\s*(?:Another Claude session sent a message(?: while you were working)?[:.]\s*)?<agent-message from=\"[^\"\n]{1,200}\"[^>\n]{0,200}>")
 _PEER_END = "</agent-message>"
 _PEER_NOTE = 'That "other Claude session" is '
 
 
 def helper_report(prompt):
     """True only when the whole prompt is one report. Words that the owner adds behind it still count."""
-    if not _PEER.match(prompt) or _PEER_END not in prompt:
+    if not _PEER.match(prompt) or _PEER_END not in prompt or prompt.count("<agent-message") != 1:
         return False
     after = prompt[prompt.rindex(_PEER_END) + len(_PEER_END):].strip()
     return not after or after.startswith(_PEER_NOTE) and "\n" not in after

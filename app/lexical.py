@@ -93,7 +93,17 @@ _MONTHS = tuple("|".join(sorted({_fold(name) for name in row.split()}, key=lambd
     "december decembre diciembre dezembro dicembre dezember grudzien grudnia prosin jouluku aralik desember decembrie дек груд δεκεμβρ ديسمبر דצמבר दिसंबर"))
 _SHORT = {name: at + 1 for at, row in enumerate(("jan ene janv", "feb fev", "mar", "apr abr avr", "", "jun", "jul", "aug ago", "sep sept", "oct okt",
                                                  "nov", "dec dez dic des")) for name in row.split()}
-_MONTH = "(?:" + "|".join(f"(?P<m{at}>{row})" for at, row in enumerate(_MONTHS, 1)) + r")\w{0,6}|(?P<short>" + "|".join(_SHORT) + r")\.?"
+# "3 major bugs" is no date. A short name takes only the endings that a month has.
+_WHOLE = {_fold(name) for name in "may mai mayo maio maj maja mei мая маи juni juli mars mart".split()}
+
+
+def _named(name):
+    if name in _WHOLE:
+        return name + r"(?:[td][ae]n?|[td][ae]ki)?" if name in ("mart",) else name
+    return name + (r"(?:nia|ien|iec|ca|en|is|le|iernik\w?|y|us|[td][ae]n?|[td][ae]ki|[iuae])?" if len(name) < 6 and name.isascii() else r"\w{0,6}")
+
+
+_MONTH = "(?:" + "|".join(f"(?P<m{at}>" + "|".join(map(_named, row.split("|"))) + ")" for at, row in enumerate(_MONTHS, 1)) + r")|(?P<short>" + "|".join(_SHORT) + r")\.?"
 _YEAR = r"(?:,? (?:de |del )?(?P<year>[12]\d{3})(?!\w))?"
 _SPOKEN = tuple(re.compile(form) for form in (
     r"(?<![\w.:-])(?P<day>\d{1,2})(?:\.|st|nd|rd|th|er)? (?:of |de |η )?(?:" + _MONTH + r")(?!\w)" + _YEAR,
@@ -148,6 +158,56 @@ def _agreement(wanted, text):
     return 1. if not shared else 1.35 if any(a & b for a, b in shared) else .75
 
 
+# Words that carry no topic, one line per language: articles, pronouns, question words, small numbers and what people say
+# around a request. Spanish, French, German, Portuguese, Italian, Dutch, Swedish, Danish, Norwegian, Finnish, Polish, Czech,
+# Hungarian, Romanian, Turkish, Indonesian, Vietnamese, Swahili, Filipino, Russian, Ukrainian, Bulgarian, Greek, Arabic,
+# Persian, Hebrew and Hindi.
+_EVERYDAY = tuple(frozenset(_fold(line).split()) for line in """
+el la los las un una unos unas de del al a y o u e que qué cual cuál cuales quien quién como cómo cuando cuándo donde dónde por porque para con sin en entre sobre es son era fue ser está están estaba hay ha he hemos tiene tengo tenemos yo tú me te se nos mi mis tu tus su sus lo le les esto este esta estos estas eso ese esa no sí si ya muy más menos también solo pero otro otra mismo todo todos toda ahora hoy luego quiero quieres puedo puedes puede hacer haz hazme dame dime pon escribe añade muestra necesito debe favor uno dos tres cuatro cinco bien así algo nada cada hasta desde
+le la les l un une des de du d et ou où que qui quoi quel quelle quels quelles comment quand pourquoi pour par avec sans dans en sur sous entre est sont était c ce cet cette ces ça il elle on nous vous je j tu me m te se s mon ma mes ton ta tes son sa ses notre nos votre vos leur ne n pas plus moins très aussi seulement mais donc si oui non y a ai as avons avez ont avait être avoir fait faire fais faut peux peut veux veut dis donne écris ajoute montre mets besoin merci deux trois quatre cinq même autre tout tous toute maintenant aujourd hui bien alors chaque jusqu depuis
+der die das den dem des ein eine einen einem einer eines und oder aber dass ob wenn weil wie was wer wo wann warum welche welcher welches welchen für mit ohne von vom zu zum zur in im ins an am auf aus bei nach über unter zwischen ist sind war waren sein hat haben habe hatte hatten wird werden wurde ich du er sie es wir ihr mich mir dich dir uns mein meine unser unsere dein deine sich nicht kein keine nur auch noch schon sehr mehr weniger so da hier dann jetzt heute mal bitte kann kannst können soll sollen muss müssen will möchte mach mache machen gib sag schreib zeig füge brauche eins zwei drei vier fünf gleich andere alle alles jede doch denn ja nein bis seit
+o a os as um uma uns umas de do da dos das no na nos nas em ao à aos e ou que qual quais quem como quando onde porque por pelo pela para pra com sem entre sobre é são era foi ser está estão estava há tem tenho temos eu tu você me te se meu minha meus minhas seu sua isso isto esse essa este esta não sim já muito mais menos também só mas outro outra mesmo todo todos tudo agora hoje depois quero posso pode fazer faz faça dá diga escreve escreva adiciona mostra preciso deve favor dois três quatro cinco bem assim algo nada cada até desde gente
+il lo la i gli le un uno una di del dello della dei degli delle a al alla ai da dal dalla in nel nella su sul sulla con senza per tra fra e o ma che chi cosa quale quali come quando dove perché è sono era erano essere sta stanno c ci ha ho abbiamo avere io tu mi ti si vi mio mia miei tuo tua suo sua nostro questo questa questi queste quello quella non sì già molto più meno anche solo altro altra stesso tutto tutti ora adesso oggi poi voglio vuoi posso può puoi fare fai fammi dammi dimmi scrivi aggiungi mostra serve bisogno deve favore due tre quattro cinque bene così qualcosa niente ogni fino
+de het een en of maar dat die dit deze wat wie waar wanneer waarom hoe welke voor met zonder van naar in op aan uit bij over onder tussen is zijn was waren wordt worden heeft heb hebben had ik je jij u hij ze zij we wij jullie me mij mijn jouw ons onze hun zich niet geen alleen ook nog al heel erg meer minder zo er daar hier dan nu vandaag even graag kan kun kunnen moet moeten wil wilt maak doe geef zeg schrijf voeg toe laat zien nodig twee drie vier vijf zelfde andere alle alles elke toch want ja nee tot sinds
+en ett den det de och eller men att som vad vem var när varför hur vilken vilket vilka för med utan av från till i på om under mellan är vara har hade jag du han hon vi ni mig dig oss min mitt mina din ditt vår sig inte ingen bara också än redan mycket mer mindre så där här då nu idag kan kunde ska skulle måste vill gör göra ge säg skriv lägg visa behöver snälla två tre fyra fem samma annan alla allt varje ja nej
+en et den det de og eller men at som hvad hvem hvor hvornår hvorfor hvordan hvilken hvilket hvilke for med uden af fra til i på om under mellem er var være har havde jeg du han hun vi mig dig os min mit mine din dit vores sig ikke ingen kun også endnu allerede meget mere mindre så der her da nu dag kan kunne skal skulle må vil gør lav giv skriv tilføj vis brug to tre fire fem samme anden alle alt hver ja nej
+en ei et den det de og eller men at som hva hvem hvor når hvorfor hvordan hvilken hvilket hvilke for med uten av fra til i på om under mellom er var være har hadde jeg du han hun vi meg deg oss min mitt mine din ditt vår seg ikke ingen bare også enda allerede mye mer mindre så der her da nå dag kan kunne skal skulle må vil gjør lag gi si skriv legg vis trenger to tre fire fem samme annen alle alt hver ja nei
+ja tai vai mutta että jos kun koska mikä mitä mitkä kuka ketä missä mistä mihin milloin miksi miten kuinka kumpi on oli ovat olla ollut en et ei emme eivät minä sinä hän me te he minun sinun meidän minulle meille se ne tämä tämän tuo nyt tänään sitten vain myös vielä jo hyvin enemmän vähemmän niin siellä täällä voi voit voiko voinko pitää täytyy haluan tee kerro anna kirjoita lisää näytä tarvitsen yksi kaksi kolme neljä viisi sama toinen kaikki joka kiitos
+i a oraz lub albo ale że czy jak co kto gdzie kiedy dlaczego czemu który która które jaki jaka jakie dla z ze bez od do w we na po o pod nad między przez za jest są był była było być ma mam mamy miał ja ty on ona my wy mnie mi ci nam mój moja moje nasz się sobie to ten ta te tego tej nie tak już tylko też także jeszcze bardzo więcej mniej tam tu teraz dziś potem mogę możesz może trzeba musi chcę zrób zróbmy daj powiedz napisz dodaj pokaż potrzebuję proszę jeden dwa trzy cztery pięć sam inny wszystko wszystkie każdy żeby więc
+a i nebo ale že jestli jak co kdo kde kdy proč který která které jaký jaká pro s se bez od do v ve na po o pod nad mezi přes za je jsou byl byla bylo být má mám máme já ty on ona my vy mě mi ti nám můj moje náš si to ten ta tento tato toho ne ano už jen také taky ještě velmi více méně tam tady teď dnes pak mohu můžu můžeš může musí chci udělej dej řekni napiš přidej ukaž potřebuji prosím jeden dva tři čtyři pět stejný jiný vše všechno každý aby tak
+a az egy és vagy de hogy ha mi mit ki kit hol mikor miért hogyan melyik mennyi hány van volt vannak lenni én te ő ti ők nekem neked nekünk ez ezt azt nem igen már csak is még nagyon több kevesebb ott itt most ma aztán tudom tudsz lehet kell akarok szeretnék csináld csinálj adj mondd írj írd mutasd hozzá kérlek kettő két három négy öt ugyanaz másik minden meg el fel volna nálunk
+un o și sau dar că dacă ce cine unde când cum care cât câte pentru cu fără de la din în pe sub între prin este sunt era fost fi are am avem eu tu el ea noi voi mie ție mă te se ne meu mea mei nostru acest această asta ăsta nu da deja doar mai foarte mult puțin acolo aici acum azi apoi pot poți poate trebuie vreau fă dă spune scrie adaugă arată rog unu doi două trei patru cinci același alt toate tot fiecare să
+bir bu şu o bunu şunu onu buna ona bunun onun bunlar şunlar onlar ne neyi neden niye nasıl hangi hangisi kim kimin nerede nereye nereden nere zaman kaç kaçtı kadar nedir neydi neymiş mi mı mu mü miydi mıydı muydu misin mısın ve veya ya da de te ta ki ama fakat ancak çünkü için ile gibi göre diye olarak sonra önce şimdi bugün dün yarın hâlâ artık hep hiç her bazı tüm bütün hepsi çok az daha en sadece yalnız tek aynı başka diğer biri birkaç var yok vardı yoktu değil evet hayır tamam olur olsun olmasın olan oldu olmuş olabilir oluyor idi ben sen biz siz bana sana bize beni seni bizi benim senin bizim sizin istiyorum istemiyorum lazım gerek gerekiyor yani işte neyse şey falan filan hani kral abi hocam lütfen yap yapalım yapıyor et ekle yaz söyle göster bul al ver getir hatırlat hatırlatsana söylesene bakar bak üstüne içinde arasında iki üç dört beş altı yedi sekiz dokuz on nokta
+yang dan atau tapi tetapi bahwa jika kalau apa siapa dimana mana kapan kenapa mengapa bagaimana gimana berapa untuk dengan tanpa dari ke di pada dalam antara tentang adalah ada itu ini saya aku kamu anda dia kita kami mereka nya tidak nggak bukan ya sudah udah hanya juga masih sangat lebih kurang sana sini sekarang hari lalu kemudian bisa boleh harus mau ingin buat buatkan beri kasih bilang tulis tambah tambahkan tunjukkan perlu tolong satu dua tiga empat lima sama lain semua setiap agar supaya sih dong deh
+và hoặc nhưng rằng nếu gì ai đâu khi nào sao thế làm bao nhiêu cho với không của từ đến ở trong trên dưới giữa về là có được đã đang sẽ tôi mình bạn anh em chúng ta này đó kia chỉ cũng còn rất hơn ít bây giờ hôm nay rồi thì thể phải muốn hãy viết thêm một hai ba bốn năm khác tất cả mỗi để mà nhé
+na au lakini kwamba kama nini nani wapi lini vipi gani ngapi kwa bila ya wa za katika ni ilikuwa mimi wewe yeye sisi yangu yetu hii hiyo hilo si hapana ndiyo tu pia bado sana zaidi hapa sasa leo kisha naweza unaweza lazima nataka fanya andika ongeza onyesha tafadhali moja mbili tatu nne tano sawa nyingine zote kila
+ang ng mga sa si ni kay at o pero na kung ano sino saan kailan bakit paano alin ilan para may wala ay ako ikaw siya kami tayo ko mo namin natin ito iyan yan yun hindi oo lang din rin pa napaka mas dito doon ngayon tapos pwede kailangan gusto gawin gawa sabihin isulat idagdag ipakita isa dalawa tatlo apat lima lahat bawat po ba
+и или но а что чтобы если как кто где когда почему зачем какой какая какое какие какую сколько который для с со без от до в во на по о об под над между через за это этот эта эти то тот так там тут здесь есть был была было были быть я ты он она мы вы они мне тебе нам меня нас мой моя мое мои наш наша не нет да уже только тоже также еще очень больше меньше сейчас сегодня потом могу можешь можно надо нужно должен хочу сделай дай скажи напиши добавь покажи пожалуйста один два три четыре пять же ли бы все всё каждый у к из
+і й та або але а що щоб якщо як хто де коли чому який яка яке які скільки для з із без від до в у на по про під над між через за це цей ця ці то той так там тут є був була було були бути я ти він вона ми ви вони мені тобі нам мене нас мій моя моє мої наш наша не ні вже тільки також ще дуже більше менше зараз сьогодні потім можу можеш можна треба потрібно хочу зроби дай скажи напиши додай покажи будь ласка один два три чотири п'ять же чи б все всі кожен
+и или но а че ако как какво кой коя кое кои къде кога защо колко за с със без от до в във на по под над между през е са беше бяха да съм аз ти той тя ние вие те ми му ни моя мой нашия това този тази тези не вече само също още много повече там тук сега днес после мога можеш може трябва искам направи дай кажи напиши добави покажи моля един два три четири пет ли все всички всеки
+και ή αλλά ότι πως αν τι ποιος ποια ποιο πού που πότε γιατί πόσο πόσα για με χωρίς από σε στο στη στην στον στα μέχρι ο η το οι τα του της των τον την ένα μια ένας είναι ήταν έχει έχω έχουμε εγώ εσύ εμείς μου σου μας αυτό αυτή αυτός δεν δε μην όχι ναι ήδη μόνο επίσης ακόμα πολύ περισσότερο λιγότερο εκεί εδώ τώρα σήμερα μετά μπορώ μπορείς μπορεί πρέπει θέλω κάνε δώσε πες γράψε πρόσθεσε δείξε παρακαλώ δύο τρία τέσσερα πέντε ίδιο άλλο όλα κάθε να θα
+و أو لكن أن إن إذا ما ماذا من أين متى لماذا كيف أي كم هل في على إلى عن مع بدون بين هذا هذه ذلك تلك هو هي هم أنا أنت نحن لي لنا كان كانت يكون لا نعم ليس فقط أيضا جدا أكثر أقل هناك هنا الآن اليوم ثم يمكن يمكنني يجب أريد اكتب أضف أظهر قل افعل فضلك واحد اثنان ثلاثة أربعة خمسة نفس آخر كل قد التي الذي
+و یا اما که اگر چه چی کی کجا چرا چطور چگونه کدام چند برای با بدون از به در بر بین این آن است هست بود بودند من تو او ما شما را نه بله فقط هم هنوز خیلی بیشتر کمتر آنجا اینجا الان امروز بعد می توانم باید میخواهم بنویس اضافه نشان بده بگو کن لطفا یک دو سه چهار پنج همان دیگر همه هر
+ו או אבל ש אם מה מי איפה מתי למה איך איזה איזו כמה של עם בלי מ ל ב על בין את זה זאת הזה הזאת הוא היא הם אני אתה אנחנו לי לך לנו היה הייתה יש אין לא כן כבר רק גם עוד מאוד יותר פחות שם כאן פה עכשיו היום אז אפשר יכול צריך רוצה תעשה תן תגיד תכתוב תוסיף תראה בבקשה אחד שתיים שניים שלוש ארבע חמש אותו אחר כל
+और या लेकिन कि अगर क्या कौन कहाँ कब क्यों कैसे कौनसा कौनसी कितना कितने के का की को से में पर तक लिए साथ बिना यह ये वह वो है हैं था थी थे हो मैं तुम आप हम मुझे हमें मेरा मेरी हमारा हमारी नहीं हाँ सिर्फ भी अभी बहुत ज्यादा कम वहाँ यहाँ आज फिर सकता सकते चाहिए चाहता करो कर दो बताओ लिखो जोड़ो दिखाओ कृपया एक तीन चार पांच वही दूसरा सब हर ने तो ही
+""".strip().split("\n"))
+
+
+def _chatter(query):
+    """The everyday words of the language a prompt is in. One language's "die" or "son" is a topic in another."""
+    words = [w for w in _tokens(query[:16000]) if w not in _GENERIC]
+    counts = [sum(w in known for w in words) for known in _EVERYDAY]
+    most = max(counts)
+    if most < 2 or 5 * most < len(words):
+        return frozenset()
+    return frozenset().union(*(known for known, count in zip(_EVERYDAY, counts) if count == most))
+
+
+def query_terms(query):
+    """The topic terms of a prompt, without the everyday words around them."""
+    return topic_terms(query) - _chatter(query)
+
+
 def identifiers(query):
     return {w for w in _tokens(query) if _ID.fullmatch(w)}
 
@@ -178,7 +238,7 @@ def topic_terms(query):
 
 
 def topicless(query):
-    return not any(_useful(w) for w in _tokens(query))
+    return not query_terms(query)
 
 
 def _groups(root):
@@ -365,10 +425,11 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
     """Return (relative score, original note, best contiguous passage) in stable order."""
     if limit <= 0 or not query:
         return []
-    query = dated(query, pool)
+    typed, query = query, dated(query, pool)
     table = _dictionary(root)
     wanted = _numbered(_fold(query)) if len(query) <= 1500 and any(map(str.isdecimal, query)) else {}
-    terms = list(dict.fromkeys(_terms(query[:16000], table)))
+    chatter = _chatter(query)
+    terms = [w for w in dict.fromkeys(_terms(query[:16000], table)) if w not in chatter]
     if not terms:
         return []
     ids = {w for w in terms if _ID.fullmatch(w)}
@@ -397,9 +458,9 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
     if strict and pasted and len(docs) >= 5:
         selected = [w for w in selected if w in ids or counts[w] * 4 <= len(docs)]
     # Keep a distinctive product spelling even if all surrounding words use another language.
-    named = {_fold(m[0]) for m in re.finditer(r"[^\W_]+", query[:1500])
+    named = {_fold(m[0]) for m in re.finditer(r"[^\W_]+", typed[:1500])
              if len(m[0]) >= 5 and (any(c.isupper() for c in m[0][1:])
-                                    or query[m.end():m.end()+1] in ("'", "’"))}
+                                    or typed[m.end():m.end()+1] in ("'", "’"))}
     weights = {w: 1 + log((1 + len(docs)) / (1 + counts[w])) for w in selected}
     # What a match must weigh to be shown unasked, counted in words that a single note holds.
     # A longer prompt shares more words by chance.

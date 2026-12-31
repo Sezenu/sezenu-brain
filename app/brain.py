@@ -527,13 +527,14 @@ def _sides(text):
     """Both versions of a file that a merge left with conflict markers."""
     versions, part = ([], []), None
     for line in text.split("\n"):
-        if line.startswith("<<<<<<<"):
+        sign = line.lstrip()[:7]
+        if sign == "<<<<<<<":
             part = 0
-        elif part is not None and line.startswith("|||||||"):
+        elif part is not None and sign == "|||||||":
             part = 2  # The common ancestor, which neither side kept.
-        elif part is not None and line.startswith("======="):
+        elif part is not None and sign == "=======":
             part = 1
-        elif part is not None and line.startswith(">>>>>>>"):
+        elif part is not None and sign == ">>>>>>>":
             part = None
         else:
             for side, lines in enumerate(versions):
@@ -544,11 +545,15 @@ def _sides(text):
 
 def private_mark(text):
     """The front-matter field that keeps a note to its owner, or an empty string."""
-    if text.startswith("<<<<<<<") or "\n<<<<<<<" in text:
+    if "<<<<<<<" in text:
         # Either version may hold the mark. The owner has not chosen one yet.
         for side in _sides(text):
-            if "<<<<<<<" not in side and (mark := private_mark(side)):
+            if mark := _marked(side):
                 return mark
+    return _marked(text)
+
+
+def _marked(text):
     block = re.match(r"[ \t]*---[ \t]*\n(.*?)^[ \t]*---[ \t]*$", text, re.S | re.M)
     front = unicodedata.normalize("NFC", block[1]) if block else ""  # Once: each use of the group copies it.
     tagged = 0  # The end of the last tag value that was read.
@@ -684,18 +689,28 @@ def read_note(root, path, audit=None, info=None):
 
 
 # "Name (1).md", "Name 2.md" and "Name - Copy.md", and the names that sync programs give a conflicting version.
-_CONFLICT = re.compile(r"(.+?)(?:\.sync-conflict-\d{8}-\d{6}[\w-]*| \([^()]*conflict[^()]*\)|[ ._-]+conflict(?:ed)?(?:[ ._-]+copy)?[ ._-]*[\d-]*)", re.I)
-_COPY = re.compile(r"(.+?)(?: \([^()]{1,80}\)| \d{1,2}|(?: -)? (?:copy|copie|copia|cópia|kopie|kopia|kopi|kopya|kópia|másolat|копия|копія|"
+_CONFLICT = re.compile(r"(.+?)(?:\.sync-conflict-\d{8}-\d{6}[\w-]*| \([^()]*conflict[^()]*\)|[ ._-](?:[\w-]{0,60}[ ._-])?conflict(?:ed)?(?:[ ._-]+copy)?[ ._-]*[\d-]*)", re.I)
+_COPY = re.compile(r"(?:copy of|copie de|copia de|copia di|cópia de|kopie von|kopie van|kopia av|kopi af|kopi av|kopia|копия) (?P<of>.+)|"
+                   # A computer name behind a hyphen is how some programs keep two versions.
+                   r"(.+?)(?:-[\w-]{1,40}| \([^()]{1,80}\)| \d{1,2}|(?: -)? (?:copy|copie|copia|cópia|kopie|kopia|kopi|kopya|kópia|másolat|копия|копія|"
                    r"αντίγραφο|副本|コピー|복사본|نسخة)(?: \(?\d{1,2}\)?)?)", re.I)
 
 
 def copied_mark(path, text):
     """The private mark of the note that this file is a copy of. Marking the note later leaves its copies unmarked."""
-    conflict = _CONFLICT.fullmatch(path.stem)
-    found = conflict or _COPY.fullmatch(path.stem)
-    if not found:
-        return ""
-    original = path.with_name(found[1].rstrip() + path.suffix)
+    stem = path.stem
+    for _ in range(4):  # "Name - Copy - Copy" is a copy of a copy.
+        conflict = _CONFLICT.fullmatch(stem)
+        found = conflict or _COPY.fullmatch(stem)
+        if not found:
+            return ""
+        stem = (found[1] if conflict else found["of"] or found[2]).rstrip()
+        if mark := _original_mark(path.with_name(stem + path.suffix), text, conflict):
+            return mark
+    return ""
+
+
+def _original_mark(original, text, conflict):
     try:
         info = original.lstat()
         if not stat.S_ISREG(info.st_mode) or blocked(original, info) or info.st_size > MAX_BYTES:
@@ -989,7 +1004,7 @@ def read_one(root, args):
 
 
 # Written by hand in the file, as a property or as the first line.
-_CLOSED = re.compile(r"[ \t*_]{0,4}status[*_]{0,2}[ \t]?:[ \t*_\x22']{0,4}(?:done|completed?|closed|finished)[ \t*_.\x22']{0,4}$", re.I | re.M)
+_CLOSED = re.compile(r"^[ \t*_]{0,4}status[*_]{0,2}[ \t]?:[ \t*_\x22']{0,4}(?:done|completed?|closed|finished)[ \t*_.\x22']{0,4}$", re.I | re.M)
 
 
 def tasks(pool):

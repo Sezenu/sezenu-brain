@@ -210,7 +210,7 @@ def reconcile(vault, project, state, transport, *, exclude=lambda value: False, 
                 except (ValueError, OSError):
                     blocked.append(k)
                     continue
-                if not allowed(name, body):
+                if not allowed(name, body) or brain.copied_mark(path, body):
                     blocked.append(k)
                     if not prior or entries[prior][3] is None:
                         continue

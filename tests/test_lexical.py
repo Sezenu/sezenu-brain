@@ -62,6 +62,22 @@ class RetrievalTests(unittest.TestCase):
         self.assertIs(lexical.rank(pool, "3 December 2025", strict=True)[0][1], pool[2])
         self.assertEqual(lexical.dated("4 December, may 3 pumps run?", pool), "4 December, may 3 pumps run?")
 
+    def test_ordinary_words_are_no_months(self):
+        pool = [note("Handoff 2026-05-03", "Fixed the pump."), note("Handoff 2026-06-02", "Moved the lamp."), note("Handoff 2026-12-03", "Rested."),
+                note("PostGIS", "The PostGIS setup uses tiles.")]
+        for query in ("3 major bugs", "fix the 3 mails", "2 junior devs", "3 майки"):
+            self.assertEqual(lexical.dated(query, pool), query)
+        self.assertIn("2026-05-03", lexical.dated("3 mayısta", pool))
+        # A date in the question leaves the product name as it was typed.
+        self.assertIs(lexical.rank(pool, "What about our PostGIS setup from 3 December then", strict=True)[0][1], pool[3])
+
+    def test_everyday_words_belong_to_their_language(self):
+        self.assertEqual(lexical.query_terms("warum ist der Server heute so langsam"), {"server", "langsam"})
+        self.assertEqual(lexical.query_terms("bana bunun için kaç lamba var söyle"), {"lamba"})
+        self.assertEqual(lexical.query_terms("the die is cast"), {"die", "cast"})
+        self.assertEqual(lexical.query_terms("the son of the king"), {"son", "king"})
+        self.assertTrue(lexical.topicless("ne var ne yok"))
+
     def test_a_short_number_says_which_one(self):
         pool = [note("Lab 5 notes", "The green pump and its hose."), note("Lab 4 notes", "The green pump."), note("Lab 14", "The green pump.")]
         self.assertIs(lexical.rank(pool, "green pump in lab 4", strict=True)[0][1], pool[1])

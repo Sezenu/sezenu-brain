@@ -224,10 +224,9 @@ class AgentSearch(unittest.TestCase):
         self.cli("add", "Bicycle locks", "--project", "Atlas", "--body", "Bicycles need two locks.")
         prompt = "creo que falta una cosa sobre bicis"
         context = self.hook(prompt=prompt)["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("Owner/Maps.md", context)
+        self.assertNotIn("Owner/Maps.md", context)  # Everyday words are all that it shares.
         ticket = re.search(r'"--ticket", "([a-f0-9]{24})"', context)[1]
         answer = json.loads(self.cli("agent-search", "--ticket", ticket, "--project", "Atlas", "--english", "bicycle shed locks"))
-        # The doubtful note takes no place from the ones that the search finds.
         self.assertEqual({row["title"] for row in answer["results"]}, {"Bicycle shed", "Bicycle locks"})
         self.assertIn("agent-search", str(self.hook(prompt="Has visto que falta una cosa sobre bicis", session="has")))
         # Two notes that each share a few words with the prompt are no known disagreement.

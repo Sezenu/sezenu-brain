@@ -292,6 +292,26 @@ class Screening(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertFalse(recall.opted_out(text, recall.NO_NOTES))
 
+    def test_a_request_to_use_the_notes_is_no_opt_out(self):
+        for text in ("Don't ignore my notes, use them", "Why did you ignore my notes?", "Don't answer without reading my notes",
+                     "Never start without checking my notes first", "why don't you use my notes?", "No respondas sin leer mis notas",
+                     "Ne réponds pas sans lire mes notes", "Antworte nicht, ohne meine Notizen zu lesen", "Notlarıma bakmadan cevap verme"):
+            with self.subTest(text=text):
+                self.assertFalse(recall.opted_out(text, recall.NO_NOTES))
+        for text in ("don't use any of my notes for this", "don't look at my old notes", "answer without my notes", "no notes for this please",
+                     "No, ignore my notes", "I said no. Answer without using my notes", "responde sin mis notas", "antworte ohne meine Notizen",
+                     "notlarıma bakmadan cevap ver"):
+            with self.subTest(text=text):
+                self.assertTrue(recall.opted_out(text, recall.NO_NOTES))
+
+    def test_plain_words_can_be_a_value(self):
+        for text in ("pw: correct horse battery staple", "WiFi key: sunny meadow river stone", "auth: alice sunny meadow",
+                     "Cookie: session alpha bravo charlie", "| Card | PIN |\n|---|---|\n| Blue card | 4821 |",
+                     "| Card | PIN code |\n|---|---|\n| Blue card | 4821 |", "PIN of the blue card is 4821", "Changed the PIN to 4821",
+                     "PIN `blue`", "PIN: four eight two one", "PIN: 1234.5678", "**No memory**", '"no memory"', "`no memory`",
+                     "No memory - this is between us", "No memory \u2014 ours", "No memory this time", "no memory of this please"):
+            self.assertDelivery(text, True)
+
     def test_values_without_a_label_beside_them(self):
         for text in ("## Password\nlighthouse", "## Password\n\n- lighthouse", "Wi-Fi password:\nLighthouse", "**Kennwort:**\n`Leuchtturm`",
                      "## API key\nab12Cd34Ef", "DbPass: Tiger-Lamp-42", "SmtpPwd=Lamp-4242", "PIN:\n4821", "pin code is 482133", "PIN: lighthouse"):

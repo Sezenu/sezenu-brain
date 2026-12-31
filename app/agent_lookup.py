@@ -501,7 +501,7 @@ def execute(home, root, args):
     selected, stats = evidence.select(pool, query, ranked)
     if others := recall.shared_notes(brain, root, args.project):
         selected, stats = recall.alongside(selected, others, query, root, stats)
-    terms = lexical.topic_terms(query)
+    terms = lexical.query_terms(query)
     best = max((len(recall.topic_hits(terms, recall.heading(n), part)) for _, n, part in selected), default=0)
     paths = pointers(home, root, args.project, session, query, best)
     with ledger(home) as db:

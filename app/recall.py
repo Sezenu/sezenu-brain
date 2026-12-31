@@ -420,7 +420,7 @@ SENSITIVE = Filter(
 )
 # "No memory leaks" is about a program, not about this notebook.
 _PROGRAM = (r"(?![ _-]+(?:leak|pressure|usage|issue|problem|growth|limit|error|overhead|left|card|alloc|corruption|"
-            r"footprint|safety|available|bound|barrier))")
+            r"footprint|safety|available|bound|barrier|cliff|spike|regression|bloat|churn|saving|budget|cost|dump|layout|manage))")
 # "We do not save this conversation" is still a request.
 _SPEAKER = (r"(?:(?<!\bi )(?<!\bwe )(?<!\bthey )|(?=(?:do not|don't|dont|never) (?:remember|save|store) (?:this|our|the) "
             r"(?:chat|conversation|session|prompt|message|discussion|request)))")
@@ -436,8 +436,6 @@ MEMORY_OPT_OUT = re.compile(
     r"\b(?:no[ _-]?memory" + _PROGRAM + r"|" + _SPEAKER + r"(?:do not|don't|dont|never) (?:use (?:the |my )?memory|remember)"
     r"|without memory" + _PROGRAM + r"|sin memoria|sans memoire|ohne speicher|non memorizzare)\b"
 )
-# In a note "no memory cliff" is about a program. The words count there as a tag or as a request of their own.
-NOTE_OPT_OUT = re.compile(MEMORY_OPT_OUT.pattern.replace("no[ _-]?memory", r"no(?:[_-]?memory|[ ]memory(?=\s*(?:$|[\]\n.,;:!?)]|please\b|for\b)))", 1))
 # A request to leave the notes out of one answer or to keep a message out of them, in further languages. Prompts only:
 # a note may quote it. Written without accents, like the folded text it is matched against.
 _NOTES = (r"(?:notes?|memory|memories|brain)", r"(?:notas?|memoria|recuerdos)", r"(?:notes|memoire|souvenirs)",
@@ -452,8 +450,11 @@ _NOT_USE = (r"(?:do not|don't|dont|never|without) (?:us(?:e|ing)|read(?:ing)?|ch
             r"negeer", r"nie (?:uzywaj|korzystaj z|czytaj|zagladaj do)|zignoruj|bez uzywania", r"(?:nepouzivej|nepouzivejte|necti|ignoruj)",
             r"(?:anvand inte|las inte|ignorera)", r"(?:bruk ikke|ikke bruk|brug ikke|ikke brug|les ikke|laes ikke|ignorer)", r"ala (?:kayta|lue)",
             r"nu (?:folosi|folositi|citi|consulta)|ignora", r"(?:jangan|tanpa) (?:gunakan|pakai|baca|menggunakan|membaca)|abaikan")
-_BETWEEN = r"(?: (?:the|any|my|your|our|saved|mis?|mes|les|tes|vos|meine|deine|die|as|minhas|suas|le|mie|tue|gli|i|miei|mijn|jouw|de|moich|twoich|me|moje|mina|dina|mine|mit|min|mun|minun|mele)){0,3} "
-NO_NOTES = re.compile(_plain(
+_BETWEEN = r"(?: (?:the|any|of|my|your|our|saved|old|older|earlier|previous|personal|mis?|mes|les|tes|vos|meine|deine|die|as|minhas|suas|le|mie|tue|gli|i|miei|mijn|jouw|de|moich|twoich|me|moje|mina|dina|mine|mit|min|mun|minun|mele)){0,4} "
+_LEAVE_OUT = re.compile(_plain(
+    r"(?<!\w)no (?:notes|memory) (?:for (?:this|now|today)|this time|please)(?!\w)|"
+    r"(?<!\w)(?:without|sin|sans|senza|sem|ohne|zonder|bez|utan|uten|uden)(?: any of)? (?:my|our|mis|mes|(?:le )?mie|(?:as )?minhas|meine|mijn|moich|mych|"
+    r"mina|mine) (?:(?:old|own|personal|saved) )?(?:notes|notas|notizen|note|notities|notatek|poznamek|anteckningar|notater|noter|memory|memoria)(?!\w)|"
     r"(?<!\w)(?:" + "|".join(rf"(?:{verb}){_BETWEEN}{noun}" for verb, noun in zip(_NOT_USE, _NOTES)) + r")(?!\w)"
     # "The notes column" and "memory usage" belong to a program.
     r"(?![ -](?:apps?|fields?|columns?|tables?|files?|pages?|apis?|tabs?|views?|leaks?|cach\w+|map\w*|usage|limits?|pools?|blocks?|"
@@ -468,6 +469,35 @@ NO_NOTES = re.compile(_plain(
     r"(?:不要|别|別|不用|勿)(?:使用|用|读|讀|看|查|参考|參考)?(?:我的?|这些|這些)?(?:笔记|筆記|记忆|記憶)|(?:メモ|ノート|記憶|メモリ)(?:を|は)(?:使わ|見|読ま|参照し)な(?:い|く)|"
     r"(?:메모|노트|기억)(?:를|을|는|은)? ?(?:사용하지|쓰지|보지|읽지) ?(?:마|말)|(?:لا|بدون) (?:تستخدم|تقرا|استخدام|قراءة) (?:ال)?(?:ملاحظات|ذاكرة)\w*|"
     r"(?:אל|בלי) (?:תשתמש|להשתמש|תקרא) ב?(?:הערות|פתקים|זיכרון)|(?:नोटस|नोट्स|नोट|मेमोरी) (?:का )?(?:उपयोग|इस्तेमाल) (?:मत|न)|(?:ไม่ต้อง|อย่า)(?:ใช้|อ่าน|ดู)(?:บันทึก|โน้ต|ความจำ)"), re.I)
+
+
+# "Never start without checking my notes" and "why did you ignore my notes?" ask for them.
+_KEEPS = re.compile(r"(?<!\w)(?:why|warum|wieso|por que|pourquoi|perche|dlaczego|proc|waarom|varfor|hvorfor|miksi|neden|niye|почему|зачем)(?!\w)[^.!?]{0,40}$|"
+                    r"(?:(?<!\w)(?:do not|don't|dont|never|did you|you (?:always|keep|still)|nunca|jamais|niemals|nie|mai|nooit|aldrig|jangan|никогда)|"
+                    r"\w (?:not|no|nicht|kein\w{0,2}|pas|non|nao|niet|inte|ikke),?)(?: [^\s.,;!?]{1,30}){0,5},? $")
+_BARE = re.compile(r"(?:ignor|zignor|negeer|abaikan|without|sin|sans|senza|sem|ohne|zonder|bez|utan|uten|uden|tanpa)")
+# "No respondas sin leer mis notas" has its negation at the start.
+_ROMANCE, _NO_VERB = re.compile(r"sin|senza|sem"), re.compile(r"(?<!\w)(?:no|non|nao)(?: [^\s.,;!?]{1,30}){1,5} $")
+_AFTER = re.compile(r"\w*[^\W\d_](?:madan|meden) (?:[^\s.,;!?]{1,30} ){0,4}[^\s.,;!?]{2,30}m[ae](?:yin|yiniz)?(?!\w)")
+
+
+class _LeaveOut:
+    """Requests to leave the notes out. A second negation around one turns it into the opposite."""
+
+    def search(self, text):
+        for found in _LEAVE_OUT.finditer(text):
+            before = text[max(0, found.start() - 120):found.start()]
+            if _KEEPS.search(before) and (_BARE.match(found[0]) or "?" in text[found.end():found.end() + 80]):
+                continue
+            if _ROMANCE.match(found[0]) and _NO_VERB.search(before):
+                continue
+            if found[0].endswith(("madan", "meden")) and _AFTER.match(text[found.end() - 8:found.end() + 160].lstrip()):
+                continue
+            return found
+        return None
+
+
+NO_NOTES = _LeaveOut()
 
 
 # Saved notes discuss tokens and passwords. Withhold one only for a value, a key or an opt-out.
@@ -487,8 +517,11 @@ _ONE_WORD = (r"(?!(?:not|now|in|valid|invalid|null|none|empty|missing|wrong|corr
              r"revoked|hashed|encrypted|rotated|stored|cached|stale|set|unset|used|unused)\b)(?:[\x22'\x60*_]|\S*\d|[^\s.,;!]+[.,;!]?(?:\s*$|\s+(?-i:[A-Z#\[])))")
 _FIELD = (r"(?:password|passwd|secret(?!ar)|credential|token(?!i[sz])(?!s\s*[:=]\s*\d{1,7}(?!\S))|(?:api|access|private)[_-]?key)"
           r"s?[\w-]{0,24}" + _MARKUP + r"\]?\s*")
-# "Cookie: accept only essential" is a sentence. Three plain words in a row are no key.
-_PROSE = r"(?![:=]\s{0,3}(?:[^\W\d_]{1,20}[ ,]{1,2}){2}[^\W\d_]{1,20}(?![\w=+/-]))"
+# "Cookie: accept only essential ones" and "Auth: handled by the gateway" are sentences. Plain words alone can be a passphrase.
+_PROSE = (r"(?![:=]\s{0,3}(?:accept (?:only|all|no)|reject (?:all|only)|allow (?:only|all|no)|(?:handled|managed|done|provided|checked) (?:by|via|in|with)|"
+          r"see the|ask the) [^\W\d_]{2,20}(?![\w=+/-]))")
+_PIN = r"(?<![^\W_])pins?(?: ?(?:code|number|no\.?))?" + _MARKUP + _REMARK + _MARKUP
+_NO_PIN = r"(?![\x22'\x60]?(?:v?\d{1,3}(?:\.\d{1,3}){1,3}(?![\w.])|(?=\d{0,40}[a-f])[0-9a-f]{7,40}(?!\w)))"
 NOTE_SENSITIVE_KEYWORDS = (
     # "max_tokens: 4096" is a limit, not a token.
     r"(?<![^\W_])(?!tokens\s*(?:[:=]|to)\s*\d{1,7}(?!\S))(?:" + _NAMES + r")(?:" + _MARKUP + _REMARK + _MARKUP + r"\s*(?=[:=]|->)|"
@@ -508,12 +541,14 @@ NOTE_SENSITIVE_KEYWORDS = (
     # A table with a column for them.
     r"(?<![^\W_])(?:" + _NAMES + r")\s*\|(?=[^\n]{0,200}?\|\s*:?-{3})|"
     r"key(?<!\wkey)(?<!primary key)(?<!foreign key)(?<!cache key)(?<!sort key)(?<!partition key)(?<!unique key)"
-    r"(?<!composite key)\s*(?=[:=])" + _PROSE + r"|"
-    # A PIN is digits. "Pin 2.4.1", "pin a1b2c3d" and "PIN: see the label" name a version, a commit or a place.
-    r"(?<![^\W_])pins?(?: ?(?:code|number|no\.?))?" + _MARKUP + _REMARK + _MARKUP + r"\s{0,3}(?:(?:[:=]|->|is|was)\s{0,3})?" + _MARKUP + r"(?=\d{4,8}(?![\w-]|\.\d))|"
-    r"(?<![^\W_])pins?(?: ?(?:code|number|no\.?))?" + _MARKUP + _REMARK + _MARKUP + r"(?:\s{0,3}(?:[:=]|->)\s{0,3}|\s(?:is|was)\s)"
-    r"(?![\x22'\x60]?(?:v?\d{1,4}\.\d|(?=\d{0,40}[a-f])[0-9a-f]{7,40}(?!\w)))(?=" + _ONE_WORD + r")|"
-    r"(?:auth(?:orization)?(?<!\wauth)(?<!\wauthorization)|cookie(?<!\wcookie)|pw(?<!\wpw))\s*(?=[:=])" + _PROSE + r"|\bbearer\s+" + _DIGIT + r"\S{8,}|"
+    r"(?<!composite key)\s*(?=[:=])|"
+    # "Pin 2.4.1", "pin a1b2c3d" and "PIN: see the label" name a version, a commit or a place.
+    + _PIN + r"\s{0,3}(?:(?:[:=]|->)\s{0,3})?" + _MARKUP + r"(?=\d{4,8}(?![\w-]|\.\d))|"
+    + _PIN + r"(?:\s(?:for|to|of|on|in)(?:\s[\w.-]{1,30}){1,4}?)?\s(?:is|was|to)\s" + _NO_PIN + r"(?=" + _ONE_WORD + r")|"
+    + _PIN + r"\s{0,3}(?:[:=]|->)\s{0,3}" + _NO_PIN + r"(?!(?:see|ask|under|behind|on|in|at)\s[^\W\d_])(?=\S)|"
+    + _PIN + r"\s(?=[\x22'\x60])" + _NO_PIN + r"(?=\S)|"
+    r"(?<![^\W_])pins?(?: ?codes?)?\s*\|(?=[^\n]{0,200}?\|\s*:?-{3})|"
+    r"(?:auth(?:orization)?(?<!\wauth)(?<!\wauthorization)|cookie(?<!\wcookie))\s*(?=[:=])" + _PROSE + r"|pw(?<!\wpw)\s*(?=[:=])" + r"|\bbearer\s+" + _DIGIT + r"\S{8,}|"
     r"-----BEGIN [^-]*PRIVATE KEY|://(?:[^/\s:@]*:[^/\s@]+|[^/\s:@]{16,})@|" + _KEY_SHAPES + r"|sk-(?<![a-z0-9]sk-)[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{8,}|"
     r"github_pat_|AKIA[A-Z0-9]{16}|xox[baprs]-|"
     # One label for a name and a password, a short setting name, PHP and SQL statements and a signed storage address.
@@ -730,7 +765,7 @@ def _safe(note):
     if _secret_title(note):
         return False
     text = source + "\n" + text
-    return not private_text(text, NOTE_SENSITIVE, NOTE_OPT_OUT if not _previous else OPT_OUT, _written(text))
+    return not private_text(text, NOTE_SENSITIVE, MEMORY_OPT_OUT if not _previous else OPT_OUT, _written(text))
 
 
 def withheld(note):
@@ -740,7 +775,7 @@ def withheld(note):
     if note.private:
         return f'the property "{note.private}" that marks it as private'
     text = _fold(_clean(_written("\n".join((note.source.replace("/", " "), note.title, note.body, note.properties)))))
-    if match := opted_out("\n".join((note.title, note.body, note.properties)), NOTE_OPT_OUT):
+    if match := opted_out("\n".join((note.title, note.body, note.properties)), MEMORY_OPT_OUT):
         return f'the phrase "{match[0]}"'
     if _secret_title(note):
         return "a title or heading that names secrets"
@@ -1021,7 +1056,7 @@ def heading(note):
 def elsewhere(brain, root, project, query, best=0, seen=(), seconds=8):
     """Up to two source paths of notes in other projects that share their titles. Never any of their text."""
     import lexical
-    terms = lexical.topic_terms(query)
+    terms = lexical.query_terms(query)
     pool = _others(brain, root, _peers(root, project, "open_titles"), seconds) if len(terms) > 1 else []
     found = []
     for _, note, passage in lexical.rank(pool, query, strict=True, root=root, limit=12):

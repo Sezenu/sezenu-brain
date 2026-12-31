@@ -301,7 +301,7 @@ def _select(pool, query, ranked, limit=3):
     caller owns semantic relevance and filtering. Never read a linked file.
     """
     stats = dict(strong=False, conflicts=0, related=0, diverse=0)
-    terms = lexical.topic_terms(query)
+    terms = lexical.query_terms(query)
     if limit <= 0 or not terms or not ranked:
         return [], stats
     ids = lexical.identifiers(query)
@@ -354,14 +354,15 @@ def _select(pool, query, ranked, limit=3):
     # Keep single-name hits, ties, measurements and policy questions on the cautious path.
     # In an unlisted language with Latin letters its own everyday words can be plain ASCII too.
     other_script = any(c.isalpha() and not c.isascii() and not unicodedata.name(c, "").startswith("LATIN") for c in query)
+    spoken_terms = lexical.topic_terms(query)  # With the everyday words: the doubt is whether the rest says enough.
     anchor = len(lead.hits) >= 2 and not query.isascii() and (other_script or not unlisted(query))
-    anchor = anchor and len(lead.hits) / len(terms) >= .30
+    anchor = anchor and len(lead.hits) / len(spoken_terms) >= .30
     anchor = anchor and all(w.isascii() for w in lead.hits)
     anchor = anchor and all(len(c.hits) < len(lead.hits) for c in items)
     stats["strong"] = (
         len(terms) >= 2 and not named and not lead.spoken and not re.search(r"\d", query)
         and not constraints(query)[2] and not lead.negated and not conflicts
-        and (lead.hits == terms or (anchor and not quantities(query)))
+        and (lead.hits == spoken_terms or (anchor and not quantities(query)))
         and all(c.hits != terms and c.row[0] < .8 * lead.row[0] for c in items)
     )
     heading = lexical.topic_terms(" ".join((lead.row[1].title, *lead.row[1].search_aliases)))

@@ -45,7 +45,7 @@ class Notices(unittest.TestCase):
         note = '\n\nThat "other Claude session" is an agent working inside this same session.'
         for text in (report, report + note, report.partition("\n")[2]):
             self.assertTrue(integrations.automated(text, ["--client=claude"]), text[-60:])
-        for text in (report + "\n\n[no-memory]", report + note + "\n[no-memory]", "[no-memory] " + report, report[:-9],
+        for text in (report + "\n\n[no-memory]\n\n" + report, report + "\n\n[no-memory]", report + note + "\n[no-memory]", "[no-memory] " + report, report[:-9],
                      'why does <agent-message from="a"> show up here?'):
             self.assertFalse(integrations.automated(text, ["--client=claude"]), text[-60:])
 

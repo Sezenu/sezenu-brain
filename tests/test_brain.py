@@ -185,8 +185,8 @@ class BrainTests(unittest.TestCase):
     def test_a_task_closed_by_hand(self):
         pool = [brain.Note(f"Projects/Atlas/Task {i}.md", "Paint", "task", 1.0, body, f"{i:012x}", properties=front)
                 for i, (body, front) in enumerate((("Status: done\n\nBlue.", ""), ("**Status:** Done", ""), ("Blue.", "status: completed\n"),
-                                                   ("Status: waiting", ""), ("Blue.\nStatus: done is the last step.", "")))]
-        self.assertEqual([n.status for n in brain.tasks(pool)], ["done"] * 3 + ["open"] * 2)
+                                                   ("Status: waiting", ""), ("Blue.\nStatus: done is the last step.", ""), ("Blue.", "design_status: done\n")))]
+        self.assertEqual([n.status for n in brain.tasks(pool)], ["done"] * 3 + ["open"] * 3)
 
     def test_a_repeated_flag_keeps_both_texts(self):
         self.cli("handoff", "--project", "Atlas", "--done", "Painted the pier.", "--done", "Fixed the lamp.", "--next", "Rest.")
@@ -197,9 +197,11 @@ class BrainTests(unittest.TestCase):
         folder = self.root / "Projects/Atlas"
         folder.mkdir(parents=True, exist_ok=True)
         mark, body = "---\nprivate: true\n---\n", "# Trip\n\nWe leave on Monday morning.\nThe red bag stays home.\n"
-        files = {"Trip": mark + body, "Trip 2": body, "Trip (1)": body, "Trip - Kopie": body,
+        files = {"Trip": mark + body, "Trip 2": body, "Trip (1)": body, "Trip - Kopie": body, "Trip-DESKTOP-AB12": body,
+                 "Trip - Copy - Copy": body, "Copy of Trip": body, "Trip_DESKTOP_2026-12-01-10-10-10_Conflict": body,
                  "Trip.sync-conflict-20260102-101112-ABCDEFG": "# Trip\n\nAn older text.\n",
                  "Ours": "<<<<<<< HEAD\n" + mark + "=======\n---\ntags: [a]\n---\n>>>>>>> b\n# Plan\n\nText",
+                 "Quoting": "  <<<<<<< HEAD\n---\nnote: see <<<<<<< here\nprivate: true\n---\n=======\nx\n>>>>>>> b\n",
                  "Theirs": "<<<<<<< HEAD\n---\ntags: [a]\n---\n=======\n" + mark + ">>>>>>> b\n# Plan\n\nText",
                  "Trip 3": "# Trip 3\n\nAnother journey entirely.\nBy night train.\n",
                  "Open": "<<<<<<< HEAD\nold\n=======\nnew\n>>>>>>> b\n", "Atlas 2": "# Atlas 2\n\nPlain.\n"}

@@ -97,6 +97,13 @@ class Replicas(unittest.TestCase):
         self.assertEqual(self.sync(self.b)["withheld"], 1)
         self.assertFalse((self.b / "Projects/Studio/Ordinary.md").exists())
 
+    def test_an_unmarked_copy_of_a_private_note_stays_here(self):
+        path = self.add(self.a, "Trip", "We leave on Monday morning.")
+        path.with_name("Trip - Copy.md").write_bytes(path.read_bytes())
+        path.write_text("---\nprivate: true\n---\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+        self.assertEqual(self.sync(self.a)["sent"], 0)
+        self.assertFalse(self.tx.rows)
+
     def test_conflict_durable_and_reviewed_merge(self):
         p = self.add(self.a)
         self.sync(self.a)
