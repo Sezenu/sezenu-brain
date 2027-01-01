@@ -1,6 +1,6 @@
 ---
 name: brain-save
-description: Remember decisions and preferences or finish a work session with a source-linked handoff.
+description: Remember decisions and preferences, finish a work session with a source-linked handoff or add search words to old notes.
 ---
 
 # brain-save

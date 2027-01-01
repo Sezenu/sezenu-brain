@@ -2,7 +2,7 @@
 
 **A second brain your coding agents share.** It keeps your decisions, your corrections and unfinished work in local Markdown, and hands them to the next session, whichever agent runs it.
 
-![One assistant saves the reason for a decision. A second assistant retrieves the note and the next action.](assets/cover.svg)
+![In Claude Code somebody decides “Use SQLite for storage. Trains lose signal.” It is saved as a Markdown note. In a new Codex session the question “Why SQLite?” is answered with “Because trains lose signal.” and the name of that note.](assets/hero.webp)
 
 [Install](#install-with-one-prompt) · [What it does](#what-it-does) · [First five minutes](#your-first-five-minutes) · [Stay in control](#stay-in-control) · [Connect an agent](#connect-an-agent) · [What is tested](#what-is-tested) · [Questions](#questions) · [Help](SUPPORT.md)
 
@@ -22,9 +22,12 @@ Paste this into an assistant that can download files and run commands.
 
 After setup, hooks deliver the notes and ask your agent to save. You work as usual.
 
+![One brain, every repo you link. A lever is thrown and three repositories light up. Each shows a note of its own, and all three show the same rule: lowercase names with hyphens. No files are added to the repositories.](assets/repos.webp)
+
 - **Continues where you stopped.** A new session opens with the last handoff, open tasks and current decisions of that project. After compaction a session gets its own handoff back.
 - **Learns from your corrections.** When you say no and pick something else, the agent is asked to save what it proposed, what you chose and the words you typed.
 - **Knows you in every project.** Facts about you live in `Brain/Owner/` and open each session. Everything else stays in its project unless you share it.
+- **One brain for all your repositories.** Link each folder once and put the hooks into Claude Code or Codex instead of into the project. A session in any linked repository opens with that repository's notes and with what you saved about yourself. No file is added to the repository, and a folder you did not link gets nothing. [Set it up](docs/AUTOMATION.md#connect-many-repositories-without-adding-project-files).
 - **Shares between repositories when you say so.** Put the api, web and app of one product in a [group](docs/WORKSPACES.md#share-notes-between-projects) and they read each other's notes. Any project can also let others see its note titles, so an agent learns where the answer is without reading it. Both are off by default.
 - **Works on everything from one folder.** Make one project a [hub](docs/WORKSPACES.md#work-on-all-projects-from-one-folder) and a session there reads the notes of the projects you choose, and saves each note where it belongs. The others stay apart. Off by default.
 - **Moves between your machines when you say so.** [Project sync](docs/PROJECT-SYNC.md) carries the screened notes of one project through a private GitHub repository of yours. New and off by default. Everyone who can read that repository can read the notes, and Git history keeps what was shared.
@@ -32,7 +35,7 @@ After setup, hooks deliver the notes and ask your agent to save. You work as usu
 - **Finds notes the way you ask.** A long, chatty message or text typed without accents can still find its note. So can a word with another ending, in many languages. Everyday words of 28 languages count little. "3 December" finds that day's handoff. When a decision has changed, the later note comes along. Your agent gives each note a few [search words](docs/LEXICAL.md#add-aliases-to-one-note) in your language, so a question in one language finds a note in another. If the first search finds nothing or only a weak match, the hook asks your agent for an English lookup. The agent skips it when a message needs nothing from earlier work. No extra model is needed.
 - **Belongs to you.** Plain Markdown files, readable in any editor or in [Obsidian](docs/OBSIDIAN.md). Change agents and keep the memory.
 
-![A correction is saved with the exact words. A session in another project starts with it.](assets/correction.gif)
+<img src="assets/correction.webp" width="410" alt="In the project Atlas somebody corrects OfflineBanner.tsx: “no, always use lowercase names with hyphens”. A new session in another project, Newsletter, names its file signup-form.tsx from the start."> <img src="assets/changed.webp" width="410" alt="The note “Update timetables at every station” takes the place of “Update timetables once a day”. The old note is kept.">
 
 ## Your first five minutes
 
@@ -61,6 +64,8 @@ python brain.py doctor                                     # notes, links and ho
 - To check quotes, Sezenu keeps keyed hashes of your prompts in `.sezenu-state` until the session ends. After 48 hours they are no longer used, and a later session start or prompt removes them. It does not keep the text.
 - Notes are unencrypted local files. `forget` does not reach Git history, backups or provider transcripts.
 
+<img src="assets/private.webp" width="410" alt="A note marked private: true is covered. Codex receives only the other note, and is told that one private note was left out.">
+
 ## Connect an agent
 
 | Agent | How |
@@ -70,7 +75,7 @@ python brain.py doctor                                     # notes, links and ho
 | OpenCode, Hermes, Kiro, Antigravity, OpenBot, Pi | [Generated configuration](docs/CONNECTIONS.md#additional-assistants) for reading on request. |
 | Anything that can run a command | [Command line](docs/GUIDE.md) |
 
-Work in several repositories? [Link each folder](docs/WORKSPACES.md) to its project. Already have history? [Import it](docs/WORKFLOWS.md#bring-your-history) or copy [Claude's own memory](docs/BUILT-IN-MEMORY.md).
+Work in several repositories? [Link them all to one brain](docs/AUTOMATION.md#connect-many-repositories-without-adding-project-files). Already have history? [Import it](docs/WORKFLOWS.md#bring-your-history) or copy [Claude's own memory](docs/BUILT-IN-MEMORY.md).
 
 ## What is tested
 
@@ -86,9 +91,9 @@ Measured with spoken-style questions in a language other than English:
 | Question | Result |
 | --- | --- |
 | Does the hook alone bring the right note, in the language of the question? | 55 of 89 unseen questions |
-| And when the notes are in English, with search words? | 62 of 81 unseen questions, 11 without them |
-| With the English lookup as well? | 74 of those 81 |
-| Does an unrelated note come when none is needed? | 6 and 8 of 80 unseen prompts |
+| And when the notes are in English, with search words? | 55 of 81 unseen questions, 11 without them |
+| With the English lookup as well? | 69 of those 81 |
+| Does an unrelated note come when none is needed? | 6 and 10 of 80 unseen prompts |
 | How long does a prompt wait? | 1.0 second with about 100 notes, 1.8 with 930, on one busy Windows computer |
 
 [Details and limits](docs/VALIDATION.md) for this and earlier releases.
@@ -112,7 +117,7 @@ python -I -B update.py            # preview
 python -I -B update.py --apply    # back up the workspace, then update it
 ```
 
-Run it in the installed workspace and open a new session. [More about updates](docs/UPDATE.md). To remove Sezenu, [disconnect the linked folders](docs/HOOKS.md#disconnect-or-switch) and move the workspace away. [Your notes stay ordinary Markdown](docs/SETUP.md#remove-the-tools).
+Run it in the installed workspace and open a new session. Coming from a version before 3.3, tell your agent once: "Add search words to my old notes." [More about updates](docs/UPDATE.md). To remove Sezenu, [disconnect the linked folders](docs/HOOKS.md#disconnect-or-switch) and move the workspace away. [Your notes stay ordinary Markdown](docs/SETUP.md#remove-the-tools).
 
 ## Bring a case
 

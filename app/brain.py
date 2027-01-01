@@ -315,15 +315,67 @@ _ALIAS_LINE = re.compile(r"(?im)^aliases:[ \t]*(.*)$")
 _PROPERTIES = re.compile(r"\ufeff?\s*---[ \t]*\r?\n(?:.*?\n)?---[ \t]*(?:\r?\n|\Z)", re.S)
 
 
-def add_aliases(root, args):
+def without_aliases(pool):
+    """Saved notes that only their own words can find, the newest first. A note withheld from assistants is left out."""
+    found = [n for n in current_notes(pool) if n.kind not in ("task", "completion")
+             and n.source.startswith(("Projects/", "Owner/", "Notes/"))
+             and not _ALIAS_LINE.search(n.body) and not _ALIAS_LINE.search(n.properties) and not withheld(n)]
+    return sorted(found, key=lambda n: -n.created)
+
+
+def alias_command(root, args):
+    """Add search words to one note or to many from a file, or list the notes that have none."""
+    chosen = [bool(args.source or args.alias), args.missing, bool(args.from_file)]
+    if sum(chosen) != 1 or chosen[0] and not (args.source and args.alias):
+        raise ValueError("Use --source with --alias, or --missing, or --from FILE.")
+    if args.missing:
+        args.owner = True  # Nothing was written, so project sync has nothing to do.
+        folders = [project_folder(root, args.project)] if args.project else [root / "Owner", root / "Notes"]
+        found = without_aliases([n for folder in folders if folder.is_dir() for n in notes(root, folder)])
+        for note in found[:args.limit]:
+            print(json.dumps({"source": note.source, "title": note.title, "text": clipped(" ".join(note.body.split()), 600)},
+                             ensure_ascii=False))
+        print(f"{min(len(found), args.limit)} of {len(found)} notes without search words.", file=sys.stderr)
+        return 0
+    if not args.from_file:
+        add_aliases(root, args)
+        return 0
+    try:
+        rows = json.loads(Path(args.from_file).read_text(encoding="utf-8-sig"))
+    except ValueError:
+        rows = None
+    if not isinstance(rows, dict) or not rows or not all(
+            isinstance(words, list) and words and all(isinstance(w, str) and w.strip() for w in words) for words in rows.values()):
+        raise ValueError('The file needs one JSON object: {"SOURCE": ["words", "other words"]}.')
+    for words in rows.values():
+        reviewed_aliases([line(w) for w in words])
+    failed, pools = 0, {}
+    for source, words in rows.items():
+        args.source, args.alias = source, [line(w) for w in words]
+        try:
+            add_aliases(root, args, pools)
+        except (ValueError, OSError) as error:
+            failed += 1
+            print(f"Not changed: {source}: {error}", file=sys.stderr)
+    args.owner = not any(source.startswith("Projects/") for source in rows)
+    print(f"Search words added to {len(rows) - failed} of {len(rows)} notes.")
+    return int(bool(failed))
+
+
+def add_aliases(root, args, pools=None):
     """Add search words to a saved note. Nothing else in the file changes, its date included."""
     area = args.source.split("/")[0]
     args.owner = area != "Projects"  # Project sync has nothing to do then.
     if area == "Projects" and not args.project:
         raise ValueError("Name the project with --project.")
     folder = check(root / area) if area in ("Owner", "Notes") else project_folder(root, args.project)
-    name = args.source.rsplit("/", 1)[-1]
-    note = next((n for n in notes(root, folder, include=lambda p: p.name == name) if n.source == args.source), None)
+    if pools is None:
+        name = args.source.rsplit("/", 1)[-1]
+        note = next((n for n in notes(root, folder, include=lambda p: p.name == name) if n.source == args.source), None)
+    else:  # Many notes at once. Reading the folder again for each would take minutes.
+        if folder not in pools:
+            pools[folder] = {n.source: n for n in notes(root, folder)}
+        note = pools[folder].get(args.source)
     if not note or note.kind in ("task", "completion"):
         raise ValueError("Name a saved note of this project, or one in Owner/ or Notes/, by its exact source path.")
     path = check(root / note.source)
@@ -346,7 +398,7 @@ def add_aliases(root, args):
     # A note without a date of its own is as old as its file. New search words do not make it news.
     os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns))
     print(f"{note.source}\n" + ("Added." if hidden else line))
-    now = next((n for n in notes(root, folder, include=lambda p: p.name == name) if n.source == args.source), None)
+    now = read_note(root, path)
     if not hidden and now and (reason := withheld(now)):
         print(f"Hooks will no longer show this note. Privacy screening matched {reason}. Edit its Aliases line if that is wrong.")
 
@@ -903,6 +955,7 @@ def doctor(root, names=False):
     print(f"Broken links: {broken}\nAmbiguous links: {ambiguous}\nSkipped entries: {len(audit.skipped)}")
     hidden = [n for n in pool if n.kind != "completion" and n.source.startswith(("Projects/", "Owner/")) and withheld(n)]
     print(f"Withheld from hooks by privacy screening: {len(hidden)}")
+    print(f"Notes without search words: {len(without_aliases(pool))}")
     installed = Path(__file__).resolve().parent
     if root.resolve() == installed / "Brain" and (installed / "integrations.py").is_file():
         import integrations
@@ -1346,16 +1399,19 @@ def main():
     swap = commands.add_parser("supersede", help="Mark a saved decision as the replacement of an older one.")
     for flag in ("project", "new", "old"):
         swap.add_argument("--" + flag, type=line, required=True)
-    names = commands.add_parser("alias", help="Add search words to a saved note.")
+    names = commands.add_parser("alias", help="Add search words to saved notes, or list those without any.")
     names.add_argument("--project", type=line, help="Needed for a note under Projects/.")
-    names.add_argument("--source", type=line, required=True, help="Exact source path.")
+    names.add_argument("--source", type=line, help="Exact source path.")
+    names.add_argument("--missing", action="store_true", help="List the notes without search words as JSON lines.")
+    names.add_argument("--limit", type=int, default=50, help="How many to list with --missing.")
+    names.add_argument("--from", dest="from_file", metavar="FILE", help='Add many at once: {"SOURCE": ["words", "other words"]}.')
     handoff = commands.add_parser("handoff", help="Record progress and the next step.")
     handoff.add_argument("--work-id", help="Opaque session reference supplied by the hook.")
     handoff.add_argument("--project", type=line, required=True)
     for field in ("done", "next", "decision"):
         handoff.add_argument("--" + field, type=required, action=Joined, required=field != "decision")
     for command in (add, choice, handoff, names):
-        command.add_argument("--alias", type=line, action="append", default=[], required=command is names,
+        command.add_argument("--alias", type=line, action="append", default=[],
                              help="Words the owner would ask with later, in their language. Repeat it two to four times.")
     single = commands.add_parser("read", help="Read a single note by vault-relative path.")
     single.add_argument("source", type=line)
@@ -1431,7 +1487,7 @@ def main():
         elif args.command == "supersede":
             supersede(root, args)
         elif args.command == "alias":
-            add_aliases(root, args)
+            incomplete = alias_command(root, args)
         elif args.command in scoped_commands:
             import sqlite3
             try:
@@ -1469,6 +1525,8 @@ def main():
                 or args.command == "task" and args.action != "list") and not getattr(args, "owner", False):
             if "project_sync" in locals() and (notice := project_sync.automatic(root, args.project)):
                 print(notice, file=sys.stderr)
+        if args.command == "alias" and incomplete:
+            raise SystemExit(1)
     except (ValueError, OSError) as error:
         # The message alone. A full command list would bury it.
         parser.exit(2, f"{parser.prog}: error: " + ("Cannot inspect this vault." if args.command == "doctor" else str(error)) + "\n")

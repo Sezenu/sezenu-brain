@@ -6,7 +6,7 @@
 
 - The prompt hook has a new way to choose notes. It finds more of the right ones and brings fewer unrelated ones. A word with another ending is the same word, in any language that puts endings at the end. Rare words decide, and everyday words of 28 languages and common software words count little. When nothing stands out, no note arrives.
 - A prompt gets up to three notes instead of two. One of them can be a newer note on the subject, so a decision that changed seldom arrives alone in its old form.
-- Search words for every note. `choice` and `handoff` take `--alias` too, the session start asks your assistant for two to four, and `brain.py alias` adds them to a note you already have. In a trial with 81 new questions, asked in another language than the notes, the right note came at once 62 times with them and 11 times without. Unrelated messages brought a note 8 times in 80 instead of 2.
+- Search words for every note. `choice` and `handoff` take `--alias` too, the session start asks your assistant for two to four, and `brain.py alias` adds them to a note you already have. Old notes have none: tell your assistant "Add search words to my old notes." `alias --missing` lists them, `alias --from` adds many at once, and `doctor` and the update say how many are left. In a trial with 81 new questions, asked in another language than the notes, the right note came at once 55 times with them and 11 times without. Unrelated messages brought a note 10 times in 80 instead of 2.
 - An English lookup is no longer refused for a few words too many or for a word such as "token" or "password" alone. One that holds a secret still is.
 - "3 December", in about 25 languages, finds the note dated 2026-12-03. "Lab 4" prefers Lab 4 over Lab 5.
 - Messages such as "commit and push" or "thanks, looks good" bring no note, ask for no lookup and do not wait for a search, in many languages.
@@ -30,7 +30,7 @@
 - `--done`, `--next` or `--decision` given twice keeps both texts. The first one used to be lost.
 - When a hook continues a turn, it tells the assistant how to end it: with the complete answer in Codex, which folds earlier messages, and with one short line in Claude Code.
 
-**Update** with `python -I -B update.py --apply` in your workspace, then open a new session. If you use the optional index, run `python brain.py index` once. Hook definitions did not change.
+**Update** with `python -I -B update.py --apply` in your workspace, then open a new session and ask your assistant to add search words to your old notes. If you use the optional index, run `python brain.py index` once. Hook definitions did not change.
 
 ## 3.2.0
 

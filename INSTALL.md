@@ -10,7 +10,7 @@ You need Python 3.11 or newer, and Claude Code needs 2.1.139 or later. No accoun
 
 ## Instructions for the assistant
 
-1. Ask together for missing choices. Confirm the project name, client, a private staging location, a separate private workspace outside source control and the existing project folder where the user works. Identify existing installations before proposing a new one. Keep history import, global settings and unrelated client integrations out of scope.
+1. Ask together for missing choices. Ask whether to connect one project or all repositories the user works in. Confirm the project name, client, a private staging location, a separate private workspace outside source control and the existing project folder where the user works. Identify existing installations before proposing a new one. Keep history import and unrelated client integrations out of scope, and global settings too unless the user chose all repositories.
 2. Save [bootstrap.py](https://raw.githubusercontent.com/Sezenu/sezenu-brain/main/bootstrap.py) as a new file in a trusted private directory. Inspect it before execution. Show its origin, the exact command and destination, then obtain permission to run it. Never pipe a download into a shell. Replace the example folder with a new staging path under an existing private directory.
 
    ```sh
@@ -37,5 +37,7 @@ You need Python 3.11 or newer, and Claude Code needs 2.1.139 or later. No accoun
    ```sh
    python start.py verify-setup "WORKSPACE" --project "Atlas" --client codex --target "PROJECT_FOLDER"
    ```
+
+   For all repositories, install the workspace without hooks and follow [Connect many repositories](docs/AUTOMATION.md#connect-many-repositories-without-adding-project-files): `link` each folder the user names, show the `global-hooks` preview for each client and repeat it with `--apply` only after approval.
 
 6. Report installation, isolated readback and observed live hook activity separately. With permission, save a harmless decision for the project. In a fresh session in the project folder ask for its reason and source without giving away the answer. Open the cited note and check `python brain.py continuity --project "Atlas"`. State which checks remain unconfirmed.

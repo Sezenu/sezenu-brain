@@ -26,6 +26,8 @@ itself is missing, the updater names the saved copy to put back. A failed backup
 incomplete copy. Local state written by another open session does not stop a backup. A changed note
 or setting still does.
 
+Notes from before version 3.3 have no search words. The update prints how many, and your assistant can [add them](LEXICAL.md#add-aliases-to-one-note).
+
 The update also moves hook entries of earlier releases to the current form. See [connections from earlier releases](HOOKS.md#connections-from-earlier-releases).
 
 If you use the optional index, run `python brain.py index` once after the update. Existing Libraries

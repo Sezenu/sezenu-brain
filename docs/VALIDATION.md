@@ -6,13 +6,16 @@ Each entry describes its own release. 3.0 removed several features that older en
 
 The prompt hook got a new way to choose notes. It was designed on the public set of invented notes from the 3.2.0 entry and its further question sets, all in one language that is not English, and then checked on questions written afterwards.
 
-**Questions nobody had tuned for.** An assistant that did not know the search wrote 89 questions over invented notes that no earlier question had used, 81 over the English notes of one real notebook, asked in another language, and 80 messages that need no note. A second assistant wrote search words for the 81 notes, for 60 notes nobody asked about and, in an earlier trial, for 203 others. Neither saw the work of the other. The rules were not tuned on these questions. A review afterwards led to fixes, and all numbers here come from a repeat with the fixed code. It changed one answer in these sets.
+**Questions nobody had tuned for.** An assistant that did not know the search wrote 89 questions over invented notes that no earlier question had used, 81 over the English notes of one real notebook, asked in another language, and 80 messages that need no note. Other assistants wrote search words for the notes without seeing the questions, first for 353 of about 1,170 notes, the 81 among them, then for all. The rules were not tuned on these questions. A review afterwards led to fixes, and all numbers here come from a repeat with the fixed code. It changed one answer in these sets.
 
 | Set | Right note, hook alone | Hook and lookup | Unrelated note when none is needed |
 | --- | --- | --- | --- |
 | Invented notes, same language | 55 of 89 | not measured | 6 of 80 |
 | English notes, no search words | 11 of 81 | 66 of 81 | 2 of 80 |
-| English notes, with search words | 62 of 81 | 74 of 81 | 8 of 80 |
+| English notes, search words on 353 notes | 62 of 81 | 74 of 81 | 8 of 80 |
+| English notes, search words on every note | 55 of 81 | 69 of 81 | 10 of 80 |
+
+The last row is what to expect after old notes got their words. With words on every note the neighbours of a note compete for the same question, so fewer come first. A second reader corrected 61 of the 1,171 lists, mostly one wrong phrase each. Assistants that write many at once make such mistakes, so let another one read them.
 
 Without search words the new choice brings fewer right notes there than an earlier state of this version, 11 against 19, because one or two shared names no longer suffice. The lookup found the others. The assistant wrote both questions and search words, so a person may use other words than either.
 
@@ -33,7 +36,9 @@ Old and new screening were compared on 1,196 real files. Four notes that had bee
 
 A second read-only review, of the hub, the search words, file reading and ranking, used invented notes and found no note that reached a project it should not. It found 12 faults. Among them: search words renewed the date of an undated note, a newer decision was left out for lack of room in scripts of two bytes per letter, and ranking could take 25 seconds in an extreme notebook, now 3.6. They were fixed and the main ones have tests.
 
-The developer suite ran with real processes on Windows with Python 3.12: 392 tests, 2 skipped, none failed.
+The developer suite ran with real processes on Windows with Python 3.12: 393 tests, 2 skipped, none failed.
+
+One brain for several repositories was set up once from start to finish in a disposable client folder, for Claude Code and Codex. The Claude Code start hook was then run by hand in each folder. Each of two linked repositories got its own note and the shared preference, an unlinked folder got nothing, and no file was added to any of them. 1,171 notes got their search words in 35 seconds and kept their dates.
 
 The package was tried on one Windows computer in a disposable folder: a fresh install, an update from 3.2.0 that left the notes unchanged, a repeated update that changed nothing, and a backup restored into a new folder.
 

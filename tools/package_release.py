@@ -10,7 +10,7 @@ PUBLIC = {"CHANGELOG.md", "GET-STARTED.md", "INSTALL.md", "Install.cmd",
           "Install.command", "LICENSE", "README.md", "SECURITY.md", "SUPPORT.md",
           "Start Here.html", "VERSION", "bootstrap.py", "brain.py", "sezenu.sh", "start.py"}
 FOLDERS = {"app", "assets", "docs", "skills"}
-TYPES = {".py", ".md", ".gif", ".svg", ".html", ".json"}
+TYPES = {".py", ".md", ".webp", ".svg", ".html", ".json"}
 
 
 def git(*args, data=None):

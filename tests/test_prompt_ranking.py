@@ -184,6 +184,27 @@ class SearchWords(unittest.TestCase):
         said = self.cli("alias", "--project", "shop", "--source", "Projects/shop/Toner.md", "--alias", "ink")
         self.assertNotIn("Hunter", said)
 
+    def test_old_notes_are_listed_and_get_them_together(self):
+        for title, body in (("Toner", "The toner."), ("Lamp", "The lamp."), ("Door", "password: harbor")):
+            self.cli("add", title, "--project", "shop", "--body", body)
+        self.cli("add", "Ink", "--project", "shop", "--body", "The ink.", "--alias", "encre")
+        self.cli("add", "Else", "--project", "other", "--body", "Elsewhere.")
+        said = self.cli("alias", "--project", "shop", "--missing")
+        self.assertEqual({json.loads(row)["title"] for row in said.splitlines() if row[:1] == "{"}, {"Toner", "Lamp"})
+        self.assertIn("1 of 2 notes", self.cli("alias", "--project", "shop", "--missing", "--limit", "1"))
+        self.assertIn("without search words: 3", self.cli("doctor"))
+        words = self.vault.parent / "words.json"
+        words.write_text(json.dumps({"Projects/shop/Toner.md": ["kartuş", "yazıcı"], "Projects/shop/Lamp.md": ["lampe"],
+                                     "Projects/other/Else.md": ["ailleurs"]}), encoding="utf-8")
+        said = self.cli("alias", "--project", "shop", "--from", str(words), ok=False)
+        self.assertIn("added to 2 of 3", said)
+        self.assertIn("Not changed: Projects/other/Else.md", said)
+        self.assertIn("Aliases: kartuş | yazıcı", (self.vault / "Projects/shop/Toner.md").read_text(encoding="utf-8"))
+        self.assertIn("0 of 0", self.cli("alias", "--project", "shop", "--missing"))
+        words.write_text('{"Projects/shop/Lamp.md": ["a|b"]}', encoding="utf-8")
+        for flags in (("--from", str(words)), ("--missing", "--from", str(words)), ("--source", "Projects/shop/Lamp.md"), ()):
+            self.cli("alias", "--project", "shop", *flags, ok=False)
+
     def test_all_twelve_are_searched(self):
         names = [f"{'long phrase ' * 5}{n:02} zebra{chr(97 + n)}" for n in range(12)]
         pool = [note("Lamp", "Lamp text.\n\nAliases: " + " | ".join(names)), *FILLER]

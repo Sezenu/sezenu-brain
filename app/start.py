@@ -28,8 +28,9 @@ Markdown notes in Brain/. Read and write them with `python brain.py` from this f
   own. Keep names, IDs, numbers and negation. If it is rejected, correct it once. If it cannot run, do not work
   around the refusal. Say so only if the answer depends on memory.
 - Save a decision: `python brain.py add "Title" --project "PROJECT" --kind decision --body "Decision and reason"`.
-  Add `--replaces "SOURCE"` if it changes an earlier one. Use `--kind preference` for a confirmed preference and
-  --alias for a search word in another language.
+  Add `--replaces "SOURCE"` if it changes an earlier one. Use `--kind preference` for a confirmed preference.
+- Give every note, choice and handoff two to four `--alias "WORDS"`: short phrases the owner would ask with months
+  later, in the language they type. Without them a question in other words misses the note.
 - When the owner corrects you or picks something else, save a `choice` then, with their exact words in `--quote`.
   Settle reversible open points yourself. When they say a note is wrong, preview `forget SOURCE`, then `--apply`.
 - Save one handoff for each finished piece of work, unless memory is declined:
@@ -51,7 +52,7 @@ For tasks, audits, imports, repairs and updates, use the matching brain skill wh
 ENGINE = Path(__file__).with_name("brain.py")
 # Add each released engine's LF-normalized digest when preparing its successor.
 PRIOR_INSTRUCTIONS = {"fbd2fadb81e49700e65b4ec1c6ba1ed9048f7c207639520b068d462bcd360a8b", "5af2eed9cf12876b0c35ca12096a0c87c3764266680f03225e157a47e2b99920", "85b579b28476c3e3d017abd50bbfc1278e77650f2efff6ded2210a77ae89dcef", "74f0a23798ba7141616fe96ccfc4daf260f6a00e25f07222328b2424ba64357d",
-                      "604b087f43f7ae0203264cf32918ce276346d0b1c02498de09554a49a393b8be"}
+                      "604b087f43f7ae0203264cf32918ce276346d0b1c02498de09554a49a393b8be", "558df489ed45f358b1e320f00cafbb4efd2abdbde6107f9cac5769c05cc5a24d"}
 PREVIOUS_ENGINES = {
     "4d479d82a1e78865c21027a5269eee49785ac65e0054d1adbfebac344007e0e1",  # 3.2.0
     "073eb624fc279bbcfa52bfa11424654dafcaf5d69654dce3cfe7a1cf0bd5fb3d",  # 3.1.0
@@ -352,6 +353,19 @@ def update(target):
     migrate(target)
     from clients import codex_review
     codex_review()
+    _old_notes(target / "Brain")
+
+
+def _old_notes(root):
+    """After an update, say how notes of earlier releases get search words."""
+    import brain
+    try:
+        count = len(brain.without_aliases(list(brain.notes(root, root))))
+    except (ValueError, OSError):
+        return
+    if count:
+        print(f"{count} notes have no search words, so a question in other words can miss them. "
+              'To add them, tell your assistant in a linked project: "Add search words to my old notes."')
 
 
 def _publish_new(staged, path):

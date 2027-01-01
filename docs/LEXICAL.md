@@ -34,6 +34,15 @@ Only that line of the file changes, and the note keeps its date. For a note in `
 
     Aliases: night beacon | North Star | 北極星
 
+Notes from before version 3.3, and Markdown you brought along, have none. Tell your assistant "Add search words to my old notes." It lists them with `--missing`, writes the phrases and adds them with `--from`. `python brain.py doctor` shows how many are left.
+
+~~~sh
+python brain.py alias --project "Field Notes" --missing
+python brain.py alias --project "Field Notes" --from words.json
+~~~
+
+The file holds `{"Projects/Field Notes/Storage.md": ["where are the old photos", "photo backup"]}`. A note that cannot be changed is named and the rest are still done.
+
 The matcher also recognizes a simple leading frontmatter block with an inline list or dash list under `aliases`. It treats those words as title text and excludes the metadata from quoted passages. It does not parse general YAML.
 
 ## Add an optional vault glossary

@@ -87,7 +87,7 @@ Search, context and recent accept `--kind` with `note`, `decision`, `preference`
 
 ## Bring your own Markdown
 
-Keep a backup. Initialize an empty vault and copy selected UTF-8 or UTF-16 Markdown into it. A hand-written note is also found by its file name. An Obsidian properties block above a generated note keeps its kind, date and task state, and its aliases are searchable. Keep the first line of Brain.md. In generated notes keep the heading, Kind and Created fields to preserve their type and order. Use plain text editors or [Obsidian](OBSIDIAN.md). Hidden folders, linked files and files over 4 MiB are outside normal scanning. Search picks up saved changes the next time it runs.
+Keep a backup. Initialize an empty vault and copy selected UTF-8 or UTF-16 Markdown into it. A hand-written note is also found by its file name. An Obsidian properties block above a generated note keeps its kind, date and task state, and its aliases are searchable. Afterwards let your assistant [add search words](LEXICAL.md#add-aliases-to-one-note). Keep the first line of Brain.md. In generated notes keep the heading, Kind and Created fields to preserve their type and order. Use plain text editors or [Obsidian](OBSIDIAN.md). Hidden folders, linked files and files over 4 MiB are outside normal scanning. Search picks up saved changes the next time it runs.
 
 ## Use memory from another project
 
