@@ -805,16 +805,21 @@ _COPY = re.compile(r"(?:copy of|copie de|copia de|copia di|cópia de|kopie von|k
 
 def copied_mark(path, text):
     """The private mark of the note that this file is a copy of. Marking the note later leaves its copies unmarked."""
-    stem = path.stem
+    for stem, conflict in originals(path.stem):
+        if mark := _original_mark(path.with_name(stem + path.suffix), text, conflict):
+            return mark
+    return ""
+
+
+def originals(stem):
+    """The names of the notes that a file with this name can be a copy of."""
     for _ in range(4):  # "Name - Copy - Copy" is a copy of a copy.
         conflict = _CONFLICT.fullmatch(stem)
         found = conflict or _COPY.fullmatch(stem)
         if not found:
-            return ""
+            return
         stem = (found[1] if conflict else found["of"] or found[2]).rstrip()
-        if mark := _original_mark(path.with_name(stem + path.suffix), text, conflict):
-            return mark
-    return ""
+        yield stem, conflict
 
 
 def _original_mark(original, text, conflict):

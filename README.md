@@ -90,7 +90,7 @@ Measured with spoken-style questions in a language other than English:
 | And when the notes are in English, with search words? | 43 of 80 unseen questions |
 | With the English lookup as well? | 74 of those 80 |
 | Does an unrelated note come when none is needed? | 8 of 120 unseen prompts, and 0 of 80 in eight more languages |
-| How long does a prompt wait? | 0.6 seconds with 950 notes, on one Windows computer |
+| How long does a prompt wait? | 0.7 seconds with 950 notes, on one Windows computer |
 
 [Details and limits](docs/VALIDATION.md) for this and earlier releases.
 

@@ -139,7 +139,7 @@ def dated(query, pool, days=None):
             continue
         written = re.compile(rf"(?<!\d){parts['year'] or '[12][0-9]{3}'}-{month:02}-{day:02}(?!\d)")
         known = ({f"{year}-{month:02}-{day:02}" for year in days(month, day) if not parts["year"] or int(parts["year"]) == year} if days else
-                 {m for note in pool for m in written.findall(note.title + " " + note.body[:65536])})
+                 {m for note in pool for m in written.findall(note.title + " " + REPLACED.sub("", note.body[:65536]))})
         return text[:found.start()] + " " + max(known) + " " + text[found.end():] if known else query
     return query
 
@@ -787,7 +787,7 @@ class Shelf:
 
     def numbers(self, place, wanted):
         note = self.notes[place]
-        return _numbers(note.title + " " + note.body[:65536])
+        return _numbers(note.title + " " + REPLACED.sub("", note.body[:65536]))
 
     def load(self, place):
         """The note as it is now, or None if it may not be shown."""
@@ -904,8 +904,12 @@ def answer(pool, query, *, root=None, limit=None, shelf=None):
     return shown
 
 
+# This line names another note, for its own project only. It is no part of the text.
+REPLACED = re.compile(r"\ASupersedes: \[\[[^\]\n]*\]\]\s*")
+
+
 def _prose(note):
-    body = note.body[:65536]
+    body = REPLACED.sub("", note.body[:65536])
     if body.startswith("---\n"):
         header, sep, rest = body[4:].partition("\n---")
         body = rest if sep else body

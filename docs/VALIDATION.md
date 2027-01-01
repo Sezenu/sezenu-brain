@@ -23,7 +23,7 @@ Two earlier sets of this kind, 180 questions and 270 messages, were first measur
 
 | Set | Right note, 3.3.0 and now | Unrelated note, 3.3.0 and now |
 | --- | --- | --- |
-| Invented notes, open and further questions | 228 and 225 of 398 | 65 and 64 of 322 |
+| Invented notes, open and further questions | 228 and 224 of 398 | 65 and 65 of 322 |
 | Changed decisions | 106 and 107 of 120 | not measured |
 | Last questions | 47 and 46 of 80 | 5 and 4 of 80 |
 | Invented notes, same language | 55 and 55 of 89 | 6 and 6 of 80 |
@@ -31,18 +31,20 @@ Two earlier sets of this kind, 180 questions and 270 messages, were first measur
 
 Most unrelated notes that remain in the invented sets name the right person or place and lack the answer.
 
-**The word index** gave the same notes, passages, order and scores as reading all notes for 1,058 questions over 18 projects. Tests plant private notes, mark notes and originals of copies private later, change a file without changing its size or date, change a rule, remove notes and projects, damage and lock the index and interrupt its construction.
+**The word index** gave the same notes, passages, order and scores as reading all notes for 2,146 questions over 18 projects. Tests plant private notes, mark notes and originals of copies private later, change a file without changing its size or date, change a rule, remove notes and projects, damage and lock the index and interrupt its construction.
 
-**Times** on one Windows computer with Python 3.14, versions in turn, six times each:
+A separate read-only review tried to break the index with invented notes. It found no withheld text in any output and 12 faults. Among them: words of a copy stayed in the file after its original was marked private, as did those of a project whose name changed only in case, a warning of two opposite decisions was lost, some damage never healed, and building it for 2,000 notes took longer than a prompt may. All were fixed or, in two cases, described in [the guide](LEXICAL.md#the-word-index), and the review's own scripts were run again. Of 400 randomly damaged files every one was usable again within three prompts.
+
+**Times** on one Windows computer with Python 3.14, versions in turn, eight prompts and four starts each:
 
 | | 3.3.0 | 3.4.0 |
 | --- | --- | --- |
-| Prompt, project with 950 notes | 1.29 s | 0.63 s |
-| Prompt, hub with 15 projects and 1,200 notes | 1.69 s | 0.80 s |
-| Session start, same project | 1.06 s | 0.68 s |
-| Session start, hub | 1.23 s | 1.04 s |
+| Prompt, project with 950 notes | 1.34 s | 0.73 s |
+| Prompt, hub with 15 projects and 1,200 notes | 1.83 s | 0.82 s |
+| Session start, same project | 1.39 s | 0.88 s |
+| Session start, hub | 1.24 s | 1.09 s |
 
-About 0.1 seconds of each is starting Python. Making the index for all 1,200 notes took 9 seconds, and 1.8 for the large project when only the program had changed.
+About 0.1 seconds of each is starting Python. Making the index for all 1,200 notes took 9 seconds. Without an index and without earlier screening the first prompt took 7.4 seconds in the large project, before 6.1, and the second 0.75. An invented notebook of 2,000 long notes needed ten prompts of about five seconds, its earlier speed, until the index was complete.
 
 The further word lists were not reviewed by native speakers. No live client session, native Linux or macOS run is claimed for this version.
 

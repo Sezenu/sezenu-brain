@@ -3,6 +3,7 @@ from contextlib import closing
 import json
 import os
 from pathlib import Path
+import random
 import sqlite3
 import sys
 import tempfile
@@ -118,6 +119,7 @@ class WordIndex(unittest.TestCase):
         original.write_text("---\nprivate: true\n---\n" + original.read_text(encoding="utf-8"), encoding="utf-8")
         # The file of the copy is the same as before, so only reading it again tells.
         self.assertEqual(self.same(prompt), "")
+        self.assertFalse(self.holds("smuggler"))
 
     def test_a_file_changed_behind_its_date_is_checked_before_it_is_shown(self):
         path = self.write("Tunnel", "The smuggler tunnel starts behind the boathouse. Nothing else here.")
@@ -129,6 +131,21 @@ class WordIndex(unittest.TestCase):
         os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns))
         self.assertEqual(path.stat().st_size, info.st_size)
         self.assertEqual(self.ask(prompt), "")
+        self.ask(prompt)
+        self.assertFalse(self.holds("smuggler"))
+
+    def test_a_withheld_note_names_no_other_note(self):
+        old = brain.save_note(self.root, project=PROJECT, title="Secret clinic", body="The clinic is on the quay.", kind="decision")["source"]
+        brain.save_note(self.root, project=PROJECT, title="Mooring", kind="decision",
+                        body=f"Supersedes: [[{old[:-3]}]]\nThe mooring moved.\npassword = violet-meadow-7788")
+        self.assertEqual(self.same("the clinic on the quay"), "")  # Replaced all the same.
+        self.assertEqual([lead[0] for lead, in self.rows("SELECT lead FROM notes WHERE shown=0")], ["#"])
+
+    def test_a_replaced_title_is_no_text(self):
+        """Another project must not find a note by the name of the note that it replaces."""
+        old = brain.save_note(self.root, project=PROJECT, title="Zeppelin hangar", body="The roof is red.", kind="decision")["source"]
+        brain.save_note(self.root, project=PROJECT, title="Roof", body=f"Supersedes: [[{old[:-3]}]]\nThe roof is blue now.", kind="decision")
+        self.assertEqual(self.same("zeppelin hangar"), "")
 
     def test_changed_rules_start_it_again(self):
         prompt = "where does the smuggler tunnel start, boathouse?"
@@ -137,6 +154,50 @@ class WordIndex(unittest.TestCase):
         with patch.object(recall, "_PRIVATE_TERMS", ("smuggler",)):
             self.assertEqual(self.ask("the tunnel behind the boathouse"), "")
             self.assertFalse(self.holds("smuggler"))
+
+    def test_two_clients_with_different_rules_do_not_empty_it_in_turn(self):
+        opened = []
+        real = brain.read_note
+        with patch.object(brain, "read_note", side_effect=lambda root, path, *more: opened.append(path.name) or real(root, path, *more)):
+            for turn in range(6):
+                opened.clear()
+                with patch.object(recall, "_PRIVATE_TERMS", ("glacier",) if turn % 2 else ()):
+                    self.assertIn("Toner", self.ask(PROMPTS[0]))
+        self.assertEqual(opened, ["Toner.md"])  # The later one keeps it.
+
+    def test_nothing_is_written_for_other_rules(self):
+        self.write("Tunnel", "The smuggler tunnel starts behind the boathouse.")
+        with word_index.opened(self.home, self.root) as index:
+            with patch.object(recall, "_PRIVATE_TERMS", ("smuggler",)):
+                with word_index.opened(self.home, self.root):
+                    pass
+            with self.assertRaises(ValueError):
+                index.notes(self.root / "Projects" / PROJECT, PROJECT)
+        self.assertFalse(self.holds("smuggler"))
+
+    def test_the_warning_of_opposite_decisions_stays(self):
+        def decision(title, day, body):
+            (self.root / "Projects" / PROJECT / (title + ".md")).write_text(
+                f"# {title}\n\nKind: decision\nCreated: {day}T00:00:00+00:00\n\n{body}\n", encoding="utf-8")
+        decision("Gantry crane", "2024-01-01", "The gantry crane grease winch is described here.")
+        decision("Winch rule", "2026-06-01", "Always use gantry crane grease for it, and see the other one. [[Policy Q]]")
+        decision("Policy Q", "2026-06-01", "Never use grease on a gantry crane, it must not be allowed." + " filler" * 600)
+        for prompt in ("gantry crane grease", "gantry crane winch"):
+            stats, plain = {}, {}
+            recall.build(brain, PROJECT, "UserPromptSubmit", {"prompt": prompt}, workspace=self.home, stats=stats)
+            with patch.object(word_index, "opened", side_effect=OSError):
+                recall.build(brain, PROJECT, "UserPromptSubmit", {"prompt": prompt}, workspace=self.home, stats=plain)
+            self.assertEqual(stats, plain)
+        self.assertTrue(stats["conflicts"])
+
+    def test_notes_of_one_date_keep_their_order(self):
+        for name in "abcdef":
+            path = self.write(f"Crane {name}", f"The gantry crane {name * 3} needs oil.")
+            os.utime(path, (1_700_000_000, 1_700_000_000))
+        self.same("gantry crane oil")
+        path = self.write("Crane a", "The gantry crane aaa needs more oil.")
+        os.utime(path, (1_700_000_000, 1_700_000_000))
+        self.same("gantry crane oil")
 
     def test_replaced_notes_and_closed_tasks_stay_away(self):
         old = brain.save_note(self.root, project=PROJECT, title="Mooring", body="Mooring ropes are hemp on the quay.", kind="decision")["source"]
@@ -163,6 +224,26 @@ class WordIndex(unittest.TestCase):
         self.ask(PROMPTS[0])
         self.assertFalse(self.holds("dynamite"))
 
+    def test_a_project_renamed_by_case_leaves_no_word(self):
+        blast = self.write("Blast", "The dynamite shed of the quarry has a copper lock.", "quarry")
+        word_index.build(self.home)
+        blast.parent.rename(blast.parent.with_name("moved"))
+        blast.parent.with_name("moved").rename(blast.parent.with_name("Quarry"))
+        self.ask(PROMPTS[0])
+        self.assertFalse(self.holds("dynamite"))
+
+    def test_a_page_that_could_not_be_read_once_comes_back(self):
+        self.write(PROJECT, "The harbor page names a walrus statue.")
+        real = brain.read_note
+
+        def busy(root, path, *more):
+            if path.stem == PROJECT:
+                raise PermissionError
+            return real(root, path, *more)
+        with patch.object(brain, "read_note", side_effect=busy):
+            self.ask(PROMPTS[0])
+        self.assertIn("walrus", self.same("walrus statue"))
+
     def test_an_update_builds_it_with_the_installed_files(self):
         home = self.home / "Workspace"
         start.install(home)
@@ -180,6 +261,18 @@ class WordIndex(unittest.TestCase):
         self.assertEqual(self.ask(PROMPTS[0]), expected)
         self.assertEqual(self.ask(PROMPTS[0]), expected)
         self.assertTrue(self.rows("SELECT 1 FROM notes"))  # Made again.
+        data = path.read_bytes()
+        for seed in range(12):
+            torn = bytearray(data)
+            noise = random.Random(seed)
+            for _ in range(40):
+                torn[noise.randrange(len(torn))] = noise.randrange(256)
+            path.write_bytes(torn)
+            for _ in range(3):
+                self.ask(PROMPTS[0])
+            with word_index.opened(self.home, self.root) as index:  # Usable again, or never unusable.
+                self.assertTrue(index.notes(self.root / "Projects" / PROJECT, PROJECT), seed)
+        path.unlink()
         self.write("Pier", "Heron pier closes in winter because of the glacier.")
         with closing(sqlite3.connect(path, isolation_level=None)) as db:
             db.execute("BEGIN EXCLUSIVE")
@@ -194,6 +287,18 @@ class WordIndex(unittest.TestCase):
             self.assertIsNone(index.notes(folder, PROJECT, until=time.monotonic() - 1))
         self.same(PROMPTS[0])
         self.assertEqual(len(self.rows("SELECT 1 FROM notes")), len(list(folder.glob("*.md"))))
+
+    def test_very_many_new_notes_do_not_hold_up_the_answer(self):
+        for number in range(word_index.MANY + 40):
+            self.write(f"Crate {number}", f"Crate {number} waits on the quay.")
+        order = []
+        answer, catch_up = recall._answer, word_index.Index.catch_up
+        with patch.object(recall, "_answer", side_effect=lambda *a: order.append("answer") or answer(*a)), \
+                patch.object(word_index.Index, "catch_up", lambda *a: order.append("index") or catch_up(*a)):
+            self.assertIn("Toner", self.ask(PROMPTS[0]))
+        self.assertEqual(order, ["answer", "index"])
+        self.assertFalse(self.rows("SELECT 1 FROM notes WHERE fresh IS NOT NULL"))
+        self.same(PROMPTS[0])
 
     def test_a_session_start_does_not_build_it(self):
         for number in range(word_index.BATCH + 1):

@@ -831,11 +831,11 @@ def source_id(source):
     return hashlib.sha256(source.encode()).hexdigest()[:24]
 
 
-def _first(pool, wanted):
+def _first(pool, wanted, passes=_safe):
     """Screen only as many notes as a start can show, plus the wanted ones."""
     found = Counter()
     for note in sorted(pool, key=lambda n: (_progress(n) if n.kind == "task" else 0, _quoting_first(n))):
-        if (found[note.kind] < SHOWN.get(note.kind, 0) or source_id(note.source) in wanted) and _safe(note):
+        if (found[note.kind] < SHOWN.get(note.kind, 0) or source_id(note.source) in wanted) and passes(note):
             found[note.kind] += 1
             yield note
 
@@ -952,8 +952,8 @@ def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None
     folder = brain.project_folder(root, project)
     pool = []
     if index:
-        # A start has little time and shows few notes. It leaves a new index to the first prompt.
-        most = None if history else index.BATCH
+        # A start has little time and shows few notes. A prompt answers from the files first when very many are new.
+        most = index.BATCH if not history else None if until else index.MANY
         pool = index.notes(folder, project, until, most)
         if pool is None:
             return []
@@ -969,19 +969,20 @@ def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None
     pool = [n for n in pool if n.kind != "completion" and (n.kind != "task" or n.source in active)]
     if history:
         return [n for n in pool if n.shown] if index else screened(root, project, pool, until)
+    passes = (lambda n: index.load(n) is not None) if index else _safe
     handoffs = [n for n in pool if n.kind == "handoff"]
     # A withheld handoff must not hide the ones before it. Say that a newer one exists.
-    shown = next((n for n in handoffs if _safe(n)), None)
+    shown = next((n for n in handoffs if passes(n)), None)
     rest = (n for n in pool if n.kind != "handoff")
-    result = [n for n in rest if _safe(n)] if wanted is None else list(_first(rest, wanted))
+    result = [n for n in rest if passes(n)] if wanted is None else list(_first(rest, wanted, passes))
     if shown:
         result.insert(0, shown if shown is handoffs[0] else replace(shown, title="Not the latest · " + shown.title))
-    mine = next((n for n in handoffs if n.source == own and n is not shown and _safe(n)), None)
+    mine = next((n for n in handoffs if n.source == own and n is not shown and passes(n)), None)
     if mine:
         # After compaction a session continues its own work, not the newest work of another one.
         result[0] = replace(result[0], title="Another session · " + shown.title)
         result.insert(0, replace(mine, title="This session · " + mine.title))
-    return [note for note in map(index.load, result) if note] if index else result
+    return list(map(index.load, result)) if index else result
 
 
 def _peers(root, project, kind="siblings"):
@@ -1139,14 +1140,21 @@ def elsewhere(brain, root, project, query, best=0, seen=(), seconds=8):
     return found
 
 
-def _indexed(root, step):
+def _indexed(root, step, prompt):
     """Run a step with the word index. Without it the step reads the notes, which only takes longer."""
-    import sqlite3
+    begun = time.monotonic()
     try:
         import word_index
         with word_index.opened(root.parent, root) as index:
-            return step(index)
-    except (ImportError, OSError, ValueError, sqlite3.Error):
+            try:
+                return step(index)
+            except word_index.Behind as behind:
+                result = step(None)
+                if prompt:
+                    # The index gets what is left of the time, so that one of the next prompts can use it.
+                    index.catch_up(*behind.args, min(begun + 7, max(begun + 4, time.monotonic() + 1.5)))
+                return result
+    except Exception:  # Whatever is wrong with a file that only saves time must not cost the notes.
         return step(None)
 
 
@@ -1171,7 +1179,7 @@ def _records(brain, root, project, event, query, focus, translator, excerpts, sn
         import lexical
         calibrated = (stats is not None and event == "UserPromptSubmit" and translator is None and len(query) <= 1500
                       and not lexical.identifiers(query))
-    pool, others, ranked, info = gather(None) if query and not calibrated else _indexed(root, gather)
+    pool, others, ranked, info = gather(None) if query and not calibrated else _indexed(root, gather, event == "UserPromptSubmit")
     if snapshot is not None:
         for n in pool + others:
             state = [n.source, n.stamp] if hasattr(n, "stamp") else [n.source, n.title, n.body, n.kind]
