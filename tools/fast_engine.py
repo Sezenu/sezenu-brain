@@ -46,7 +46,7 @@ def compile_once(self, data, path, *args, _original=importlib.machinery.SourceFi
 def connect(*args, **options):
     """Test databases do not have to survive a power cut."""
     db = CONNECT(*args, **options)
-    with contextlib.suppress(sqlite3.Error):
+    with contextlib.suppress(sqlite3.Error, UnicodeDecodeError):  # A damaged file is for the engine to notice.
         db.execute("PRAGMA synchronous=OFF")
     return db
 
