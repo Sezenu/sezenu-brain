@@ -86,7 +86,7 @@ Measured with spoken-style questions in a language other than English:
 | Question | Result |
 | --- | --- |
 | Does the hook alone bring the right note, in the language of the question? | 55 of 89 unseen questions |
-| And when the notes are in English, with search words? | 61 of 81 unseen questions, 11 without them |
+| And when the notes are in English, with search words? | 62 of 81 unseen questions, 11 without them |
 | With the English lookup as well? | 74 of those 81 |
 | Does an unrelated note come when none is needed? | 6 and 8 of 80 unseen prompts |
 | How long does a prompt wait? | 1.0 second with about 100 notes, 1.8 with 930, on one busy Windows computer |

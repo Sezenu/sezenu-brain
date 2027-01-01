@@ -1,9 +1,14 @@
 """Which notes a prompt gets without asking, in several languages, and how their files are opened."""
+from datetime import datetime, timezone
+import json
+import os
 from pathlib import Path
+import random
 import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -48,6 +53,31 @@ class PromptRanking(unittest.TestCase):
         old = note("Lantern count", "The lantern stock is counted every Monday by Ada.", 1e9)
         new = note("Lantern count moved", "The lantern stock is now counted on Thursday.", 1e9 + 9e5)
         self.assertEqual(set(self.found("when is the lantern stock counted", old, new)), {"Lantern count", "Lantern count moved"})
+
+    def test_the_newer_note_arrives_in_a_script_of_two_bytes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = brain.open_vault(Path(temp) / "Brain", True)
+            body = "Складские фонари считают {}. " + "Это решение принято после долгого разговора с командой магазина и склада. " * 3
+            for title, day, month in (("Учёт фонарей", "по понедельникам", 1), ("Учёт фонарей изменён", "по четвергам", 6)):
+                brain.save_note(root, project="shop", title=title, kind="decision", body=body.format(day),
+                                now=datetime(2026, month, 1, tzinfo=timezone.utc))
+            stats = {}
+            prompt = "когда считают складские фонари"
+            text = recall.build(brain, "shop", "UserPromptSubmit", {"prompt": prompt}, budget=350, workspace=Path(temp), stats=stats)
+            shown = agent_lookup.plan(Path(temp), "shop", "a" * 24, "claude", prompt, text, 350, "balanced", "x", "off", stats)
+        self.assertIn("четвергам", shown)
+        self.assertIn("понедельникам", shown)
+
+    def test_a_large_vocabulary_has_a_time_limit(self):
+        rng = random.Random(3)
+        word = lambda head="": head + "".join(rng.choices("abcdefghijklmnopqrstuvwxyz", k=8))
+        for head in ("", "lamp"):
+            pool = [note(f"Row {n}", " ".join(word(head) for _ in range(60))) for n in range(900)]
+            pool.append(note("Target", "The quartz heron sleeps."))
+            start = time.process_time()
+            found = lexical.answer(pool, "quartz heron " + " ".join(word(head) for _ in range(160)))
+            self.assertLess(time.process_time() - start, 6)
+        self.assertLessEqual(len(found), lexical.MOST)
 
     def test_many_matches_stay_few(self):
         pool = [note(f"Lantern {n}", f"Lantern harbor invoice number {n}.") for n in range(9)]
@@ -125,12 +155,42 @@ class SearchWords(unittest.TestCase):
         self.assertEqual(path.read_bytes(), before.rstrip() + "\r\n\r\nAliases: kartuş\r\n".encode())
         self.cli("alias", "--project", "shop", "--source", "Projects/shop/Toner.md", "--alias", "cartucho", "--alias", "kartuş")
         self.assertEqual(path.read_bytes(), before.rstrip() + "\r\n\r\nAliases: kartuş | cartucho\r\n".encode())
+        self.assertEqual(said.count("Saved:"), 1)
+        for place, flags in (("Notes", ()), ("Owner", ("--owner",))):
+            command = re.search(r"Add two to four: alias --source (\S+)", self.cli("add", "Loose", "--body", "A loose lamp.", *flags))[1]
+            self.cli("alias", "--source", json.loads(command), "--alias", "lampe")
+            self.assertIn("Aliases: lampe", (self.vault / place / "Loose.md").read_text(encoding="utf-8"))
         for source in ("Projects/shop/Nothing.md", "Projects/other/Toner.md", "../Toner.md"):
             self.cli("alias", "--project", "shop", "--source", source, "--alias", "x", ok=False)
         self.cli("alias", "--project", "shop", "--source", "Projects/shop/Toner.md", "--alias", "a|b", ok=False)
 
+    def test_a_file_written_by_hand_keeps_its_date_properties_and_examples(self):
+        folder = self.vault / "Projects/shop"
+        folder.mkdir(parents=True)
+        for name, head in (("Bom", b"\xef\xbb\xbf"), ("Blank", b"\n"), ("Plain", b"")):
+            path = folder / f"{name}.md"
+            old = head + b"---\naliases:\n  - old beacon\n---\n# Lamp\n\n\x60\x60\x60\nAliases: example\n\x60\x60\x60\nLamp text.\n"
+            path.write_bytes(old)
+            os.utime(path, (1_600_000_000, 1_600_000_000))
+            for _ in range(2):
+                self.cli("alias", "--project", "shop", "--source", f"Projects/shop/{name}.md", "--alias", "lanterne")
+            self.assertEqual(path.read_bytes(), old.rstrip() + b"\n\nAliases: lanterne\n", name)
+            self.assertEqual(int(path.stat().st_mtime), 1_600_000_000)
+
+    def test_an_alias_that_hides_a_note_says_so(self):
+        self.cli("add", "Toner", "--project", "shop", "--body", "The toner.", "--alias", "kartuş")
+        said = self.cli("alias", "--project", "shop", "--source", "Projects/shop/Toner.md", "--alias", "password", "--alias", "Hunter2024x")
+        self.assertIn("no longer show", said)
+        said = self.cli("alias", "--project", "shop", "--source", "Projects/shop/Toner.md", "--alias", "ink")
+        self.assertNotIn("Hunter", said)
+
+    def test_all_twelve_are_searched(self):
+        names = [f"{'long phrase ' * 5}{n:02} zebra{chr(97 + n)}" for n in range(12)]
+        pool = [note("Lamp", "Lamp text.\n\nAliases: " + " | ".join(names)), *FILLER]
+        self.assertIn("zebral", lexical._layout(pool[0])[0])
+
     def test_a_lookup_may_name_a_token_but_not_hold_one(self):
-        for query in ("auth token refresh for the shop", "password reset mail", "printer " * 30):
+        for query in ("auth token refresh for the shop", "password reset mail", "database credentials", "printer " * 30):
             self.assertTrue(agent_lookup.reviewed_query(query), query)
         for query in ("password: hunter2abc", "printer [no-memory] toner", "the key sk-abcdef1234567890abcd", "printer " * 41):
             self.assertFalse(agent_lookup.reviewed_query(query), query)

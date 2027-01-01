@@ -11,7 +11,7 @@ from integrations import MODES, SENSITIVE, checkpoint_name
 
 
 def register(commands):
-    from brain import required
+    from brain import line, required
     commands.add_parser("index", help="Build a private local SQLite term index.")
     bridge = commands.add_parser("bridge", help="Print a local project brief for a terminal-capable assistant.")
     bridge.add_argument("--project", type=component, required=True)
@@ -31,7 +31,7 @@ def register(commands):
     receipt.add_argument("--next", type=required, required=True)
     receipt.add_argument("--agent", choices=("Claude Code", "Codex", "Other", "Human"), default="Other")
     receipt.add_argument("--ref", action="append", required=True)
-    receipt.add_argument("--alias", action="append", default=[], help="Words the owner would ask with later. Repeat it.")
+    receipt.add_argument("--alias", type=line, action="append", default=[], help="Words the owner would ask with later. Repeat it.")
     for action in (mode, capture, ingest, receipt):
         action.add_argument("--project", type=component, required=True)
 

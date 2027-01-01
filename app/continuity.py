@@ -227,7 +227,11 @@ def register(commands):
 def resume(root, project, work):
     ref = source(root.parent, project, work)
     if ref:
-        folder = brain.project_folder(root, project)
+        import workspaces
+        place = ref.split("/")[1]  # A hub session saves in the project that its work was about.
+        if place.casefold() not in {name.casefold() for name in (project, *workspaces.reads(root.parent, project))}:
+            place = project
+        folder = brain.project_folder(root, place)
         for note in brain.notes(root, folder, include=lambda p: p.relative_to(root).as_posix() == ref):
             if note.kind == "handoff" and recall._safe(note):
                 pending = work in report(root.parent, project)["gaps"]

@@ -1213,7 +1213,9 @@ def build(brain, project, event, payload, *, budget=900, hint="", workspace=None
     for row in _lines(brain, root, project, event, query, focus, translator, snapshot, stats, own=own):
         line = json.dumps(row, ensure_ascii=False)
         cost = len(line.encode()) + 1
-        if cost <= remaining:
+        if len(lines) > 1 and stats and stats.get("calibrated"):
+            lines.append(line)  # Chosen as evidence, like a newer note beside an old one. Each brings its own room.
+        elif cost <= remaining:
             lines.append(line)
             remaining -= cost
         if len(lines) > limits[event] or remaining < 30:

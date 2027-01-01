@@ -61,7 +61,7 @@ python brain.py index
 | Mode | Session start | Prompt search | Exit checkpoints |
 | --- | --- | --- | --- |
 | balanced (default) | Yes | English lookup when nothing or little matched, up to four records per turn | Yes |
-| thorough | Yes | English lookup for each eligible prompt, up to three records per turn | Yes |
+| thorough | Yes | English lookup for each eligible prompt, up to four records per turn | Yes |
 | economy | Yes | Off | Yes |
 | manual | Off | Off | Off |
 

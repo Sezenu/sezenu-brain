@@ -3,7 +3,7 @@
 from collections import Counter, defaultdict
 from functools import lru_cache
 from heapq import heappush, heappushpop
-from math import log
+from math import ceil, log
 from pathlib import Path
 import json
 import os
@@ -344,7 +344,7 @@ def _layout(note):
     for line in body.splitlines():
         if line.lower().startswith("aliases:"):
             if len(title) < 4096:
-                title += " " + line[8:512]
+                title += " " + line[8:1100]  # twelve of 80 characters
         else:
             lines.append(line)
     body = " ".join(" ".join(lines).split())
@@ -572,26 +572,36 @@ WEAKER = .7      # a note below this share of the best one stays out
 LATER = 1.7      # unless it is newer and reaches this
 BRIEF = 8        # different words of a short prompt
 MOST = 3
+COMPARED = 400_000  # pairs of words for one prompt
 
 
 def _technical(word):
     return word in _SOFTWARE or any(len(word) > len(root) >= 3 and root in _SOFTWARE for root in (word[:-1], word[:-2], word[:-3]))
 
 
-def _kin(word, vocabulary, starts):
-    """The words of the notes that are this word with another ending: {word: factor}. A typing slip only when there is none."""
+def _kin(word, vocabulary, starts, left):
+    """The words of the notes that are this word with another ending: {word: factor}. A typing slip only when there is none.
+
+    What is left of the comparisons bounds the time in a notebook with very many words. Exact words always count.
+    """
     found = {word: 1.} if word in vocabulary else {}
     if not word.isalpha() or len(word) < 4:
         return found
-    for other in starts.get(word[:4], ()):
+    for other in _some(starts.get(word[:4], ()), left):
         if other != word:
-            common = len(os.path.commonprefix((word, other)))
-            if common >= SHARED * max(len(word), len(other)):
+            need = ceil(SHARED * max(len(word), len(other)))
+            if other[:need] == word[:need]:
                 found[other] = INFLECTED
     if not found and len(word) >= 5:
-        found = {other: TYPO for other in vocabulary if abs(len(other) - len(word)) < 2 and len(other) >= 5
-                 and (other[:3] == word[:3] or other[-3:] == word[-3:]) and other.isalpha() and _one_edit(word, other)}
+        found = {other: TYPO for size in (-1, 0, 1) for edge in (word[:3], "-" + word[-3:])
+                 for other in _some(starts.get((edge, len(word) + size), ()), left) if _one_edit(word, other)}
     return found
+
+
+def _some(words, left):
+    words = words[:left[0]]
+    left[0] -= len(words)
+    return words
 
 
 def _spans(body):
@@ -651,9 +661,13 @@ def answer(pool, query, *, root=None, limit=None):
     for word in vocabulary:
         if len(word) >= 4 and word.isalpha():
             starts[word[:4]].append(word)
+            if len(word) >= 5:
+                starts[word[:3], len(word)].append(word)
+                starts["-" + word[-3:], len(word)].append(word)
+    left = [COMPARED]
     total, asked, taken, sole = max(100, len(docs)), [], set(), set()
     for word, light in words.items():
-        kin = {other: factor for other, factor in _kin(word, vocabulary, starts).items() if other not in taken}
+        kin = {other: factor for other, factor in _kin(word, vocabulary, starts, left).items() if other not in taken}
         taken.update(kin)
         if kin:
             holders = sum(not held.isdisjoint(kin) for _, _, held in docs)

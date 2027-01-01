@@ -426,9 +426,8 @@ def known(home, root, args):
                                for when, event, sources in reversed(_rows(_log(home, project)))]),
     ]
     import workspaces
-    shares, visible = workspaces.siblings(home, project), workspaces.titles_shared(home, project)
+    shares, visible = workspaces.partners(home, project), workspaces.titles_shared(home, project)
     read = workspaces.reads(home, project)
-    shares = [name for name in shares if name not in read]
     if read:
         sections.append(("This project is a hub", ["Reads the notes of: " + ", ".join(read)]))
     if shares or visible:

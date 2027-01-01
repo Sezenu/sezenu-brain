@@ -46,7 +46,7 @@ python brain.py workspace set --project desk --reads all --approve
 python brain.py workspace set --project desk --reads none
 ```
 
-A hub reads the notes of those projects in prompt recall, lookups, `recall-detail` and `search --project`, and the newest handoffs of up to two of them at a session start. `all` includes projects that you register later. It works one way: the other projects see neither the hub's notes nor each other's through it. Private, withheld and replaced notes stay out, and paused or archived projects are not read. The session is told which projects it reads and to save each note in the project that it is about, with the same work ID. Your assistant's provider receives what the hub delivers, so leave out a project whose notes should not reach it. A prompt spends at most about two seconds on the other projects, the smallest first.
+A hub reads the notes of those projects in prompt recall, lookups, `recall-detail` and `search --project`, and the newest handoffs of up to two of them at a session start. `all` includes projects that you register later. A project is known once its folder is linked or `workspace set` was run for it. It works one way: the other projects see neither the hub's notes nor each other's through it. A hub that is also in a group still shares with that group both ways. Private, withheld and replaced notes stay out, and paused or archived projects are not read. The session is told which projects it reads and to save each note in the project that it is about, with the same work ID. Your assistant's provider receives what the hub delivers, so leave out a project whose notes should not reach it. A prompt spends at most about two seconds on the other projects, the smallest first.
 
 ## Let other projects see titles
 

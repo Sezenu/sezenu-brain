@@ -323,7 +323,7 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
     if sure:
         # The search already left out what may be chance, so every note it kept has a place.
         slots = 3 + int(ask)
-        limit += sum(len(json.dumps(row, ensure_ascii=False).encode()) + 1 for row in rows[2 if not ask else 1:])
+        limit += sum(len(json.dumps(row, ensure_ascii=False).encode()) + 1 for row in rows[1:])
     if weak:
         # A later note on the subject may have changed what the best match says. Dates tell them apart.
         later = [row for row in rows[1:] if not row[-1].startswith("Library/") and row[-2] > rows[0][-2]][:1]
@@ -474,7 +474,7 @@ def is_retry(home, session, prompt, project):
 def reviewed_query(value):
     # The search stays on this computer. "Auth token refresh" is a topic, as in a note. A written password is refused.
     import brain
-    if len(value) > 320 or recall.opted_out(value) or recall.withheld(brain.Note("", "", "note", 0., value)) or not value.isprintable() or lexical.topicless(value):
+    if len(value) > 320 or recall.opted_out(value) or recall.withheld(brain.Note("", "", "note", 0., "A search for notes about " + value)) or not value.isprintable() or lexical.topicless(value):
         return False
     if value.casefold().strip() in ("english", "english query", "short english paraphrase", "english paraphrase",
                                    "search query", "placeholder", "test", "query"):

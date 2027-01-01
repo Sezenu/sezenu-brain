@@ -6,30 +6,34 @@ Each entry describes its own release. 3.0 removed several features that older en
 
 The prompt hook got a new way to choose notes. It was designed on the public set of invented notes from the 3.2.0 entry and its further question sets, all in one language that is not English, and then checked on questions written afterwards.
 
-**Questions nobody had tuned for.** An assistant that did not know the search wrote 89 questions over invented notes that no earlier question had used, 81 over the English notes of one real notebook, asked in another language, and 80 messages that need no note. A second assistant wrote search words for the 81 notes, for 60 notes nobody asked about and, in an earlier trial, for 203 others. Neither saw the work of the other. Nothing was changed after this run.
+**Questions nobody had tuned for.** An assistant that did not know the search wrote 89 questions over invented notes that no earlier question had used, 81 over the English notes of one real notebook, asked in another language, and 80 messages that need no note. A second assistant wrote search words for the 81 notes, for 60 notes nobody asked about and, in an earlier trial, for 203 others. Neither saw the work of the other. The rules were not tuned on these questions. A review afterwards led to fixes, and all numbers here come from a repeat with the fixed code. It changed one answer in these sets.
 
 | Set | Right note, hook alone | Hook and lookup | Unrelated note when none is needed |
 | --- | --- | --- | --- |
 | Invented notes, same language | 55 of 89 | not measured | 6 of 80 |
 | English notes, no search words | 11 of 81 | 66 of 81 | 2 of 80 |
-| English notes, with search words | 61 of 81 | 74 of 81 | 8 of 80 |
+| English notes, with search words | 62 of 81 | 74 of 81 | 8 of 80 |
 
 Without search words the new choice brings fewer right notes there than an earlier state of this version, 11 against 19, because one or two shared names no longer suffice. The lookup found the others. The assistant wrote both questions and search words, so a person may use other words than either.
 
-**Older sets.** The first two and the changed decisions were used for tuning. The last set was run once with the new choice, after an earlier state of this version had been measured on it.
+**Older sets.** The first two and the changed decisions were used for tuning. The last set was measured with several states of this version and not used to choose between them.
 
 | Set | Right note, hook alone, before in 3.2.0 | Unrelated note, before in 3.2.0 |
 | --- | --- | --- |
-| Open questions | 91 of 149, before 78 | 25 of 108, before 77 |
-| Further questions | 101 of 160, before 97 | 20 of 160, before 74 |
+| Open questions | 92 of 149, before 78 | 25 of 108, before 77 |
+| Further questions | 102 of 160, before 97 | 20 of 160, before 74 |
 | Last questions | 51 of 80, before 56 | 5 of 80, before 32 |
 | Changed decisions | 106 of 120, before 66 | not measured |
 
-Hook and lookup together found 132 of the 149 open questions, before 126. Of the 120 questions about a changed decision 8 brought only the old one.
+Hook and lookup together found 129 of the 149 open questions, before 126. Of the 120 questions about a changed decision 8 brought only the old one.
 
 Times on one Windows computer: the prompt hook took a median of 1.76 seconds in a project with about 930 notes, before 2.92, and 0.98 in a small project, before 0.99. Versions ran in turn, eight times each, while other programs were busy. A hub that reads 14 projects with about 1,200 notes took 2.15.
 
 Old and new screening were compared on 1,196 real files. Four notes that had been withheld without need became readable and none became hidden. A separate read-only review with invented notes then found 14 faults in the new rules, among them passphrases of plain words, a PIN column and copies in project sync that would have been let through. The privacy faults were fixed and have tests. One difference in ranking was accepted and is described above. Each new expression was timed on long runs of one repeated character or word.
+
+A second read-only review, of the hub, the search words, file reading and ranking, used invented notes and found no note that reached a project it should not. It found 12 faults. Among them: search words renewed the date of an undated note, a newer decision was left out for lack of room in scripts of two bytes per letter, and ranking could take 25 seconds in an extreme notebook, now 3.6. They were fixed and the main ones have tests.
+
+The developer suite ran with real processes on Windows with Python 3.12: 392 tests, 2 skipped, none failed.
 
 The package was tried on one Windows computer in a disposable folder: a fresh install, an update from 3.2.0 that left the notes unchanged, a repeated update that changed nothing, and a backup restored into a new folder.
 

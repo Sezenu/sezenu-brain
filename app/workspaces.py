@@ -45,6 +45,10 @@ def _rows(home, project):
         data = automation.read(path(home), {})
         key = project.casefold()
         rows = {k: v for k, v in data.items() if isinstance(v, dict) and isinstance(v.get("project"), str)}
+        # A linked folder is a project too, with nothing set yet.
+        for name in automation.routes(home).values():
+            if isinstance(name, str) and name.casefold() not in data:
+                rows[name.casefold()] = {"project": name}
     except (OSError, ValueError, AttributeError, RecursionError):
         return {}, []
     return rows.get(key, {}), [v for k, v in rows.items() if k != key and v.get("status", "active") == "active"]
@@ -52,13 +56,18 @@ def _rows(home, project):
 
 def siblings(home, project):
     """The projects whose notes this one reads: its group, and what a hub was told to read. Both sides must be active."""
+    shared = partners(home, project)
+    return shared + [name for name in reads(home, project) if name not in shared]
+
+
+def partners(home, project):
+    """The other projects of this project's group. They read each other."""
     own, others = _rows(home, project)
     group = own.get("group")
     if own.get("status", "active") != "active":
         return []
-    shared = sorted((v["project"] for v in others if isinstance(group, str)
-                     and str(v.get("group", "")).casefold() == group.casefold()), key=str.casefold)[:8]
-    return shared + [name for name in reads(home, project) if name not in shared]
+    return sorted((v["project"] for v in others if isinstance(group, str)
+                   and str(v.get("group", "")).casefold() == group.casefold()), key=str.casefold)[:8]
 
 
 def reads(home, project):
@@ -68,12 +77,12 @@ def reads(home, project):
     if not isinstance(wanted, list) or own.get("status", "active") != "active":
         return []
     names = {str(name).casefold() for name in wanted}
-    return sorted((v["project"] for v in others if "*" in names or v["project"].casefold() in names), key=str.casefold)[:64]
+    return sorted((v["project"] for v in others if "*" in names or v["project"].casefold() in names), key=str.casefold)[:256]
 
 
 def hubs(home, project):
     """The hubs that read this project and may save a session's notes in it."""
-    return [v["project"] for v in _rows(home, project)[1] if project in reads(home, v["project"])]
+    return [v["project"] for v in _rows(home, project)[1] if project.casefold() in map(str.casefold, reads(home, v["project"]))]
 
 
 def open_titles(home, project):
@@ -179,9 +188,9 @@ def run(root,args):
             else:
                 if not args.approve:
                     raise ValueError("Review which projects this hub will read before passing --approve.")
-                known={v["project"].casefold():v["project"] for v in registry.values() if v.get("project")!=project}
+                known={v["project"].casefold():v["project"] for v in [*registry.values(),*_rows(home,project)[1]] if v.get("project")!=project}
                 if unknown:=[name for name in wanted if name!="all" and name.casefold() not in known]:
-                    raise ValueError("Not a registered project: "+", ".join(unknown))
+                    raise ValueError("Not a known project: "+", ".join(unknown)+". Link its folder or run workspace set for it first.")
                 row["reads"]=["*"] if "all" in wanted else sorted({known[name.casefold()] for name in wanted},key=str.casefold)
         if args.titles=="shared":
             if not args.approve:
@@ -219,7 +228,7 @@ def run(root,args):
         automation.write(storage,registry)
     result=dict(row,folders=[str(r) for r in roots(home,project)])
     if "group" in row:
-        result["shares_with"]=[name for name in siblings(home,project) if name not in reads(home,project)]
+        result["shares_with"]=partners(home,project)
     if "reads" in row:
         result["reads_now"]=reads(home,project)
     if enabled(home,project):

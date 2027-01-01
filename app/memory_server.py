@@ -71,7 +71,7 @@ def save(project, name, args):
     if folder.name != project:
         raise ValueError("Project changed")
     values = dict(command="add", project=project, link=[], replaces=args.get("replaces"),
-                  alias=[" ".join(a.split()) for a in args.get("aliases", "").split("|") if a.strip()] or None)
+                  alias=[brain.clipped(" ".join(a.split()), 80) for a in args.get("aliases", "").split("|") if a.strip()][:12] or None)
     if name == "save_handoff":
         values.update(command="handoff", done=args["done"], next=args["next"], decision=args.get("decision"))
     elif name == "save_decision":

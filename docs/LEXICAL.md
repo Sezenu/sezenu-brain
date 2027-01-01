@@ -30,7 +30,7 @@ Aliases are the words you would ask with later. They decide most: a note in one 
 python brain.py alias --project "Field Notes" --source "Projects/Field Notes/Storage.md" --alias "where are the old photos"
 ~~~
 
-Only that line of the file changes. Short and specific phrases work best. A phrase that fits many notes helps none. By hand, place a line in the Markdown body.
+Only that line of the file changes, and the note keeps its date. For a note in `Owner/` or `Notes/` leave `--project` out. Short and specific phrases work best. A phrase that fits many notes helps none. By hand, place a line in the Markdown body.
 
     Aliases: night beacon | North Star | 北極星
 

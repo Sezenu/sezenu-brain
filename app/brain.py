@@ -235,8 +235,8 @@ def save(root, args):
     if quote and said != "owner":
         print("The quote is not in a prompt typed in this session, so this is saved as an agent's summary.")
     if aliases == []:
-        print("No search words yet, so a question in other words may miss this note. Add two to four: alias --project "
-              + json.dumps(args.project or "", ensure_ascii=False) + " --source " + json.dumps(result["source"], ensure_ascii=False)
+        scope = " --project " + json.dumps(args.project, ensure_ascii=False) if args.project and not about else ""
+        print("No search words yet, so a question in other words may miss this note. Add two to four: alias" + scope + " --source " + json.dumps(result["source"], ensure_ascii=False)
               + " --alias WORDS_THE_OWNER_WOULD_ASK_WITH")
     if kept:
         print(f"A note that quotes the owner stays current: {kept}. Replacing it needs a quote typed in this session "
@@ -312,29 +312,43 @@ def reviewed_aliases(given, earlier=()):
 
 
 _ALIAS_LINE = re.compile(r"(?im)^aliases:[ \t]*(.*)$")
+_PROPERTIES = re.compile(r"\ufeff?\s*---[ \t]*\r?\n(?:.*?\n)?---[ \t]*(?:\r?\n|\Z)", re.S)
 
 
 def add_aliases(root, args):
-    """Add search words to a saved note. Nothing else in the file changes."""
-    folder = check(root / "Owner") if args.source.startswith("Owner/") else project_folder(root, args.project)
+    """Add search words to a saved note. Nothing else in the file changes, its date included."""
+    area = args.source.split("/")[0]
+    args.owner = area != "Projects"  # Project sync has nothing to do then.
+    if area == "Projects" and not args.project:
+        raise ValueError("Name the project with --project.")
+    folder = check(root / area) if area in ("Owner", "Notes") else project_folder(root, args.project)
     name = args.source.rsplit("/", 1)[-1]
     note = next((n for n in notes(root, folder, include=lambda p: p.name == name) if n.source == args.source), None)
     if not note or note.kind in ("task", "completion"):
-        raise ValueError("Name a saved note of this project, or one in Owner/, by its exact source path.")
+        raise ValueError("Name a saved note of this project, or one in Owner/ or Notes/, by its exact source path.")
     path = check(root / note.source)
-    original = path.read_bytes()
-    if path.stat().st_nlink != 1 or original[:2] in (b"\xff\xfe", b"\xfe\xff"):
+    original, info = path.read_bytes(), path.stat()
+    if info.st_nlink != 1 or original[:2] in (b"\xff\xfe", b"\xfe\xff"):
         raise ValueError("Add the aliases to this file by hand.")
     text = original.decode("utf-8")
     end = "\r\n" if "\r\n" in text else "\n"
-    rows = list(_ALIAS_LINE.finditer(text))
-    row = rows[-1] if rows and not text.startswith("---") else None
+    top = _PROPERTIES.match(text)
+    # Properties are YAML and stay as they are. A line inside a code block is an example.
+    rows = [m for m in _ALIAS_LINE.finditer(text, top.end() if top else 0)
+            if len(re.findall(r"(?m)^[ \t]*(?:\x60{3}|~~~)", text[:m.start()])) % 2 == 0]
+    row = rows[-1] if rows else None
     earlier = [a.strip() for a in row[1].split("|") if a.strip()] if row else []
     line = "Aliases: " + " | ".join(reviewed_aliases(args.alias, earlier))
     text = (text[:row.start()] + line + text[row.start() + len(row[0].rstrip("\r")):] if row
             else text.rstrip() + end * 2 + line + end)
+    hidden = withheld(note)
     publish(path, text.encode(), lambda: check(path).read_bytes() == original)
-    print(f"{note.source}\n{line}")
+    # A note without a date of its own is as old as its file. New search words do not make it news.
+    os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns))
+    print(f"{note.source}\n" + ("Added." if hidden else line))
+    now = next((n for n in notes(root, folder, include=lambda p: p.name == name) if n.source == args.source), None)
+    if not hidden and now and (reason := withheld(now)):
+        print(f"Hooks will no longer show this note. Privacy screening matched {reason}. Edit its Aliases line if that is wrong.")
 
 
 def supersede(root, args):
@@ -1333,7 +1347,7 @@ def main():
     for flag in ("project", "new", "old"):
         swap.add_argument("--" + flag, type=line, required=True)
     names = commands.add_parser("alias", help="Add search words to a saved note.")
-    names.add_argument("--project", type=line, required=True)
+    names.add_argument("--project", type=line, help="Needed for a note under Projects/.")
     names.add_argument("--source", type=line, required=True, help="Exact source path.")
     handoff = commands.add_parser("handoff", help="Record progress and the next step.")
     handoff.add_argument("--work-id", help="Opaque session reference supplied by the hook.")

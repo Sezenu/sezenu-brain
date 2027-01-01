@@ -5,6 +5,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
+import os
 import re
 import subprocess
 import sys
@@ -12,6 +13,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import automation
 import brain
 import integrations
 import owner
@@ -215,7 +217,7 @@ class Shared(unittest.TestCase):
     def test_a_hub_reads_the_others_and_they_do_not_read_it(self):
         self.register()
         self.assertIn("--approve", self.cli("workspace", "set", "--project", "shop-api", "--reads", "all", ok=False))
-        self.assertIn("Not a registered", self.cli("workspace", "set", "--project", "shop-api", "--reads", "nowhere",
+        self.assertIn("Not a known project", self.cli("workspace", "set", "--project", "shop-api", "--reads", "nowhere",
                                                    "--approve", ok=False))
         self.assertEqual(self.hub("ledger")["reads_now"], ["ledger"])
         self.assertNotIn("Checkout retry", self.build())
@@ -239,6 +241,16 @@ class Shared(unittest.TestCase):
             self.assertEqual(workspaces.siblings(self.home, "shop-api"), ["ledger"])
         self.cli("workspace", "set", "--project", "shop-api", "--reads", "none")
         self.assertEqual(workspaces.siblings(self.home, "shop-api"), [])
+
+    def test_a_linked_folder_is_known_and_a_group_still_shows(self):
+        folder = self.home.parent / "linked"
+        folder.mkdir()
+        automation.write(automation.state(self.home) / "routes.json", {os.path.normcase(str(folder)): "shop-web"})
+        self.assertEqual(self.hub("shop-web")["reads_now"], ["shop-web"])
+        self.cli("workspace", "set", "--project", "shop-web", "--group", "shop", "--approve")
+        shown = json.loads(self.cli("workspace", "set", "--project", "shop-api", "--group", "shop", "--approve"))
+        self.assertEqual((shown["shares_with"], shown["reads_now"]), (["shop-web"], ["shop-web"]))
+        self.assertIn("Shares notes with: shop-web", self.cli("known", "--project", "shop-api"))
 
     def test_thanks_read_no_project(self):
         self.note("shop-api", "Looks", "The lantern looks good and thanks are due.")
@@ -264,6 +276,8 @@ class Shared(unittest.TestCase):
         self.assertNotIn("not in a prompt", saved)
         self.cli("handoff", "--project", "ledger", "--done", "Rounded the lantern invoices.", "--next", "Print them",
                  "--work-id", work)
+        resumed = self.cli("continuity", "--project", "shop-api", "--resume", work)
+        self.assertIn("Rounded the lantern invoices.", resumed)
         again = self.hook("SessionStart", session="desk", source="compact")
         self.assertIn("This session · ", again)
         self.assertIn("Rounded the lantern invoices.", again)
