@@ -87,7 +87,7 @@ Measured on invented notes with spoken-style questions in a language other than 
 | Does the hook alone bring the right note? | 46 of 80 unseen questions |
 | And with the English lookup? | 128 of 149 questions that were also used for tuning |
 | Does an unrelated note come when none is needed? | 15 of 80 unseen prompts |
-| How long does a prompt wait? | 0.7 seconds with 96 notes, 1.4 with 930, on one Windows computer |
+| How long does a prompt wait? | 0.9 seconds with about 100 notes, 1.5 with 930, on one busy Windows computer |
 
 [Details and limits](docs/VALIDATION.md) for this and earlier releases.
 
