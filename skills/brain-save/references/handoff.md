@@ -2,7 +2,7 @@
 
 Check the current project, the actual result and the latest handoff. If nothing meaningful changed, avoid creating a duplicate. Separate work completed from work proposed. When evidence is incomplete, record the blocker honestly.
 
-From the workspace run `python brain.py handoff --project "PROJECT" --done "VERIFIED RESULT" --decision "CHOICE AND WHY" --next "ONE NEXT ACTION"`. If the current session supplied an opaque Sezenu work ID, append --work-id ID to the handoff. Never reuse an ID from a different session or child. Omit the decision argument when there was no decision. Preserve a useful note link when available. Check `python brain.py recent --project "PROJECT" --kind handoff --limit 1` and return the relative source. A checkpoint only lists saved work. It cannot write a summary for you.
+From the workspace run `python brain.py handoff --project "PROJECT" --done "VERIFIED RESULT" --decision "CHOICE AND WHY" --alias "WORDS THEY WOULD ASK WITH" --next "ONE NEXT ACTION"`. If the current session supplied an opaque Sezenu work ID, append --work-id ID to the handoff. Never reuse an ID from a different session or child. Omit the decision argument when there was no decision. Preserve a useful note link when available. Check `python brain.py recent --project "PROJECT" --kind handoff --limit 1` and return the relative source. A checkpoint only lists saved work. It cannot write a summary for you.
 
 ## Boundaries
 

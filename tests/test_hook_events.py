@@ -162,7 +162,7 @@ class InstalledHooks(unittest.TestCase):
         self.assertIn("max 24 words", output)
         ticket = self.ticket(output)
         command = ["--vault", str(self.home / "Brain"), "agent-search", "--project=Atlas"]
-        result = self.run_python("brain.py", *command, "--ticket", ticket, "--english", "water " * 40)
+        result = self.run_python("brain.py", *command, "--ticket", ticket, "--english", "water " * 41)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"1-24 English words", result.stderr)
         result = self.run_python("brain.py", *command, "--ticket", "short", "--english", "seedling watering policy")

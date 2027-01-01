@@ -4,7 +4,9 @@ Confirm what should persist. Look for an existing note on the topic before writi
 
 Run `python brain.py add "TITLE" --project "PROJECT" --kind decision --body "DECISION AND REASON"`. For a confirmed preference use `--kind preference`. Omitting the project saves an unscoped note. Use global-memory for an explicit portable default or a project override. Never infer a global preference from project notes. For ordinary context use `--kind note`.
 
-For a cross-language notebook, add two or three short, accurate alternatives with repeated --alias arguments. Include a plain English description and an alternate name in the original language where useful. Keep IDs unchanged. Never create guesses, full translations of private notes or raw prompts.
+## Search words
+
+Give every note two to four `--alias` phrases, handoffs and choices too. They decide whether a later question finds it. Write what the person would type months from now to ask about exactly this note: two to five words, in the language they write to you, plus one in the note's own language if it adds words. Name the subject. Leave out phrases that fit many notes, such as "project status". Keep IDs unchanged. Never add guesses, private details or raw prompts. For a note saved without them run `python brain.py alias --project "PROJECT" --source "SOURCE" --alias "WORDS"`.
 
 ## A correction or a different pick
 

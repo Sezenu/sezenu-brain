@@ -24,7 +24,13 @@ Strict mode favors nearby evidence. A rare standalone term can qualify. A match 
 
 ## Add aliases to one note
 
-Place a line in the Markdown body.
+Aliases are the words you would ask with later. They decide most: a note in one language and a question in another share few words, and the title rarely holds them all. Your assistant is asked to give two to four with every note, choice and handoff it saves, through `--alias`. A note saved without them is kept, and the output names the command that adds them:
+
+~~~sh
+python brain.py alias --project "Field Notes" --source "Projects/Field Notes/Storage.md" --alias "where are the old photos"
+~~~
+
+Only that line of the file changes. Short and specific phrases work best. A phrase that fits many notes helps none. By hand, place a line in the Markdown body.
 
     Aliases: night beacon | North Star | 北極星
 

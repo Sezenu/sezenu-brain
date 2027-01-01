@@ -31,6 +31,7 @@ def register(commands):
     receipt.add_argument("--next", type=required, required=True)
     receipt.add_argument("--agent", choices=("Claude Code", "Codex", "Other", "Human"), default="Other")
     receipt.add_argument("--ref", action="append", required=True)
+    receipt.add_argument("--alias", action="append", default=[], help="Words the owner would ask with later. Repeat it.")
     for action in (mode, capture, ingest, receipt):
         action.add_argument("--project", type=component, required=True)
 
@@ -173,7 +174,7 @@ def run(root, args):
             refs.append("- [[" + ref.replace("\\", "/")[:-3] + "]]")
         if SENSITIVE.search(args.done + " " + args.next):
             raise ValueError("Remove potentially sensitive details.")
-        return save(root, Namespace(command="handoff", project=project, decision=None, work_id=args.work_id,
+        return save(root, Namespace(command="handoff", project=project, decision=None, work_id=args.work_id, alias=args.alias,
                                     done="Agent: " + args.agent + "\n\n" + args.done + "\n\n## Sources\n\n" + "\n".join(refs),
                                     next=args.next))
     video = (".mp4", ".mov", ".webm", ".mkv", ".m4v")

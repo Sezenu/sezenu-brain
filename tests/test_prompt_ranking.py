@@ -1,13 +1,18 @@
 """Which notes a prompt gets without asking, in several languages, and how their files are opened."""
 from pathlib import Path
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+APP = Path(__file__).resolve().parents[1] / "app"
+sys.path.insert(0, str(APP))
+import agent_lookup
 import brain
 import lexical
+import recall
 
 
 def note(title, body, created=0.):
@@ -85,6 +90,60 @@ class OpeningFiles(unittest.TestCase):
             next(reading)
             reading.close()
             self.assertLessEqual(len(opened), brain.AHEAD)
+
+
+class SearchWords(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.vault = Path(temp.name) / "Brain"
+        brain.open_vault(self.vault, True)
+
+    def cli(self, *args, ok=True):
+        done = subprocess.run([sys.executable, "-B", "-X", "utf8", str(APP / "brain.py"), "--vault", str(self.vault), *args],
+                              capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(done.returncode == 0, ok, done.stdout + done.stderr)
+        return done.stdout + done.stderr
+
+    def test_every_kind_of_save_takes_them(self):
+        said = self.cli("handoff", "--project", "shop", "--done", "Replaced the toner.", "--next", "Order more.",
+                        "--alias", "yazıcı kartuşu", "--alias", "cartouche imprimante")
+        self.assertNotIn("No search words", said)
+        source = re.search(r"Saved: (.+)", said)[1]
+        found = [n.source for _, n, _ in lexical.answer(list(brain.notes(self.vault, self.vault / "Projects")), "yazıcı kartuşu ne oldu")]
+        self.assertEqual(found, [source])
+        self.cli("choice", "--project", "shop", "--situation", "Ink", "--proposed", "Blue", "--chosen", "Black", "--work-id",
+                 "a" * 24, "--alias", "tinta", ok=False)  # Only the unknown session is refused, not the flag.
+
+    def test_a_note_without_them_is_saved_and_can_get_them(self):
+        said = self.cli("add", "Toner", "--project", "shop", "--body", "The toner is replaced on Fridays.")
+        self.assertIn('alias --project "shop" --source "Projects/shop/Toner.md"', said)
+        path = self.vault / "Projects/shop/Toner.md"
+        path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+        before = path.read_bytes()
+        self.cli("alias", "--project", "shop", "--source", "Projects/shop/Toner.md", "--alias", "kartuş")
+        self.assertEqual(path.read_bytes(), before.rstrip() + "\r\n\r\nAliases: kartuş\r\n".encode())
+        self.cli("alias", "--project", "shop", "--source", "Projects/shop/Toner.md", "--alias", "cartucho", "--alias", "kartuş")
+        self.assertEqual(path.read_bytes(), before.rstrip() + "\r\n\r\nAliases: kartuş | cartucho\r\n".encode())
+        for source in ("Projects/shop/Nothing.md", "Projects/other/Toner.md", "../Toner.md"):
+            self.cli("alias", "--project", "shop", "--source", source, "--alias", "x", ok=False)
+        self.cli("alias", "--project", "shop", "--source", "Projects/shop/Toner.md", "--alias", "a|b", ok=False)
+
+    def test_a_lookup_may_name_a_token_but_not_hold_one(self):
+        for query in ("auth token refresh for the shop", "password reset mail", "printer " * 30):
+            self.assertTrue(agent_lookup.reviewed_query(query), query)
+        for query in ("password: hunter2abc", "printer [no-memory] toner", "the key sk-abcdef1234567890abcd", "printer " * 41):
+            self.assertFalse(agent_lookup.reviewed_query(query), query)
+
+    def test_an_assistant_does_not_read_them(self):
+        (self.vault / "Projects/shop").mkdir(parents=True)
+        self.cli("handoff", "--project", "shop", "--done", "Replaced the toner.", "--next", "Order more.", "--alias", "zebra words")
+        text = recall.build(brain, "shop", "SessionStart", {}, workspace=self.vault.parent)
+        self.assertIn("Order more.", text)
+        self.assertNotIn("zebra", text)
+        text = recall.build(brain, "shop", "UserPromptSubmit", {"prompt": "where are the zebra words"}, workspace=self.vault.parent, stats={})
+        self.assertIn("Handoff", text)
+        self.assertNotIn("zebra", text)
 
 
 if __name__ == "__main__":

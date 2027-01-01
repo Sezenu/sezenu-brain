@@ -705,7 +705,7 @@ def _prose(note):
     if body.startswith("---\n"):
         header, sep, rest = body[4:].partition("\n---")
         body = rest if sep else body
-    return body
+    return re.sub(r"(?im)^aliases:.*$", "", body)  # They count with the title and are not shown.
 
 
 def _held_words(note, read):

@@ -801,6 +801,7 @@ def withheld(note):
 
 
 # The replaced note is already left out. Its link would only use up the excerpt.
+_ALIASES = re.compile(r"(?im)^aliases:.*$")  # Search words. They need no room in what an assistant reads.
 _REPLACES = re.compile(r"\ASupersedes: \[\[[^\]\n]*\]\]\s*")
 
 
@@ -1066,7 +1067,7 @@ def shared_handoffs(brain, root, project, own=None):
             found.append((note, sibling, "" if note is handoffs[0] else "Not the latest · "))
     lines = []
     for note, sibling, older in sorted(found, key=lambda row: (row[0].source != own, -row[0].created))[:2]:
-        body = _clean(note.body)
+        body = _clean(_ALIASES.sub("", note.body))
         body = brain.unclaimed(note, body if len(body) <= 300 else body[:145] + " … " + body[-145:])
         label = brain.unclaimed(note, _clean(f"From {sibling} · {older}{note.title}"))[:70]
         row = [brain.label(note), label, body, (brain.timestamp(note) or "")[:10], _clean(note.source)]
@@ -1172,7 +1173,7 @@ def _lines(brain, root, project, event, query, focus, translator, snapshot, stat
     excerpts = {}
     found = {}
     for note in _records(brain, root, project, event, query, focus, translator, excerpts, snapshot, stats, own):
-        body = _clean(_REPLACES.sub("", excerpts.get(note.source, note.body)))
+        body = _clean(_REPLACES.sub("", excerpts.get(note.source) or _ALIASES.sub("", note.body)))
         if note.kind == "task":
             body = f"Open task {note.task_id}: {body}"
         same = brain.scrub(body).casefold()  # A copy of a quote is saved without its claim.

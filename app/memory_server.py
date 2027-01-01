@@ -53,14 +53,16 @@ def writer(name, description, required, **properties):
     return entry
 
 
+ALIAS = dict(type="string", minLength=1, maxLength=340,
+             description="Two to four short phrases, separated by |, with the words the user would ask with later, in their language.")
 # Offered only with --write. Every note they save is marked as an agent's summary.
 WRITERS = [
     writer("save_handoff", "Record finished work and the next step.", ("done", "next"),
-           done=text(), next=text(), decision=text()),
+           done=text(), next=text(), decision=text(), aliases=ALIAS),
     writer("save_decision", "Record a project decision and its reason.", ("title", "decision"),
-           title=text(200), decision=text(), replaces=text()),
+           title=text(200), decision=text(), replaces=text(), aliases=ALIAS),
     writer("save_choice", "Record that the user corrected you or picked something else.",
-           ("situation", "proposed", "chosen"), situation=text(), proposed=text(), chosen=text(), why=text()),
+           ("situation", "proposed", "chosen"), situation=text(), proposed=text(), chosen=text(), why=text(), aliases=ALIAS),
 ]
 
 
@@ -68,7 +70,8 @@ def save(project, name, args):
     root, folder = project_path(project)
     if folder.name != project:
         raise ValueError("Project changed")
-    values = dict(command="add", project=project, link=[], replaces=args.get("replaces"))
+    values = dict(command="add", project=project, link=[], replaces=args.get("replaces"),
+                  alias=[" ".join(a.split()) for a in args.get("aliases", "").split("|") if a.strip()] or None)
     if name == "save_handoff":
         values.update(command="handoff", done=args["done"], next=args["next"], decision=args.get("decision"))
     elif name == "save_decision":

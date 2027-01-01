@@ -270,10 +270,14 @@ def pack(lines, limit):
 def startup(root, vault, project, work, parallel, reminders, limit):
     lines = opening(root, vault, project, work, parallel, reminders, limit)
     ask = ("If the owner corrects you or picks something else, in any language, save it with their exact words "
-           "(add --owner when it holds for every project): choice --situation S --proposed A --chosen B --quote WORDS --project=" + json.dumps(project, ensure_ascii=False)
+           "(add --owner when it holds for every project): choice --situation S --proposed A --chosen B --quote WORDS --alias WORDS --project=" + json.dumps(project, ensure_ascii=False)
            + " --work-id " + work)
+    words = ("Give every saved note, the handoff too, two to four --alias: short phrases with the words the owner would ask with months later, "
+             "in the language they type, naming this subject. None that fits many notes.")
     if len("\n".join([*lines, ask]).encode()) <= limit:
         lines.insert(1, ask)
+    if len("\n".join([*lines, words]).encode()) <= limit:
+        lines.insert(1, words)
     try:
         import workspaces
         read = workspaces.reads(HERE, project)

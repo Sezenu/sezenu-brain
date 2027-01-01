@@ -472,14 +472,16 @@ def is_retry(home, session, prompt, project):
 
 
 def reviewed_query(value):
-    if recall.suppressed(value) or len(value) > 220 or not value.isprintable() or lexical.topicless(value):
+    # The search stays on this computer. "Auth token refresh" is a topic, as in a note. A written password is refused.
+    import brain
+    if len(value) > 320 or recall.opted_out(value) or recall.withheld(brain.Note("", "", "note", 0., value)) or not value.isprintable() or lexical.topicless(value):
         return False
     if value.casefold().strip() in ("english", "english query", "short english paraphrase", "english paraphrase",
                                    "search query", "placeholder", "test", "query"):
         return False
     words = re.findall(r"[^\W\d_]+", value)
     # A shape check, not a language classifier. Technical names may include non-Latin text.
-    return 1 <= len(words) <= 24 and any(re.fullmatch("[A-Za-z]{3,}", w) for w in words)
+    return 1 <= len(words) <= 40 and any(re.fullmatch("[A-Za-z]{3,}", w) for w in words)
 
 
 def execute(home, root, args):
@@ -487,7 +489,7 @@ def execute(home, root, args):
     if not re.fullmatch("[0-9a-f]{24}", args.ticket):
         raise ValueError("Use a valid ticket.")
     if not reviewed_query(query):
-        raise ValueError("Use 1-24 English words, at most 220 characters, with a topic and nothing sensitive.")
+        raise ValueError("Use 1-24 English words with a topic and nothing sensitive.")
     target = scope(args.project)
     with ledger(home) as db:
         row = db and db.execute("SELECT * FROM lookups WHERE ticket=? AND project=?",

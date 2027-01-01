@@ -226,16 +226,18 @@ def save(root, args):
         found = current_decisions(root, folder) if folder.is_dir() else {}
         similar = related_decisions(list(found.values()), title, body)
     body = supersedes + body
-    if getattr(args, "alias", []):
-        aliases = list(dict.fromkeys(map(scrub, args.alias)))
-        if len(aliases) > 12 or any(len(a) > 80 or "|" in a for a in aliases):
-            raise ValueError("Use at most twelve short aliases without the pipe character.")
-        body += "\n\nAliases: " + " | ".join(aliases)
+    aliases = getattr(args, "alias", None)  # None where a caller cannot give any, such as a capture.
+    if aliases:
+        body += "\n\nAliases: " + " | ".join(reviewed_aliases(aliases))
     result = save_note(root, project=args.project, title=title, kind=kind,
                        body=body, links=links, now=now, said=said, owner=about)
     print(f"Saved: {result['source']}")
     if quote and said != "owner":
         print("The quote is not in a prompt typed in this session, so this is saved as an agent's summary.")
+    if aliases == []:
+        print("No search words yet, so a question in other words may miss this note. Add two to four: alias --project "
+              + json.dumps(args.project or "", ensure_ascii=False) + " --source " + json.dumps(result["source"], ensure_ascii=False)
+              + " --alias WORDS_THE_OWNER_WOULD_ASK_WITH")
     if kept:
         print(f"A note that quotes the owner stays current: {kept}. Replacing it needs a quote typed in this session "
               "of four words or more that says more than an approval. This note is saved beside it.")
@@ -300,6 +302,39 @@ def related_decisions(current, title, body, limit=2):
     wanted = {w for w in lexical.topic_terms(title) if 0 < common[w] <= max(2, len(current) // 10)}
     rows = lexical.rank(current, title + " " + body[:400], strict=True, limit=6) if wanted else []
     return [n for _, n, _ in rows if len(wanted & words[n.source]) >= min(2, len(wanted))][:limit]
+
+
+def reviewed_aliases(given, earlier=()):
+    aliases = list(dict.fromkeys([*earlier, *map(scrub, given)]))
+    if len(aliases) > 12 or any(len(a) > 80 or "|" in a for a in aliases):
+        raise ValueError("Use at most twelve short aliases without the pipe character.")
+    return aliases
+
+
+_ALIAS_LINE = re.compile(r"(?im)^aliases:[ \t]*(.*)$")
+
+
+def add_aliases(root, args):
+    """Add search words to a saved note. Nothing else in the file changes."""
+    folder = check(root / "Owner") if args.source.startswith("Owner/") else project_folder(root, args.project)
+    name = args.source.rsplit("/", 1)[-1]
+    note = next((n for n in notes(root, folder, include=lambda p: p.name == name) if n.source == args.source), None)
+    if not note or note.kind in ("task", "completion"):
+        raise ValueError("Name a saved note of this project, or one in Owner/, by its exact source path.")
+    path = check(root / note.source)
+    original = path.read_bytes()
+    if path.stat().st_nlink != 1 or original[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        raise ValueError("Add the aliases to this file by hand.")
+    text = original.decode("utf-8")
+    end = "\r\n" if "\r\n" in text else "\n"
+    rows = list(_ALIAS_LINE.finditer(text))
+    row = rows[-1] if rows and not text.startswith("---") else None
+    earlier = [a.strip() for a in row[1].split("|") if a.strip()] if row else []
+    line = "Aliases: " + " | ".join(reviewed_aliases(args.alias, earlier))
+    text = (text[:row.start()] + line + text[row.start() + len(row[0].rstrip("\r")):] if row
+            else text.rstrip() + end * 2 + line + end)
+    publish(path, text.encode(), lambda: check(path).read_bytes() == original)
+    print(f"{note.source}\n{line}")
 
 
 def supersede(root, args):
@@ -1278,7 +1313,6 @@ def main():
     add.add_argument("title", type=line)
     add.add_argument("--body", type=required, required=True)
     add.add_argument("--kind", choices=KINDS, default="note")
-    add.add_argument("--alias", type=line, action="append", default=[], help="Reviewed alternate name. Repeat as needed.")
     add.add_argument("--link", type=line, action="append", default=[])
     add.add_argument("--project", type=line)
     add.add_argument("--replaces", type=line, help="Exact source path of the current decision this one replaces.")
@@ -1298,11 +1332,17 @@ def main():
     swap = commands.add_parser("supersede", help="Mark a saved decision as the replacement of an older one.")
     for flag in ("project", "new", "old"):
         swap.add_argument("--" + flag, type=line, required=True)
+    names = commands.add_parser("alias", help="Add search words to a saved note.")
+    names.add_argument("--project", type=line, required=True)
+    names.add_argument("--source", type=line, required=True, help="Exact source path.")
     handoff = commands.add_parser("handoff", help="Record progress and the next step.")
     handoff.add_argument("--work-id", help="Opaque session reference supplied by the hook.")
     handoff.add_argument("--project", type=line, required=True)
     for field in ("done", "next", "decision"):
         handoff.add_argument("--" + field, type=required, action=Joined, required=field != "decision")
+    for command in (add, choice, handoff, names):
+        command.add_argument("--alias", type=line, action="append", default=[], required=command is names,
+                             help="Words the owner would ask with later, in their language. Repeat it two to four times.")
     single = commands.add_parser("read", help="Read a single note by vault-relative path.")
     single.add_argument("source", type=line)
     single.add_argument("--project", type=line)
@@ -1376,6 +1416,8 @@ def main():
                 parser.exit(2, "Sync incomplete. Check connectivity, destination, records and replica state. Retry.\n")
         elif args.command == "supersede":
             supersede(root, args)
+        elif args.command == "alias":
+            add_aliases(root, args)
         elif args.command in scoped_commands:
             import sqlite3
             try:
@@ -1409,7 +1451,7 @@ def main():
         elif args.command != "init":
             args.query = getattr(args, "query", None) or ""
             retrieve(root, args)
-        if (args.command in ("handoff", "choice", "add", "supersede")
+        if (args.command in ("handoff", "choice", "add", "supersede", "alias")
                 or args.command == "task" and args.action != "list") and not getattr(args, "owner", False):
             if "project_sync" in locals() and (notice := project_sync.automatic(root, args.project)):
                 print(notice, file=sys.stderr)
