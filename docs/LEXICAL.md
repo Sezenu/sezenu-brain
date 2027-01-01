@@ -1,6 +1,6 @@
 # Local lexical retrieval
 
-Search uses the notes the caller has already selected. It keeps no index, contacts no service and does not change the notes. Results contain a score relative to this query and pool, the original note and its highest-scoring passage. Equal scores preserve input order.
+Search uses the notes the caller has already selected. It contacts no service and does not change the notes. Only prompts use an [index](#the-word-index). Results contain a score relative to this query and pool, the original note and its highest-scoring passage. Equal scores preserve input order.
 
 The matcher folds Unicode case, accents and dash variants, and reads ı, ł, ø and đ as i, l, o and d. It splits compounds at punctuation and keeps issue IDs such as `OPS-72` and 12-character hexadecimal task IDs intact. A full ID requires an exact match in the title, aliases, task ID or body when that ID or its series exists in the project. Otherwise it does not block other matches, so UTF-8 or SHA-256 can appear in a question. Numbers of three or more digits are search terms. A shorter number is none, but beside the same word it decides between notes: "lab 4" ranks Lab 4 up and Lab 5 down. A date in words, such as "3 December" or "3 de diciembre", or written as 3.12.2026, is read as 2026-12-03 when a note has that day. Without a year the latest one counts. Month names are known in about 25 languages. Several IDs request any of them. A family prefix such as `OPS-` can also find `OPS-72`.
 
@@ -10,11 +10,26 @@ Nobody asked for these, so they must be unlikely to match by chance.
 
 - Two words are one when their common beginning has at least four letters and covers half of the longer one. "Printers" finds "printer", in any language that changes the end of a word. A typing slip is repaired only when nothing else matched.
 - A note is scored in passages of 900 characters. A word counts by how few notes hold it, and three times in a title or an alias.
+- A note needs two words of the subject. One is enough when the note holds at least half of the words of the prompt, or when that word is a name with a number, such as `build-1228`, or a product's own spelling that only this note has.
+- Words that belong to any request, such as "short", "first", "explain" or "list", are no subject, in 28 languages. Neither is an ending of up to four letters behind an apostrophe, as in "Atlas'taki". They still count for the order.
 - Everyday words of 28 languages count little. In a prompt of more than eight different words, so do words of software such as "build" or "component", because they usually describe the code on the screen.
 - The best note must reach about two words that hardly any other note holds, and more for a long prompt. Otherwise nothing is shown.
 - Up to three notes are shown. One of them can be a newer note on the same subject.
 
 Languages that change the beginning or the inside of a word gain nothing from the first rule. The English lookup helps there.
+
+## The word index
+
+Reading every note at every prompt takes time. The prompt hook therefore keeps the words of the notes in `.sezenu-state/words.sqlite3` and reads only files whose size or date changed. Your Markdown files stay the source: the index only says which notes to open.
+
+- It holds titles, aliases, single words with their counts, days and small numbers of the notes that passed screening. It holds no sentences, but someone who can read it can tell what a note is about. It is as private as the notes.
+- A withheld note leaves its path, kind and date there, and no title or word. It is checked again when its file or a rule changes.
+- A note that is shown is read from its file at that moment and screened again. When that fails, the next best note takes its place.
+- It is made again when a rule, the glossary or the program changed. An update does this at once. Otherwise the next prompt does, and in a very large project the one after it goes on. A session start reads the notes itself as long as more than 64 are new.
+- When it is damaged, locked or missing, the hook reads the notes as before. You can delete the file at any time.
+- `forget` removes a note from it. The words of a file you delete by hand go at the next prompt in its project. Backups leave it out.
+
+Lookups, `search`, MCP, prompts with an issue ID and prompts of more than 1,500 characters read the notes without it. The [optional index](WORKFLOWS.md) of `brain.py index` is a separate file.
 
 ## Search you ask for
 

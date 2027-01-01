@@ -2,6 +2,50 @@
 
 Each entry describes its own release. 3.0 removed several features that older entries measured, with their scripts and guides.
 
+## 3.4.0
+
+The prompt hook asks for two words of the subject, and it keeps the words of the notes between prompts.
+
+**Questions nobody had tuned for.** An assistant that did not know the search wrote 80 questions over the English notes of one real notebook, in another language, and 200 messages that need no note: 120 in that language and 10 in each of eight others. The notes have search words that other assistants wrote earlier. Old and new code ran on the same notes once, after the rules were final. The lookup used the real command with an English phrase that the assistant wrote with each question.
+
+| Set | 3.3.0 | 3.4.0 |
+| --- | --- | --- |
+| Right note, hook alone | 44 of 80 | 43 of 80 |
+| Right note, hook and lookup | 74 of 80 | 74 of 80 |
+| Unrelated note, same language, each message in its own project | 19 of 120 | 8 of 120 |
+| Unrelated note, same language, all in the project with 950 notes | 32 of 120 | 15 of 120 |
+| Unrelated note, eight other languages | 2 of 80 | 0 of 80 |
+| Further notes beside or instead of the right one, both kinds of question | 125 | 115 |
+
+Two earlier sets of this kind, 180 questions and 270 messages, were first measured and then used for tuning. The first measurement of the second set was worse than the table: 46 right notes against 47, and 25 unrelated ones of 150 against 34. The reason was that the language of long messages was often not recognized. The eight other languages had few notes to match by chance, because all notes are in two languages.
+
+**Older sets**, used for tuning in this or an earlier version. Only the one expected note counts here, so the numbers are lower than in the entry for 3.3.0.
+
+| Set | Right note, 3.3.0 and now | Unrelated note, 3.3.0 and now |
+| --- | --- | --- |
+| Invented notes, open and further questions | 228 and 225 of 398 | 65 and 64 of 322 |
+| Changed decisions | 106 and 107 of 120 | not measured |
+| Last questions | 47 and 46 of 80 | 5 and 4 of 80 |
+| Invented notes, same language | 55 and 55 of 89 | 6 and 6 of 80 |
+| English notes, search words on every note | 57 and 55 of 81 | 10 and 3 of 80 |
+
+Most unrelated notes that remain in the invented sets name the right person or place and lack the answer.
+
+**The word index** gave the same notes, passages, order and scores as reading all notes for 1,058 questions over 18 projects. Tests plant private notes, mark notes and originals of copies private later, change a file without changing its size or date, change a rule, remove notes and projects, damage and lock the index and interrupt its construction.
+
+**Times** on one Windows computer with Python 3.14, versions in turn, six times each:
+
+| | 3.3.0 | 3.4.0 |
+| --- | --- | --- |
+| Prompt, project with 950 notes | 1.29 s | 0.63 s |
+| Prompt, hub with 15 projects and 1,200 notes | 1.69 s | 0.80 s |
+| Session start, same project | 1.06 s | 0.68 s |
+| Session start, hub | 1.23 s | 1.04 s |
+
+About 0.1 seconds of each is starting Python. Making the index for all 1,200 notes took 9 seconds, and 1.8 for the large project when only the program had changed.
+
+The further word lists were not reviewed by native speakers. No live client session, native Linux or macOS run is claimed for this version.
+
 ## 3.3.0
 
 The prompt hook got a new way to choose notes. It was designed on the public set of invented notes from the 3.2.0 entry and its further question sets, all in one language that is not English, and then checked on questions written afterwards.

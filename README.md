@@ -75,9 +75,9 @@ Already have history? [Import it](docs/WORKFLOWS.md#bring-your-history) or copy 
 
 ## What is tested
 
-| Part | State in 3.3.0 |
+| Part | State in 3.4.0 |
 | --- | --- |
-| Commands, hooks, update from 3.2.0 on Windows | Tested with real processes |
+| Commands, hooks, update from 3.3.0 on Windows | Tested with real processes |
 | Project sync | Tested on Windows with a disposable repository and used in one private project |
 | macOS and Linux | Supported by the code, not run natively |
 | Live sessions | A few in Claude Code on Windows. Codex and MCP clients not yet |
@@ -86,11 +86,11 @@ Measured with spoken-style questions in a language other than English:
 
 | Question | Result |
 | --- | --- |
-| Does the hook alone bring the right note, in the language of the question? | 55 of 89 unseen questions |
-| And when the notes are in English, with search words? | 55 of 81 unseen questions, 11 without them |
-| With the English lookup as well? | 69 of those 81 |
-| Does an unrelated note come when none is needed? | 6 and 10 of 80 unseen prompts |
-| How long does a prompt wait? | 1.0 second with about 100 notes, 1.8 with 930, on one busy Windows computer |
+| Does the hook alone bring the right note, in the language of the question? | 55 of 89 questions |
+| And when the notes are in English, with search words? | 43 of 80 unseen questions |
+| With the English lookup as well? | 74 of those 80 |
+| Does an unrelated note come when none is needed? | 8 of 120 unseen prompts, and 0 of 80 in eight more languages |
+| How long does a prompt wait? | 0.6 seconds with 950 notes, on one Windows computer |
 
 [Details and limits](docs/VALIDATION.md) for this and earlier releases.
 

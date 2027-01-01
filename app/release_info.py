@@ -1,7 +1,6 @@
 """Opt-in version notices. The only request is for public release metadata."""
 from datetime import date
 import json
-import urllib.request
 
 from brain import VERSION, check, publish
 
@@ -14,6 +13,7 @@ def version(value):
 
 
 def latest(timeout):
+    import urllib.request  # A tenth of a second that a session start without notices need not spend.
     url = "https://api.github.com/repos/Sezenu/sezenu-brain/releases/latest"
     with urllib.request.urlopen(url, timeout=timeout) as response:
         tag = json.loads(response.read(262144))["tag_name"].removeprefix("v")

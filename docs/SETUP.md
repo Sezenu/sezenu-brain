@@ -61,6 +61,7 @@ Sezenu Brain/
   brain.py          Memory commands
   workspace_tools.py  Import, inbox, modes, bridge and receipts
   index_store.py    Optional local SQLite index
+  word_index.py     Words of the notes, so a prompt reads only changed files
   release_info.py   Opt-in release notices
   integrations.py   Local hook runner
   agent_lookup.py   Per-turn English search and local verification

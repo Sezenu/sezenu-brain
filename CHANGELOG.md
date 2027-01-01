@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.4.0
+
+**Fewer unrelated notes**
+
+- A note now needs two words of the subject before it arrives by itself. Words that belong to any request, such as "short", "first" or "explain", no longer count as a subject, in 28 languages, and neither does an ending behind an apostrophe. A name with a number, such as `build-1228`, counts as two.
+- In a trial with 200 new messages that need no note, in nine languages, one came 8 times instead of 21. The right note still came for 43 of 80 new questions, before 44. With the English lookup it is 74, as before.
+- The language of a long message is recognized more often.
+
+**Speed**
+
+- A prompt reads only the notes that changed since the last one. In a project with 950 notes it waits 0.6 seconds instead of 1.3, and in a hub with 15 projects 0.8 instead of 1.7, on one Windows computer.
+- For this, the words of your notes are kept in `.sezenu-state/words.sqlite3`. Withheld notes leave no title and no word there. Each note is read from its file and checked again before it is shown. `forget` and a backup leave nothing of it behind. See [the word index](docs/LEXICAL.md#the-word-index).
+- A session starts faster too, 0.7 seconds instead of 1.1 in the same project.
+
 ## 3.3.0
 
 **Finding notes**

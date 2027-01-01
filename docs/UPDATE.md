@@ -30,6 +30,9 @@ Notes from before version 3.3 have no search words. The update prints how many, 
 
 The update also moves hook entries of earlier releases to the current form. See [connections from earlier releases](HOOKS.md#connections-from-earlier-releases).
 
+The update also reads your notes once for the [word index](LEXICAL.md#the-word-index), so that the first
+prompt is not slow. With a thousand notes this takes about ten seconds.
+
 If you use the optional index, run `python brain.py index` once after the update. Existing Libraries
 collections keep their old search terms until you import them again.
 

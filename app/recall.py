@@ -1060,7 +1060,7 @@ def shared_handoffs(brain, root, project, own=None):
 
     The handoff that a hub session saved in another project comes first, so the session finds its own work again.
     """
-    found = []
+    read = []
     for sibling in _peers(root, project):
         try:
             folder = brain.project_folder(root, sibling)
@@ -1070,14 +1070,19 @@ def shared_handoffs(brain, root, project, own=None):
                 newest.append(own.rsplit("/", 1)[1])
             pool = brain.notes(root, folder, include=lambda p: p.name in newest) if newest else []
             handoffs = sorted((n for n in pool if n.kind == "handoff"), key=lambda n: -n.created)
-            note = next((n for n in handoffs if _safe(n)), None)
         except (OSError, ValueError):
             continue
+        if handoffs:
+            read.append((handoffs, sibling))
+    found = []
+    # The newest first. Checking the others takes time and would change nothing.
+    for handoffs, sibling in sorted(read, key=lambda row: (all(n.source != own for n in row[0]), -row[0][0].created)):
+        if len(found) > 1 and handoffs[0].created <= sorted(row[0].created for row in found)[-2]:
+            break
         mine = next((n for n in handoffs if n.source == own and _safe(n)), None)
-        if mine:
-            found.append((mine, sibling, "This session · "))
-        elif note:
-            found.append((note, sibling, "" if note is handoffs[0] else "Not the latest · "))
+        note = mine or next((n for n in handoffs if _safe(n)), None)
+        if note:
+            found.append((note, sibling, "This session · " if mine else "" if note is handoffs[0] else "Not the latest · "))
     lines = []
     for note, sibling, older in sorted(found, key=lambda row: (row[0].source != own, -row[0].created))[:2]:
         body = _clean(_ALIASES.sub("", note.body))
