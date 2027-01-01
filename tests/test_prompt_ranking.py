@@ -49,6 +49,43 @@ class PromptRanking(unittest.TestCase):
                 self.assertEqual(self.found(query, lamp), [])
         self.assertEqual(self.found("who counts the lantern stock", lamp), ["Lantern"])
 
+    def test_ordinary_words_are_no_subject(self):
+        """Rare in these notes, because the notes are in another language. Still they say nothing about the subject."""
+        for words, chat, real in (
+            ("kurze Antwort | erste Zeile fertig | Drucker Patrone", "schreib mir eine kurze Antwort, die erste Zeile ist fertig, danach Nachbarn grüßen",
+             "welche Patrone braucht der Drucker"),
+            ("respuesta corta | primera línea lista | cartucho impresora", "dame una respuesta corta, la primera línea está lista, luego saluda al vecino",
+             "qué cartucho usa la impresora"),
+            ("réponse courte | première ligne prête | cartouche imprimante", "fais une réponse courte, la première ligne est prête, puis salue le voisin",
+             "quelle cartouche pour l'imprimante"),
+            ("krótka odpowiedź | pierwsza linia gotowa | wkład drukarki", "napisz krótką odpowiedź, pierwsza linia jest gotowa, potem pozdrów sąsiada",
+             "jaki wkład do drukarki"),
+            ("короткий ответ | первая строка готова | картридж принтера", "напиши мне короткий ответ, первая строка уже готова, потом поздравь соседа",
+             "какой картридж у принтера"),
+            ("kısa cevap | ilk satır hazır | yazıcı kartuşu", "bana kısa bir cevap yaz, ilk satır hazır, sonra komşuya selam söyle", "yazıcının kartuşu hangisiydi"),
+            ("jawaban singkat | baris pertama siap | tinta pencetak", "beri saya jawaban singkat, baris pertama sudah siap, lalu salam untuk tetangga",
+             "tinta apa untuk pencetak"),
+            ("short answer | first line ready | printer cartridge", "give me a short answer, the first line is ready, then greet the neighbor",
+             "which cartridge does the printer take"),
+        ):
+            target = note("Toner", "Third floor.\n\nAliases: " + words)
+            self.assertEqual(self.found(chat, target), [], chat)
+            self.assertEqual(self.found(real, target), ["Toner"], real)
+
+    def test_a_long_prompt_still_tells_its_language(self):
+        target = note("Kettle", "Steel kettle.\n\nAliases: bu da her şey gibi | ve bir de şu")
+        self.assertEqual(self.found("şelale fotoğrafını kırpıp köşelerini yuvarlat, gölgesi hafif kalsın, bulutların rengi solmasın, "
+                                    "ve bu çerçeve her tarafta eşit dursun, şey gibi olmasın da sırıtmasın", target), [])
+
+    def test_an_ending_behind_an_apostrophe_is_no_subject(self):
+        target = note("Ten", "Ten lamps.\n\nAliases: ten | nin")
+        self.assertEqual(self.found("Paris'ten Viyana'nin trenleri", target), [])
+        self.assertEqual(self.found("dell'orto l'ottone", note("Orto", "Ottone e orto.")), ["Orto"])
+
+    def test_one_numbered_name_is_enough(self):
+        pool = note("Main line", "The main line waits for depot-1228."), note("Crane", "The crane follows depot-1228.")
+        self.assertIn("Main line", self.found("did the crew bring depot-1228 into the main line before sunset", *pool))
+
     def test_a_newer_note_comes_along(self):
         old = note("Lantern count", "The lantern stock is counted every Monday by Ada.", 1e9)
         new = note("Lantern count moved", "The lantern stock is now counted on Thursday.", 1e9 + 9e5)

@@ -345,6 +345,9 @@ def _records(home, root, source):
         # The bytes too: an earlier build leaves the path of a decision in free space.
         if found or source.encode() in index.read_bytes():
             yield f"search index: {found} rows", unindex
+    import word_index
+    if found := word_index.held(home, source):
+        yield f"word index: {found} rows", lambda: word_index.drop(home, source)
     with continuity.ledger(home, False) as db:
         found = db.execute("SELECT count(*) FROM sessions WHERE source=?", (source,)).fetchone()[0] if db else 0
 

@@ -15,7 +15,7 @@ import unicodedata
 from uuid import uuid4
 
 
-VERSION = "3.3.0"
+VERSION = "3.4.0"
 KINDS = ("note", "decision", "preference", "choice", "handoff")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_CONTEXT_RESULTS = 20
@@ -838,6 +838,10 @@ _EMBEDDED = re.compile(r"data:[\w.+-]{1,40}/[\w.+-]{1,80}(?:;[\w=-]{1,40}){0,3};
                        r"(?<=\x60\x60\x60compressed-json\n)[A-Za-z0-9+/=\s]{64,}(?=\x60\x60\x60)")
 
 
+def without_pictures(body):
+    return _EMBEDDED.sub("[embedded data]\n", body) if "base64," in body or "compressed-json" in body else body
+
+
 class Audit:
     """Resolve links against scanned Markdown names, never against the filesystem."""
 
@@ -929,8 +933,7 @@ def notes(root, folder, audit=None, include=None):
                     path.parent.parent == root / "Projects"
                     and path.stem == path.parent.name and note.body == HUB_BODY
                 ):
-                    if "base64," in note.body or "compressed-json" in note.body:
-                        note.body = _EMBEDDED.sub("[embedded data]\n", note.body)
+                    note.body = without_pictures(note.body)
                     yield note
         except (UnicodeError, OSError):
             skip(path)

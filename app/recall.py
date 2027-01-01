@@ -767,6 +767,8 @@ def _secret_title(note):
 
 
 def _safe(note):
+    if (shown := getattr(note, "shown", None)) is not None:
+        return shown  # From the word index, without its text. The file is checked again before it is shown.
     if note.private:
         return False  # The owner marked it. Only commands run by hand show it.
     # Slashes are valid in encoded credentials. Split only the vault path
@@ -893,11 +895,11 @@ def _policy(key):
     return hashlib.blake2b(parts.encode(), key=key, digest_size=32, person=b"policy").hexdigest()
 
 
-def screened(root, project, pool, until=None):
+def screened(root, project, pool, until=None, part=False):
     """The notes that pass. Every prompt reads them all, so a pass is remembered until the note or a rule changes.
 
     Only a keyed hash of each passed note is kept, never its text. A withheld note is checked again each time.
-    Past the time in until, a note that was not checked yet stays out.
+    Past the time in until, a note that was not checked yet stays out. A part of a project leaves the other hashes alone.
     """
     import automation
     import owner
@@ -941,24 +943,32 @@ def screened(root, project, pool, until=None):
             due = time.monotonic() + 3
     if not passed <= known:
         # A helper reads fewer notes than a prompt. Drop old hashes only when they pile up.
-        save(passed | known if len(known) <= 2 * len(passed) + 200 else passed)
+        save(passed | known if part or len(known) <= 2 * len(passed) + 200 else passed)
     return result
 
 
-def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None, owner=False, until=None):
+def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None, owner=False, until=None, index=None):
+    """The current notes of a project that may be shown. From an index they come without their text."""
     folder = brain.project_folder(root, project)
     pool = []
-    for note in brain.notes(root, folder) if folder.is_dir() else ():
-        if until is not None and time.monotonic() > until:
-            return []  # Half a project could bring back a note that the other half replaces.
-        pool.append(note)
+    if index:
+        # A start has little time and shows few notes. It leaves a new index to the first prompt.
+        most = None if history else index.BATCH
+        pool = index.notes(folder, project, until, most)
+        if pool is None:
+            return []
+    else:
+        for note in brain.notes(root, folder) if folder.is_dir() else ():
+            if until is not None and time.monotonic() > until:
+                return []  # Half a project could bring back a note that the other half replaces.
+            pool.append(note)
     if owner:
-        pool.extend(brain.owner_notes(root))
+        pool.extend(index.notes(root / "Owner", project, None, most) if index else brain.owner_notes(root))
     pool = brain.current_notes(sorted(pool, key=lambda n: -n.created))
     active = {n.source for n in brain.tasks(pool) if n.status == "open"}
     pool = [n for n in pool if n.kind != "completion" and (n.kind != "task" or n.source in active)]
     if history:
-        return screened(root, project, pool, until)
+        return [n for n in pool if n.shown] if index else screened(root, project, pool, until)
     handoffs = [n for n in pool if n.kind == "handoff"]
     # A withheld handoff must not hide the ones before it. Say that a newer one exists.
     shown = next((n for n in handoffs if _safe(n)), None)
@@ -971,7 +981,7 @@ def eligible_notes(brain, root, project, *, history=False, own=None, wanted=None
         # After compaction a session continues its own work, not the newest work of another one.
         result[0] = replace(result[0], title="Another session · " + shown.title)
         result.insert(0, replace(mine, title="This session · " + mine.title))
-    return result
+    return [note for note in map(index.load, result) if note] if index else result
 
 
 def _peers(root, project, kind="siblings"):
@@ -982,7 +992,7 @@ def _peers(root, project, kind="siblings"):
     return getattr(workspaces, kind)(root.parent, project)
 
 
-def _others(brain, root, names, seconds):
+def _others(brain, root, names, seconds, index=None):
     """Notes of other projects. Replacements, tasks and screening are settled inside each one.
 
     Large projects must not use up the time of a hook. What is not read in time stays out, and the next call gets further.
@@ -1000,36 +1010,39 @@ def _others(brain, root, names, seconds):
         try:
             # The line that names a replaced note is for its own project.
             found.extend(replace(n, body=_REPLACES.sub("", n.body))
-                         for n in eligible_notes(brain, root, name, history=True, until=until))
+                         for n in eligible_notes(brain, root, name, history=True, until=until, index=index))
         except (OSError, ValueError):
             pass  # One unreadable project must not hide the others.
     return found
 
 
-def shared_notes(brain, root, project, seconds=8, source=None):
+def shared_notes(brain, root, project, seconds=8, source=None, index=None):
     """Notes of the projects in the same group and of those that a hub reads. A known source needs only its own project."""
     names = _peers(root, project)
     if source is not None:
         names = [name for name in names if source.startswith(f"Projects/{name}/")]
-    return _others(brain, root, names, seconds)
+    return _others(brain, root, names, seconds, index)
 
 
-def _answer(pool, query, root):
+def _answer(pool, query, root, index=None):
     """The few notes of one pool that are unlikely to match by chance, and what else is known about them."""
     import evidence
     import lexical
     said = lexical.query_terms(query)
-    rows = [row for row in lexical.answer(pool, query, root=root) if not evidence.spoken(row[1], said)]
+    shelf = index.shelf(pool) if index else None
+    rows = [row for row in lexical.answer(pool, query, root=root, shelf=shelf) if not evidence.spoken(row[1], said)]
+    if shelf:
+        query, pool = lexical.dated(query, pool, shelf.years), shelf.filled(rows)
     # Of the older selection only its warning of two opposite decisions is used.
     return rows, dict(evidence.select(pool, query, rows)[1], calibrated=True)
 
 
-def alongside(own, others, query, root, info):
+def alongside(own, others, query, root, info, index=None):
     """Add the group's best matches to this project's own. Ranked apart, they cannot hide one of its notes."""
     import evidence
     import retrieval
     if info.get("calibrated"):
-        theirs, more = _answer(others, query, root)
+        theirs, more = _answer(others, query, root, index)
     else:
         found = [row[:3] for row in retrieval.search(others, query, root=root, strict=True, limit=12)]
         theirs, more = evidence.select(others, query, found)
@@ -1121,37 +1134,58 @@ def elsewhere(brain, root, project, query, best=0, seen=(), seconds=8):
     return found
 
 
+def _indexed(root, step):
+    """Run a step with the word index. Without it the step reads the notes, which only takes longer."""
+    import sqlite3
+    try:
+        import word_index
+        with word_index.opened(root.parent, root) as index:
+            return step(index)
+    except (ImportError, OSError, ValueError, sqlite3.Error):
+        return step(None)
+
+
 def _records(brain, root, project, event, query, focus, translator, excerpts, snapshot, stats, own=None):
-    pool = eligible_notes(brain, root, project, history=bool(query), own=own, wanted=None if query else set(focus),
-                          owner=event == "UserPromptSubmit")
+    def gather(index):
+        pool = eligible_notes(brain, root, project, history=bool(query), own=own, wanted=None if query else set(focus),
+                              owner=event == "UserPromptSubmit", index=index)
+        if query:
+            try:
+                pool.extend(brain.library_notes(root, project, query))
+            except (OSError, ValueError):
+                pass
+        others = shared_notes(brain, root, project, 2, index=index) if query and event == "UserPromptSubmit" else []
+        if not calibrated:
+            return pool, others, [], {}
+        ranked, info = _answer(pool, query, root, index)
+        if others:
+            ranked, info = alongside(ranked, others, query, root, info, index)
+        return pool, others, ranked, info
+    calibrated = False
     if query:
-        try:
-            pool.extend(brain.library_notes(root, project, query))
-        except (OSError,ValueError):
-            pass
-    others = shared_notes(brain, root, project, 2) if query and event == "UserPromptSubmit" else []
+        import lexical
+        calibrated = (stats is not None and event == "UserPromptSubmit" and translator is None and len(query) <= 1500
+                      and not lexical.identifiers(query))
+    pool, others, ranked, info = gather(None) if query and not calibrated else _indexed(root, gather)
     if snapshot is not None:
         for n in pool + others:
-            snapshot.update(json.dumps([n.source, n.title, n.body, n.kind], ensure_ascii=False).encode())
+            state = [n.source, n.stamp] if hasattr(n, "stamp") else [n.source, n.title, n.body, n.kind]
+            snapshot.update(json.dumps(state, ensure_ascii=False).encode())
     startup = event == "SessionStart"
     if query:
         import retrieval
         if stats is not None and not pool and not others:
             from vault_library import mounts
             stats["empty"] = not mounts(root.parent, project)
-        import lexical
-        calibrated = (stats is not None and event == "UserPromptSubmit" and translator is None and len(query) <= 1500
-                      and not lexical.identifiers(query))
         matches = [] if calibrated else retrieval.search(pool, query, root=root, strict=True,
                                                          limit=2 if event == "SubagentStart" else 12, translator=translator)
-        ranked, info = [item[:3] for item in matches], {}
-        if calibrated:
-            ranked, info = _answer(pool, query, root)
-        elif stats is not None and event == "UserPromptSubmit":
-            import evidence
-            ranked, info = evidence.select(pool, query, ranked)
-        if others:
-            ranked, info = alongside(ranked, others, query, root, info)
+        if not calibrated:
+            ranked = [item[:3] for item in matches]
+            if stats is not None and event == "UserPromptSubmit":
+                import evidence
+                ranked, info = evidence.select(pool, query, ranked)
+            if others:
+                ranked, info = alongside(ranked, others, query, root, info)
         if stats is not None and event == "UserPromptSubmit":
             stats.update(info, original=sum("Original" in m[3] for m in matches),
                          translated=sum("English" in m[3] for m in matches),

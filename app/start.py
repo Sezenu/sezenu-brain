@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import stat
+import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -54,6 +55,7 @@ ENGINE = Path(__file__).with_name("brain.py")
 PRIOR_INSTRUCTIONS = {"fbd2fadb81e49700e65b4ec1c6ba1ed9048f7c207639520b068d462bcd360a8b", "5af2eed9cf12876b0c35ca12096a0c87c3764266680f03225e157a47e2b99920", "85b579b28476c3e3d017abd50bbfc1278e77650f2efff6ded2210a77ae89dcef", "74f0a23798ba7141616fe96ccfc4daf260f6a00e25f07222328b2424ba64357d",
                       "604b087f43f7ae0203264cf32918ce276346d0b1c02498de09554a49a393b8be", "558df489ed45f358b1e320f00cafbb4efd2abdbde6107f9cac5769c05cc5a24d"}
 PREVIOUS_ENGINES = {
+    "3d051af08ac55b418435d6fe4edda878330bbc48e0f55844d4df578192289b78",  # 3.3.0
     "4d479d82a1e78865c21027a5269eee49785ac65e0054d1adbfebac344007e0e1",  # 3.2.0
     "073eb624fc279bbcfa52bfa11424654dafcaf5d69654dce3cfe7a1cf0bd5fb3d",  # 3.1.0
     "d26e28df660d6697b3546d04cde192e09fcf586677585410e77d4223aa048a69",  # 3.0.0
@@ -163,12 +165,18 @@ def backup_roots(root):
                                 if check(root / n).exists()))
 
 
+# The word index is made again from the notes. A copy of it would only keep words of notes that were removed since.
+REBUILT = tuple(".sezenu-state/words.sqlite3" + end for end in ("", "-journal"))
+
+
 def inventory(root, *, only=None, skip=None):
     # Only inspect names from the local filesystem. Never interpret manifest paths.
     result = {}
 
     def visit(item):
         name = item.relative_to(root).as_posix()
+        if name in REBUILT:
+            return
         if plain(item):
             result[name] = None
             for child in item.iterdir():
@@ -217,6 +225,8 @@ def backup(source, destination, *, compatibility=None):
                 if (origin / state).exists():
                     first = inventory(origin, only=state)
                     copy_item(origin / state, saved / state)
+                    for name in REBUILT:
+                        (saved / name).unlink(missing_ok=True)
                     if inventory(saved, only=state) != first:
                         raise OSError("Local state changed.")
                 break
@@ -353,7 +363,17 @@ def update(target):
     migrate(target)
     from clients import codex_review
     codex_review()
+    _index_notes(target)
     _old_notes(target / "Brain")
+
+
+def _index_notes(target):
+    """Read the notes of every project once with the installed files, so that the first prompt does not have to."""
+    try:
+        subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", str(target / "word_index.py")], timeout=300,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        pass  # The prompts do it, one project at a time.
 
 
 def _old_notes(root):
