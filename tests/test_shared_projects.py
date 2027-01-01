@@ -17,6 +17,7 @@ import integrations
 import owner
 import recall
 import start
+import worklog
 import workspaces
 
 PLANTED = ("Vault orchard", "Cellar orchard", "violet-meadow-7788", "Hidden meadow plan")
@@ -202,6 +203,87 @@ class Shared(unittest.TestCase):
         self.assertEqual(len(mine(alone)), 3)
         self.assertEqual(mine(text), mine(alone))  # Its own notes stay, in the same order.
         self.assertIn("From shop-jobs", self.cli("known", "--project", "shop-api"))
+
+    def hub(self, *names):
+        flags = [part for name in names or ("all",) for part in ("--reads", name)]
+        return json.loads(self.cli("workspace", "set", "--project", "shop-api", *flags, "--approve"))
+
+    def register(self, *projects):
+        for project in projects or ("shop-web", "ledger"):
+            self.cli("workspace", "set", "--project", project, "--kind", "software")
+
+    def test_a_hub_reads_the_others_and_they_do_not_read_it(self):
+        self.register()
+        self.assertIn("--approve", self.cli("workspace", "set", "--project", "shop-api", "--reads", "all", ok=False))
+        self.assertIn("Not a registered", self.cli("workspace", "set", "--project", "shop-api", "--reads", "nowhere",
+                                                   "--approve", ok=False))
+        self.assertEqual(self.hub("ledger")["reads_now"], ["ledger"])
+        self.assertNotIn("Checkout retry", self.build())
+        self.assertEqual(self.hub()["reads_now"], ["ledger", "shop-web"])
+        source = "Projects/shop-web/Checkout retry.md"
+        texts = (self.hook(prompt="Where does the harbor checkout retry the lantern payment?"),
+                 self.lookup("harbor checkout lantern payment retry", session="other"),
+                 self.cli("recall-detail", "--project", "shop-api", "--source", source),
+                 self.cli("search", "lantern payment", "--project", "shop-api", "--json", "--include-private"))
+        for text in texts:
+            self.assertIn(source, text)
+            self.clean(text)
+        self.cli("recall-detail", "--project", "shop-api", "--source", "Projects/shop-web/Vault orchard.md", ok=False)
+        for other in ("shop-web", "ledger"):
+            self.assertEqual(workspaces.siblings(self.home, other), [])
+        self.assertNotIn("Server port", self.cli("search", "harbor server", "--project", "shop-web"))
+        self.cli("recall-detail", "--project", "shop-web", "--source", "Projects/shop-api/Server port.md", ok=False)
+        self.assertIn("Reads the notes of: ledger, shop-web", self.cli("known", "--project", "shop-api"))
+        for status in ("paused", "archived"):
+            self.cli("workspace", "set", "--project", "shop-web", "--status", status)
+            self.assertEqual(workspaces.siblings(self.home, "shop-api"), ["ledger"])
+        self.cli("workspace", "set", "--project", "shop-api", "--reads", "none")
+        self.assertEqual(workspaces.siblings(self.home, "shop-api"), [])
+
+    def test_thanks_read_no_project(self):
+        self.note("shop-api", "Looks", "The lantern looks good and thanks are due.")
+        args = Namespace(client="codex", lexical=False, root=self.target)
+        with patch.object(integrations, "HERE", self.home), redirect_stdout(StringIO()) as out, patch.object(
+                recall, "build", wraps=recall.build) as build:
+            integrations.handle(args, {"prompt": "thanks, looks good"}, "UserPromptSubmit", self.target, "shop-api",
+                                "balanced", "a" * 24, "codex")
+        build.assert_not_called()
+        self.assertEqual(out.getvalue(), "")
+
+    def test_a_hub_saves_in_the_project_that_a_note_is_about(self):
+        self.register()
+        self.hub()
+        start = self.hook("SessionStart", session="desk")
+        self.assertIn("It also reads: ledger, shop-web", start)
+        work = re.search(r"--work-id ([0-9a-f]{24})", start)[1]
+        said = "always round lantern invoices to even numbers"
+        self.hook(prompt="No, " + said, session="desk")
+        saved = self.cli("choice", "--situation", "Invoices", "--proposed", "Round up", "--chosen", "Round to even",
+                         "--quote", said, "--project", "ledger", "--work-id", work)
+        self.assertIn("Projects/ledger/", saved)
+        self.assertNotIn("not in a prompt", saved)
+        self.cli("handoff", "--project", "ledger", "--done", "Rounded the lantern invoices.", "--next", "Print them",
+                 "--work-id", work)
+        again = self.hook("SessionStart", session="desk", source="compact")
+        self.assertIn("This session · ", again)
+        self.assertIn("Rounded the lantern invoices.", again)
+        # A session of an ordinary project still cannot save elsewhere.
+        other = worklog.session("shop-web", "codex", "desk")
+        for target in ("ledger", "shop-api"):
+            self.assertIn("work ID", self.cli("handoff", "--project", target, "--done", "A", "--next", "B",
+                                              "--work-id", other, ok=False))
+
+    def test_a_large_project_does_not_keep_the_small_ones_out(self):
+        self.register()
+        self.hub()
+        for at in range(6):
+            self.note("ledger", f"Row {at}", "Filler.")
+        order = []
+        with patch.object(recall, "eligible_notes", side_effect=lambda b, r, name, **_: order.append(name) or []):
+            recall.shared_notes(brain, self.root, "shop-api")
+            self.assertEqual(order, ["shop-web", "ledger"])
+            recall.shared_notes(brain, self.root, "shop-api", source="Projects/ledger/Row 1.md")
+        self.assertEqual(order[2:], ["ledger"])
 
     def test_lookup_points_once_by_path_only(self):
         query = "lantern invoice rounding"

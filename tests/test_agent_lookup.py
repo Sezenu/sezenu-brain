@@ -263,6 +263,13 @@ class AgentSearch(unittest.TestCase):
         for text in ("why did we push the release", "commit message convention", "push notifications", "commit and push?"):
             self.assertFalse(agent_lookup.routine(text), text)
 
+    def test_thanks_and_praise_need_no_note(self):
+        for text in ("thanks, looks good", "LGTM, commit and push", "Teşekkürler, iyi görünüyor", "Danke, sieht gut aus!",
+                     "Merci, c'est bon", "看起来不错，谢谢", "выглядит хорошо, спасибо"):
+            self.assertTrue(agent_lookup.routine(text), text)
+        for text in ("looks good but the port is wrong", "great, now the printer setup", "cool roof plan"):
+            self.assertFalse(agent_lookup.routine(text), text)
+
     def test_a_continued_turn_ends_the_way_the_client_shows_it(self):
         for client, words in (("codex", "complete answer"), ("claude", "do not repeat it")):
             self.assertIn(words, agent_lookup.retry_reason(self.home, "Atlas", dict(ticket="a" * 24, client=client)))

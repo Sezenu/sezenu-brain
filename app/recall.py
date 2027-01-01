@@ -988,7 +988,14 @@ def _others(brain, root, names, seconds):
     """
     until = time.monotonic() + seconds
     found = []
-    for name in names:
+
+    def size(name):
+        try:
+            return len(os.listdir(brain.project_folder(root, name)))
+        except (OSError, ValueError):
+            return 0
+    # The smallest first, so that one large project cannot keep all others out.
+    for name in sorted(names, key=size) if len(names) > 1 else names:
         try:
             # The line that names a replaced note is for its own project.
             found.extend(replace(n, body=_REPLACES.sub("", n.body))
@@ -998,9 +1005,12 @@ def _others(brain, root, names, seconds):
     return found
 
 
-def shared_notes(brain, root, project, seconds=8):
-    """Notes of the projects in the same group."""
-    return _others(brain, root, _peers(root, project), seconds)
+def shared_notes(brain, root, project, seconds=8, source=None):
+    """Notes of the projects in the same group and of those that a hub reads. A known source needs only its own project."""
+    names = _peers(root, project)
+    if source is not None:
+        names = [name for name in names if source.startswith(f"Projects/{name}/")]
+    return _others(brain, root, names, seconds)
 
 
 def alongside(own, others, query, root, info):
@@ -1018,23 +1028,31 @@ def alongside(own, others, query, root, info):
     return [row for pair in pairs for row in pair if row], {**info, "strong": lead or info.get("strong", False)}
 
 
-def shared_handoffs(brain, root, project):
-    """Start lines: the newest safe handoff of up to two projects of the group, shortened."""
+def shared_handoffs(brain, root, project, own=None):
+    """Start lines: the newest safe handoff of up to two projects of the group, shortened.
+
+    The handoff that a hub session saved in another project comes first, so the session finds its own work again.
+    """
     found = []
     for sibling in _peers(root, project):
         try:
             folder = brain.project_folder(root, sibling)
             # Saved handoffs carry their time in the name. A start has no time to read whole projects.
             newest = sorted((p.name for p in folder.glob("Handoff *.md")), reverse=True)[:5]
+            if own and own.startswith(f"Projects/{sibling}/"):
+                newest.append(own.rsplit("/", 1)[1])
             pool = brain.notes(root, folder, include=lambda p: p.name in newest) if newest else []
             handoffs = sorted((n for n in pool if n.kind == "handoff"), key=lambda n: -n.created)
             note = next((n for n in handoffs if _safe(n)), None)
         except (OSError, ValueError):
             continue
-        if note:
+        mine = next((n for n in handoffs if n.source == own and _safe(n)), None)
+        if mine:
+            found.append((mine, sibling, "This session · "))
+        elif note:
             found.append((note, sibling, "" if note is handoffs[0] else "Not the latest · "))
     lines = []
-    for note, sibling, older in sorted(found, key=lambda row: -row[0].created)[:2]:
+    for note, sibling, older in sorted(found, key=lambda row: (row[0].source != own, -row[0].created))[:2]:
         body = _clean(note.body)
         body = brain.unclaimed(note, body if len(body) <= 300 else body[:145] + " … " + body[-145:])
         label = brain.unclaimed(note, _clean(f"From {sibling} · {older}{note.title}"))[:70]

@@ -171,6 +171,19 @@ def validate(project, work):
         raise ValueError("Use the work ID from the current project session.")
 
 
+def holder(home, project, work):
+    """The project whose session this work ID belongs to: this one, or a hub that reads it."""
+    try:
+        validate(project, work)
+        return project
+    except ValueError:
+        import workspaces
+        for hub in workspaces.hubs(home, project):
+            if re.fullmatch("[0-9a-f]{24}", work) and work.startswith(automation.key(hub)[:8]):
+                return hub
+        raise
+
+
 def toggle(path, enabled):
     if enabled:
         path.parent.mkdir(exist_ok=True, mode=0o700)

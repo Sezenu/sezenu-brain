@@ -274,6 +274,16 @@ def startup(root, vault, project, work, parallel, reminders, limit):
            + " --work-id " + work)
     if len("\n".join([*lines, ask]).encode()) <= limit:
         lines.insert(1, ask)
+    try:
+        import workspaces
+        read = workspaces.reads(HERE, project)
+    except (ImportError, ValueError, OSError):
+        read = []
+    if read:
+        hub = (f"This is a hub. It also reads: {', '.join(read)}. Save each note in the project that it is about, with "
+               f"--project=NAME and the same --work-id. Use {json.dumps(project, ensure_ascii=False)} only for the rest.")
+        if len("\n".join([*lines, hub]).encode()) <= limit:
+            lines.insert(1, hub)
     return lines
 
 
@@ -428,9 +438,11 @@ def handle(args, payload, event, root, project, mode, work, client):
         focus = automation.read(worklog.marker(HERE, work, "focus"), [])
     snapshot = hashlib.sha256() if key == "prompt" and mode == "balanced" else None
     stats = {} if key == "prompt" and args.client else None
-    text = recall.build(brain, project, event, payload, budget=allowance,
-                        hint=hint, workspace=HERE, focus=focus, snapshot=snapshot, stats=stats,
-                        translator=None if args.lexical or key != "prompt" else settings.get("translator"))
+    # "Thanks, looks good" has no topic. Any note would be there by chance, and reading them all takes time.
+    text = "" if key == "prompt" and agent_lookup.routine(prompt) else recall.build(
+        brain, project, event, payload, budget=allowance,
+        hint=hint, workspace=HERE, focus=focus, snapshot=snapshot, stats=stats,
+        translator=None if args.lexical or key != "prompt" else settings.get("translator"))
     if key == "prompt" and args.client and not payload.get("agent_id"):
         found = bool(text)
         try:
@@ -548,7 +560,7 @@ def open_session(args, payload, root, project, work, client, mode, vault, settin
     def ready():
         READY[:] = [recall.fit("\n".join([*prefix, notes] if notes else prefix), min(budget, START_LIMIT // 3))]
     ready()  # This project's notes are safe before another project is read.
-    shared = [] if child else recall.shared_handoffs(brain, vault, project)
+    shared = [] if child else recall.shared_handoffs(brain, vault, project, own)
     extra = len("\n".join(shared).encode()) + 1
     # Without room under the client's limit the handoffs of the group stay out.
     if shared and used + len(notes.encode()) + extra <= START_LIMIT - 600:

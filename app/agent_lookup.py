@@ -203,6 +203,13 @@ ja|okej|gärna|tack|fortsätt|börja|gör det|kör på|bra|fint|toppen|snälla
 tamam|evet|olur|devam|devam et|başla|yap|hadi|teşekkürler|süper
 так|добре|згоден|дякую|продовжуй|починай|зроби|давай|чудово|супер|будь ласка
 vâng|được|đồng ý|cảm ơn|tiếp tục|bắt đầu|làm đi|tốt|tuyệt|làm ơn
+yes|sure|thanks|thank you|thanks a lot|lgtm|looks good|looks great|sounds good|that works|great|nice|cool|perfect|awesome|well done|good job|great work|nice work
+gracias|muchas gracias|se ve bien|tiene buena pinta|genial|perfecto|buen trabajo|merci|merci beaucoup|ça a l'air bien|c'est bon|génial|parfait|bon travail
+danke|vielen dank|sieht gut aus|super|perfekt|gute arbeit|obrigado|obrigada|parece bom|ficou bom|ótimo|perfeito|sembra buono|va benissimo|ottimo lavoro
+ziet er goed uit|goed gedaan|ser bra ut|bra jobbat|ser godt ud|ser bra ut|näyttää hyvältä|wygląda dobrze|dobra robota|vypadá to dobře|jól néz ki|arată bine
+iyi görünüyor|güzel görünüyor|harika|eline sağlık|teşekkür ederim|çok teşekkürler|çok iyi|çok güzel|kelihatannya bagus|terlihat bagus|trông ổn|mukhang maayos|salamat|inaonekana vizuri|asante
+выглядит хорошо|большое спасибо|хорошая работа|виглядає добре|изглежда добре|φαίνεται καλό|يبدو جيدا|שיחק אותה|נראה טוב|अच्छा लग रहा है|ดูดี
+看起来不错|很好|谢谢|好的|いい感じです|いいね|ありがとう|ありがとうございます|좋아 보여요|잘했어요
 """
 _APPROVAL = re.compile(
     r"[\s,.!…،、，。]*(?:(?:ok|okay|" + "|".join(sorted(
@@ -600,7 +607,7 @@ def detail(root, args):
     if args.offset < 0:
         raise ValueError("Invalid offset.")
     pool = recall.eligible_notes(brain, root, args.project, history=True, owner=True)
-    pool.extend(recall.shared_notes(brain, root, args.project))
+    pool.extend(recall.shared_notes(brain, root, args.project, source=args.source))
     if args.source.startswith("Library/"):
         pool.extend(brain.library_notes(root,args.project,source=args.source))
     for note in pool:

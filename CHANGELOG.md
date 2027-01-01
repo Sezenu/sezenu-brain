@@ -8,8 +8,12 @@
 - After a weak match in another language the hook also brings the newest related note, so a decision that changed no longer arrives alone in its old form.
 - A weak match on one or two words that only the text of a note shares brings no note. The hook just asks your assistant for the English lookup.
 - "3 December", in about 25 languages, finds the note dated 2026-12-03. "Lab 4" prefers Lab 4 over Lab 5.
-- Messages such as "commit and push" ask for no lookup, in several languages.
+- Messages such as "commit and push" or "thanks, looks good" bring no note, ask for no lookup and do not wait for a search, in many languages.
 - The wait at each prompt is shorter in a large project: 1.53 instead of 1.77 seconds with 930 notes on one busy Windows computer. Nothing new is stored on disk for it.
+
+**Projects**
+
+- A hub: one folder whose sessions read the notes of the projects you name, or of all, and save each note in the project it is about. The others do not see the hub or each other through it. Off until you approve it with `workspace set --reads`.
 
 **Privacy**
 

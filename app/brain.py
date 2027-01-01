@@ -188,7 +188,7 @@ def save(root, args):
         import worklog
         if not args.project:
             raise ValueError("A work ID requires a project.")
-        worklog.validate(args.project, work)
+        holder = worklog.holder(root.parent, args.project, work)
         if root.resolve() != Path(__file__).resolve().parent / "Brain" or worklog.muted(root.parent, work):
             raise ValueError("Use an active installation with memory enabled.")
     chain = re.match(r"(?:Supersedes: \[\[[^\]\n]*\]\]\n+)+", body)
@@ -255,7 +255,7 @@ def save(root, args):
             # The note is on disk. A busy ledger must not make the caller save it twice.
             for last in (False, True):
                 try:
-                    worklog.acknowledge(root, args.project, work, result["source"])
+                    worklog.acknowledge(root, holder, work, result["source"])
                     break
                 except (OSError, ValueError, sqlite3.Error) as error:
                     if last:

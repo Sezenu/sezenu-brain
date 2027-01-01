@@ -36,6 +36,20 @@ python brain.py workspace set --project shop-web --no-group
 
 Projects of one group, at most eight besides your own, share their notes in prompt recall, lookups, `recall-detail` and `search --project`. Your own project's matches are ranked apart, so a note of the group stands beside them and never replaces the best one. A session start adds the newest handoff of up to two of the projects, marked `From shop-web`. Replaced notes, closed tasks and private notes stay out as before. Not shared are their mounted libraries, their other notes at a session start, helper starts and anything through MCP. Both projects must be active. A prompt spends at most about two seconds on the group, so a very large project may join only after a few prompts. `workspace show` lists `shares_with`.
 
+## Work on all projects from one folder
+
+If you open one folder and work on several projects from there, make its project a hub.
+
+```sh
+python brain.py workspace set --project desk --reads shop-api --reads shop-web --approve
+python brain.py workspace set --project desk --reads all --approve
+python brain.py workspace set --project desk --reads none
+```
+
+A hub reads the notes of those projects in prompt recall, lookups, `recall-detail` and `search --project`, and the newest handoffs of up to two of them at a session start. `all` includes projects that you register later. It works one way: the other projects see neither the hub's notes nor each other's through it. Private, withheld and replaced notes stay out, and paused or archived projects are not read. The session is told which projects it reads and to save each note in the project that it is about, with the same work ID. Your assistant's provider receives what the hub delivers, so leave out a project whose notes should not reach it. A prompt spends at most about two seconds on the other projects, the smallest first.
+
+## Let other projects see titles
+
 A project can also let other projects learn that it holds an answer. This is off until you approve it on the project that owns the notes.
 
 ```sh

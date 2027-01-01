@@ -51,13 +51,29 @@ def _rows(home, project):
 
 
 def siblings(home, project):
-    """The other projects of this project's group. Both sides must be active."""
+    """The projects whose notes this one reads: its group, and what a hub was told to read. Both sides must be active."""
     own, others = _rows(home, project)
     group = own.get("group")
-    if not isinstance(group, str) or own.get("status", "active") != "active":
+    if own.get("status", "active") != "active":
         return []
-    return sorted((v["project"] for v in others if str(v.get("group", "")).casefold() == group.casefold()),
-                  key=str.casefold)[:8]
+    shared = sorted((v["project"] for v in others if isinstance(group, str)
+                     and str(v.get("group", "")).casefold() == group.casefold()), key=str.casefold)[:8]
+    return shared + [name for name in reads(home, project) if name not in shared]
+
+
+def reads(home, project):
+    """The projects that a hub reads. It works one way: they see neither the hub nor each other through it."""
+    own, others = _rows(home, project)
+    wanted = own.get("reads")
+    if not isinstance(wanted, list) or own.get("status", "active") != "active":
+        return []
+    names = {str(name).casefold() for name in wanted}
+    return sorted((v["project"] for v in others if "*" in names or v["project"].casefold() in names), key=str.casefold)[:64]
+
+
+def hubs(home, project):
+    """The hubs that read this project and may save a session's notes in it."""
+    return [v["project"] for v in _rows(home, project)[1] if project in reads(home, v["project"])]
 
 
 def open_titles(home, project):
@@ -109,6 +125,8 @@ def register(commands):
     group=p.add_mutually_exclusive_group()
     group.add_argument("--group",type=_name,help="Share notes with the other projects of this group.")
     group.add_argument("--no-group",action="store_true")
+    p.add_argument("--reads",action="append",metavar="PROJECT",
+                   help="Make this project a hub that reads another project. Repeat it, or use all or none.")
     p.add_argument("--titles",choices=("shared","hidden"),help="Whether other projects may learn the titles of these notes.")
     p.add_argument("--library",type=_name)
     p.add_argument("--path",help="Explicit relative folder in the snapshot, or . for the entire collection.")
@@ -154,6 +172,17 @@ def run(root,args):
             row["group"]=args.group
         if args.no_group:
             row.pop("group",None)
+        if args.reads:
+            wanted=[name.strip() for name in args.reads]
+            if wanted==["none"]:
+                row.pop("reads",None)
+            else:
+                if not args.approve:
+                    raise ValueError("Review which projects this hub will read before passing --approve.")
+                known={v["project"].casefold():v["project"] for v in registry.values() if v.get("project")!=project}
+                if unknown:=[name for name in wanted if name!="all" and name.casefold() not in known]:
+                    raise ValueError("Not a registered project: "+", ".join(unknown))
+                row["reads"]=["*"] if "all" in wanted else sorted({known[name.casefold()] for name in wanted},key=str.casefold)
         if args.titles=="shared":
             if not args.approve:
                 raise ValueError("Review which titles other projects may see before passing --approve.")
@@ -190,7 +219,9 @@ def run(root,args):
         automation.write(storage,registry)
     result=dict(row,folders=[str(r) for r in roots(home,project)])
     if "group" in row:
-        result["shares_with"]=siblings(home,project)
+        result["shares_with"]=[name for name in siblings(home,project) if name not in reads(home,project)]
+    if "reads" in row:
+        result["reads_now"]=reads(home,project)
     if enabled(home,project):
         result["catalog"]=catalog(home,project)
     print(json.dumps(result,indent=2))
