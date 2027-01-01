@@ -24,16 +24,12 @@ After setup, hooks deliver the notes and ask your agent to save. You work as usu
 
 ![One brain, every repo you link. A lever is thrown and three repositories light up. Each shows a note of its own, and all three show the same rule: lowercase names with hyphens. No files are added to the repositories.](assets/repos.webp)
 
-- **Continues where you stopped.** A new session opens with the last handoff, open tasks and current decisions of that project. After compaction a session gets its own handoff back.
-- **Learns from your corrections.** When you say no and pick something else, the agent is asked to save what it proposed, what you chose and the words you typed.
-- **Knows you in every project.** Facts about you live in `Brain/Owner/` and open each session. Everything else stays in its project unless you share it.
-- **One brain for all your repositories.** Link each folder once and put the hooks into Claude Code or Codex instead of into the project. A session in any linked repository opens with that repository's notes and with what you saved about yourself. No file is added to the repository, and a folder you did not link gets nothing. [Set it up](docs/AUTOMATION.md#connect-many-repositories-without-adding-project-files).
-- **Shares between repositories when you say so.** Put the api, web and app of one product in a [group](docs/WORKSPACES.md#share-notes-between-projects) and they read each other's notes. Any project can also let others see its note titles, so an agent learns where the answer is without reading it. Both are off by default.
-- **Works on everything from one folder.** Make one project a [hub](docs/WORKSPACES.md#work-on-all-projects-from-one-folder) and a session there reads the notes of the projects you choose, and saves each note where it belongs. The others stay apart. Off by default.
-- **Moves between your machines when you say so.** [Project sync](docs/PROJECT-SYNC.md) carries the screened notes of one project through a private GitHub repository of yours. New and off by default. Everyone who can read that repository can read the notes, and Git history keeps what was shared.
-- **Says who said it.** `quotes the owner` means that the quoted words, in that order, are in a prompt you typed in that session, or that you marked your own file in `Brain/Owner/` with `Said: owner`. The agent writes the rest of its note. An agent's summary never replaces a note that quotes you.
-- **Finds notes the way you ask.** A long, chatty message or text typed without accents can still find its note. So can a word with another ending, in many languages. Everyday words of 28 languages count little. "3 December" finds that day's handoff. When a decision has changed, the later note comes along. Your agent gives each note a few [search words](docs/LEXICAL.md#add-aliases-to-one-note) in your language, so a question in one language finds a note in another. If the first search finds nothing or only a weak match, the hook asks your agent for an English lookup. The agent skips it when a message needs nothing from earlier work. No extra model is needed.
-- **Belongs to you.** Plain Markdown files, readable in any editor or in [Obsidian](docs/OBSIDIAN.md). Change agents and keep the memory.
+- **Continues where you stopped.** A new session opens with the last handoff, open tasks and current decisions of its project.
+- **Learns from your corrections.** Say no and pick something else, and the agent is asked to save your choice [in your own words](SECURITY.md#who-said-a-note). Its own summary never replaces them.
+- **One brain for all your repositories.** [Link each folder once](docs/AUTOMATION.md#connect-many-repositories-without-adding-project-files). A session opens with that repository's notes and what you saved about yourself. A folder you did not link gets nothing.
+- **Keeps projects apart until you say so.** Let related projects [share notes](docs/WORKSPACES.md#share-notes-between-projects), or make one folder a [hub](docs/WORKSPACES.md#work-on-all-projects-from-one-folder) that works on all of them. Both are off by default.
+- **Finds notes the way you ask.** Long messages, missing accents and other word endings can still find the note. Your agent adds [search words](docs/LEXICAL.md#add-aliases-to-one-note) in your language, and looks again in English when the first search is weak.
+- **Belongs to you.** Plain Markdown, readable in any editor or in [Obsidian](docs/OBSIDIAN.md). Optional [project sync](docs/PROJECT-SYNC.md) goes through a private GitHub repository of yours.
 
 <img src="assets/correction.webp" width="410" alt="In the project Atlas somebody corrects OfflineBanner.tsx: “no, always use lowercase names with hyphens”. A new session in another project, Newsletter, names its file signup-form.tsx from the start."> <img src="assets/changed.webp" width="410" alt="The note “Update timetables at every station” takes the place of “Update timetables once a day”. The old note is kept.">
 
@@ -59,10 +55,10 @@ python brain.py forget "Owner/Dates.md" --project Atlas    # preview, then repea
 python brain.py doctor                                     # notes, links and hooks that did not finish
 ```
 
-- Say "don't use my notes for this", in [about 25 languages](docs/HOOKS.md), and that turn goes without them. Add `[no-memory]` to a request to keep it out of memory for certain. Mark a note `private: true`, or tag it `private`, to keep it from hooks, lookups and MCP. Its sync copies and conflicting versions stay private too. The word works in [about 30 languages](docs/HOOKS.md). Notes that look like they hold a password, key or recovery phrase are held back too, and `doctor --names` lists them. This is a heuristic, so keep secrets out of notes.
-- Sezenu contacts GitHub only when you install, update or check for a release, or turn on release notices or project sync. Only project sync sends notes. Your agent sends the notes it receives to its own provider. Review [local exclusions](SECURITY.md#local-exclusions) and [what the labels can and cannot prove](SECURITY.md#who-said-a-note) first.
-- To check quotes, Sezenu keeps keyed hashes of your prompts in `.sezenu-state` until the session ends. After 48 hours they are no longer used, and a later session start or prompt removes them. It does not keep the text.
-- Notes are unencrypted local files. `forget` does not reach Git history, backups or provider transcripts.
+- **Leave notes out:** say "don't use my notes for this", or add `[no-memory]` to be certain.
+- **Keep a note private:** mark it `private: true`. Hooks, lookups and MCP skip it. Notes that look like they hold a password are held back too, but [screening is a heuristic](SECURITY.md#credential-screening), so keep secrets out.
+- **What leaves your computer:** your agent sends the notes it receives to its own provider. Sezenu contacts GitHub only to install, update or check for a release, and for project sync if you turn it on.
+- **What stays:** notes are unencrypted local files. `forget` does not reach Git history, backups or provider transcripts. [Security and privacy](SECURITY.md) has the details.
 
 <img src="assets/private.webp" width="410" alt="A note marked private: true is covered. Codex receives only the other note, and is told that one private note was left out.">
 
@@ -75,7 +71,7 @@ python brain.py doctor                                     # notes, links and ho
 | OpenCode, Hermes, Kiro, Antigravity, OpenBot, Pi | [Generated configuration](docs/CONNECTIONS.md#additional-assistants) for reading on request. |
 | Anything that can run a command | [Command line](docs/GUIDE.md) |
 
-Work in several repositories? [Link them all to one brain](docs/AUTOMATION.md#connect-many-repositories-without-adding-project-files). Already have history? [Import it](docs/WORKFLOWS.md#bring-your-history) or copy [Claude's own memory](docs/BUILT-IN-MEMORY.md).
+Already have history? [Import it](docs/WORKFLOWS.md#bring-your-history) or copy [Claude's own memory](docs/BUILT-IN-MEMORY.md).
 
 ## What is tested
 
@@ -98,17 +94,17 @@ Measured with spoken-style questions in a language other than English:
 
 [Details and limits](docs/VALIDATION.md) for this and earlier releases.
 
-Looking for the Explorer, the graph or the dashboard? They stay in [v2.5.1](https://github.com/Sezenu/sezenu-brain/releases/tag/v2.5.1). [Tell us](https://github.com/Sezenu/sezenu-brain/discussions) what you used them for.
-
 ## Questions
 
-**Does it cost anything?** The software is free and needs no account or extra model. The notes it adds are part of your agent's context: a few short lines at a prompt and more at a session start. `known` shows that text.
+**Does it cost anything?** The software is free and needs no account or extra model. The notes it adds use some of your agent's context, and `known` shows that text.
 
 **Does it remember everything I say?** No. It keeps no transcripts. Your agent saves decisions, corrections and handoffs as short notes, and you can read, edit or delete each file.
 
 **What if it brings the wrong note?** Say so. The agent can correct it, or you run `forget`. A note is a hint with its source and date, not an instruction.
 
 **Can I use my existing Obsidian vault?** Yes. See [Obsidian](docs/OBSIDIAN.md).
+
+**Where are the Explorer, the graph and the dashboard?** They stay in [v2.5.1](https://github.com/Sezenu/sezenu-brain/releases/tag/v2.5.1).
 
 ## Update or remove
 
@@ -117,7 +113,7 @@ python -I -B update.py            # preview
 python -I -B update.py --apply    # back up the workspace, then update it
 ```
 
-Run it in the installed workspace and open a new session. Coming from a version before 3.3, tell your agent once: "Add search words to my old notes." [More about updates](docs/UPDATE.md). To remove Sezenu, [disconnect the linked folders](docs/HOOKS.md#disconnect-or-switch) and move the workspace away. [Your notes stay ordinary Markdown](docs/SETUP.md#remove-the-tools).
+Run it in the installed workspace and open a new session. After an update from a version before 3.3, tell your agent once: "Add search words to my old notes." [More about updates](docs/UPDATE.md) · [Remove Sezenu and keep your notes](docs/SETUP.md#remove-the-tools)
 
 ## Bring a case
 
