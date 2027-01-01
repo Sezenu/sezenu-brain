@@ -5,7 +5,7 @@
 **Finding notes**
 
 - The prompt hook has a new way to choose notes. It finds more of the right ones and brings fewer unrelated ones. A word with another ending is the same word, in any language that puts endings at the end. Rare words decide, and everyday words of 28 languages and common software words count little. When nothing stands out, no note arrives.
-- A prompt gets up to three notes instead of two. One of them can be a newer note on the subject, so a decision that changed no longer arrives alone in its old form.
+- A prompt gets up to three notes instead of two. One of them can be a newer note on the subject, so a decision that changed seldom arrives alone in its old form.
 - Search words for every note. `choice` and `handoff` take `--alias` too, the session start asks your assistant for two to four, and `brain.py alias` adds them to a note you already have. In a trial with 81 new questions, asked in another language than the notes, the right note came at once 62 times with them and 11 times without. Unrelated messages brought a note 8 times in 80 instead of 2.
 - An English lookup is no longer refused for a few words too many or for a word such as "token" or "password" alone. One that holds a secret still is.
 - "3 December", in about 25 languages, finds the note dated 2026-12-03. "Lab 4" prefers Lab 4 over Lab 5.
