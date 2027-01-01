@@ -4,12 +4,11 @@
 
 **Finding notes**
 
-- Everyday words such as "how", "today" or "please" no longer count as a topic in 27 languages besides English, so fewer unrelated notes arrive. In return the hook alone misses a few right notes that it used to bring. The English lookup asks for those.
-- After a weak match in another language the hook also brings the newest related note, so a decision that changed no longer arrives alone in its old form.
-- A weak match on one or two words that only the text of a note shares brings no note. The hook just asks your assistant for the English lookup.
+- The prompt hook has a new way to choose notes. It finds more of the right ones and brings fewer unrelated ones. A word with another ending is the same word, in any language that puts endings at the end. Rare words decide, and everyday words of 28 languages and common software words count little. When nothing stands out, no note arrives.
+- A prompt gets up to three notes instead of two. One of them can be a newer note on the subject, so a decision that changed no longer arrives alone in its old form.
 - "3 December", in about 25 languages, finds the note dated 2026-12-03. "Lab 4" prefers Lab 4 over Lab 5.
 - Messages such as "commit and push" or "thanks, looks good" bring no note, ask for no lookup and do not wait for a search, in many languages.
-- The wait at each prompt is shorter in a large project: 1.53 instead of 1.77 seconds with 930 notes on one busy Windows computer. Nothing new is stored on disk for it.
+- The wait at each prompt is shorter in a large project. Several note files are opened at once. Nothing new is stored on disk for it.
 
 **Projects**
 

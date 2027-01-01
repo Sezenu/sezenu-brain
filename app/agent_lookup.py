@@ -318,7 +318,12 @@ def plan(home, project, session, client, prompt, text, budget, mode, snapshot, p
     limit = budget * 3
     # Only words that name the past make the search a duty. In another language the assistant judges that.
     duty = not balanced or bool(_PAST.search(prompt))
-    weak = ask and balanced and bool(rows) and not stats.get("conflicts")
+    sure = bool(stats.get("calibrated"))
+    weak = ask and balanced and bool(rows) and not stats.get("conflicts") and not sure
+    if sure:
+        # The search already left out what may be chance, so every note it kept has a place.
+        slots = 3 + int(ask)
+        limit += sum(len(json.dumps(row, ensure_ascii=False).encode()) + 1 for row in rows[2 if not ask else 1:])
     if weak:
         # A later note on the subject may have changed what the best match says. Dates tell them apart.
         later = [row for row in rows[1:] if not row[-1].startswith("Library/") and row[-2] > rows[0][-2]][:1]

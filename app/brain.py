@@ -622,8 +622,8 @@ def owner_notes(root, include=None):
     return notes(root, root / "Owner", include=include)
 
 
-def read_note(root, path, audit=None, info=None):
-    info = info or path.lstat()
+def _bytes(path, info):
+    """(content, when it changed) of one regular file, or None."""
     if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
         return None
     with open(path, "rb") as stream:
@@ -634,8 +634,14 @@ def read_note(root, path, audit=None, info=None):
         data = stream.read(info.st_size + 1)
         if len(data) > info.st_size:  # The note grew since it was listed.
             data += stream.read(MAX_BYTES + 1 - len(data))
-    if len(data) > MAX_BYTES:
+    return None if len(data) > MAX_BYTES else (data, info.st_mtime)
+
+
+def read_note(root, path, audit=None, info=None, load=None):
+    found = load() if load else _bytes(path, info or path.lstat())
+    if found is None:
         return None
+    data, changed = found
     text = decode(data)
     if "\0" in text:
         return None
@@ -644,7 +650,7 @@ def read_note(root, path, audit=None, info=None):
         audit.record(path.relative_to(root).as_posix(), text)
     heading = re.search(r"^# +(.+)$", text, re.M)
     title = heading[1].strip() if heading else path.stem
-    kind, created, said = "note", info.st_mtime, ""
+    kind, created, said = "note", changed, ""
     meta = _META.match(text)
     task_id, labels, properties = None, (), ""
     private = private_mark(text) or copied_mark(path, text)
@@ -750,6 +756,35 @@ class Audit:
                 self.links[target.casefold().removesuffix(".md")] += 1
 
 
+READERS = 8    # files opened at the same time
+AHEAD = 64     # files opened before the first of them is used: what a caller that stops early wastes at most
+
+
+def _opened(root, paths, include):
+    """(path, entry, load) in order. Opening a file takes longer than reading it, so large folders open several at once."""
+    if len(paths) < AHEAD:
+        yield from ((path, entry, None) for path, entry in paths)
+        return
+    from concurrent.futures import ThreadPoolExecutor
+
+    def ahead(path, entry):
+        # The caller repeats these checks and reports what fails. Nothing that it would skip is opened here.
+        try:
+            info = entry.stat(follow_symlinks=False)
+            if (entry.name.startswith(".") or path.suffix.casefold() != ".md" or not stat.S_ISREG(info.st_mode)
+                    or blocked(path, info) or include and not include(path)):
+                return None
+        except OSError:
+            return None
+        return pool.submit(_bytes, path, info).result
+    pool = ThreadPoolExecutor(READERS)
+    try:
+        for start in range(0, len(paths), AHEAD):
+            yield from [(path, entry, ahead(path, entry)) for path, entry in paths[start:start + AHEAD]]
+    finally:
+        pool.shutdown(cancel_futures=True)
+
+
 def notes(root, folder, audit=None, include=None):
     def skip(entry=folder):
         name = "".join(c if c.isprintable() else "?" for c in entry.relative_to(root).as_posix())
@@ -769,7 +804,7 @@ def notes(root, folder, audit=None, include=None):
     except OSError:
         skip()
         return
-    for path, entry in paths:
+    for path, entry, load in _opened(root, paths, include):
         if entry.name.startswith("."):
             continue
         try:
@@ -786,7 +821,7 @@ def notes(root, folder, audit=None, include=None):
                     continue
                 if include and not include(path):
                     continue
-                note = read_note(root, path, audit, info)
+                note = read_note(root, path, audit, info, load)
                 if note is None:
                     skip(path)
                 elif path != root / "Brain.md" and not (

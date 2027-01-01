@@ -4,6 +4,20 @@ Search uses the notes the caller has already selected. It keeps no index, contac
 
 The matcher folds Unicode case, accents and dash variants, and reads ı, ł, ø and đ as i, l, o and d. It splits compounds at punctuation and keeps issue IDs such as `OPS-72` and 12-character hexadecimal task IDs intact. A full ID requires an exact match in the title, aliases, task ID or body when that ID or its series exists in the project. Otherwise it does not block other matches, so UTF-8 or SHA-256 can appear in a question. Numbers of three or more digits are search terms. A shorter number is none, but beside the same word it decides between notes: "lab 4" ranks Lab 4 up and Lab 5 down. A date in words, such as "3 December" or "3 de diciembre", or written as 3.12.2026, is read as 2026-12-03 when a note has that day. Without a year the latest one counts. Month names are known in about 25 languages. Several IDs request any of them. A family prefix such as `OPS-` can also find `OPS-72`.
 
+## The notes that a prompt brings
+
+Nobody asked for these, so they must be unlikely to match by chance.
+
+- Two words are one when their common beginning has at least four letters and covers half of the longer one. "Printers" finds "printer", in any language that changes the end of a word. A typing slip is repaired only when nothing else matched.
+- A note is scored in passages of 900 characters. A word counts by how few notes hold it, and three times in a title or an alias.
+- Everyday words of 28 languages count little. In a prompt of more than eight different words, so do words of software such as "build" or "component", because they usually describe the code on the screen.
+- The best note must reach about two words that hardly any other note holds, and more for a long prompt. Otherwise nothing is shown.
+- Up to three notes are shown. One of them can be a newer note on the same subject.
+
+Languages that change the beginning or the inside of a word gain nothing from the first rule. The English lookup helps there.
+
+## Search you ask for
+
 Short conversational requests in the default query language are filtered. In 27 more languages the everyday words of a prompt, such as articles, question words, "please" and small numbers, are no search terms. The list is chosen by the language that most of these words belong to, so "die" stays a topic in English. Other scripts can be searched directly. When spellings differ, the matcher can use a shared stem or a single edit, including a transposition. These are heuristics. They can confuse related words and cannot translate text. Japanese and Chinese text is indexed as character pairs, and Latin words inside it are found. Thai is not segmented.
 
 Strict mode favors nearby evidence. A rare standalone term can qualify. A match that covers every term of the prompt qualifies. Otherwise it needs a minimum weight, which grows with the length of the prompt, because a long one shares more words by chance. Rare words weigh more. Words in one passage or its heading count fully, words spread over the rest of the note count half, and less in a long note. A prompt is reduced to at most 24 matched terms, the rarest first. Pasted text needs four of them in one passage. Repeating a term in one note cannot increase its frequency score.

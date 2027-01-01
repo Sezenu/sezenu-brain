@@ -1013,12 +1013,25 @@ def shared_notes(brain, root, project, seconds=8, source=None):
     return _others(brain, root, names, seconds)
 
 
+def _answer(pool, query, root):
+    """The few notes of one pool that are unlikely to match by chance, and what else is known about them."""
+    import evidence
+    import lexical
+    said = lexical.query_terms(query)
+    rows = [row for row in lexical.answer(pool, query, root=root) if not evidence.spoken(row[1], said)]
+    # Of the older selection only its warning of two opposite decisions is used.
+    return rows, dict(evidence.select(pool, query, rows)[1], calibrated=True)
+
+
 def alongside(own, others, query, root, info):
     """Add the group's best matches to this project's own. Ranked apart, they cannot hide one of its notes."""
     import evidence
     import retrieval
-    found = [row[:3] for row in retrieval.search(others, query, root=root, strict=True, limit=12)]
-    theirs, more = evidence.select(others, query, found)
+    if info.get("calibrated"):
+        theirs, more = _answer(others, query, root)
+    else:
+        found = [row[:3] for row in retrieval.search(others, query, root=root, strict=True, limit=12)]
+        theirs, more = evidence.select(others, query, found)
     if not own or not theirs:
         return own or theirs, info if own else more
     if info.get("opposed"):
@@ -1125,11 +1138,15 @@ def _records(brain, root, project, event, query, focus, translator, excerpts, sn
         if stats is not None and not pool and not others:
             from vault_library import mounts
             stats["empty"] = not mounts(root.parent, project)
-        matches = retrieval.search(pool, query, root=root, strict=True,
-                                   limit=2 if event == "SubagentStart" else 12,
-                                   translator=translator)
+        import lexical
+        calibrated = (stats is not None and event == "UserPromptSubmit" and translator is None and len(query) <= 1500
+                      and not lexical.identifiers(query))
+        matches = [] if calibrated else retrieval.search(pool, query, root=root, strict=True,
+                                                         limit=2 if event == "SubagentStart" else 12, translator=translator)
         ranked, info = [item[:3] for item in matches], {}
-        if stats is not None and event == "UserPromptSubmit":
+        if calibrated:
+            ranked, info = _answer(pool, query, root)
+        elif stats is not None and event == "UserPromptSubmit":
             import evidence
             ranked, info = evidence.select(pool, query, ranked)
         if others:

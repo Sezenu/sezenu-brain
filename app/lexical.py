@@ -548,3 +548,167 @@ def rank(pool, query, *, strict=False, root=None, limit=12):
             (heappush if len(kept) < limit else heappushpop)(kept, best)
     results.sort(key=lambda item: (-item[0], item[1]))
     return [(score, note, passage) for score, _, note, passage in results[:limit]]
+
+
+# --- The notes of one prompt, or none ---
+# Words of software that every language borrows. A prompt with two of them is usually about the code on the screen.
+_SOFTWARE = frozenset("""
+api app array async await backend bash bug build branch cache class cli code commit component config container cron css csv database debug
+deploy docker endpoint error export fetch filter form framework frontend function git github grid hook html http https import index input
+install interface java javascript js json key kotlin kubernetes lib library link linux log loop makefile merge module node npm null object
+output package pandas parse patch php pointer pr props push python query react redis refactor regex release repo repository request response
+route script server sql state string swift table terminal test token type typescript url user value variable version web webhook yaml excel
+formula sheets select schema middleware localhost pipeline compose""".split())
+PASSAGE = 900    # characters that are scored together
+CERTAIN = 2.1    # a score is counted in words that one note alone holds: below this nothing is shown
+LENGTHY = .2     # more for every time a prompt is 2.7 times as long as one of 8 words
+TECHNICAL = 1.   # more for a prompt with two words of software
+LIGHT = .3       # what an everyday word or a word of software weighs
+SHARED = .5      # two words are one when this share of the longer one is their common beginning
+INFLECTED = .9
+TYPO = .6
+TITLE = 3        # a word of the title or an alias counts as this many occurrences
+WEAKER = .7      # a note below this share of the best one stays out
+LATER = 1.7      # unless it is newer and reaches this
+BRIEF = 8        # different words of a short prompt
+MOST = 3
+
+
+def _technical(word):
+    return word in _SOFTWARE or any(len(word) > len(root) >= 3 and root in _SOFTWARE for root in (word[:-1], word[:-2], word[:-3]))
+
+
+def _kin(word, vocabulary, starts):
+    """The words of the notes that are this word with another ending: {word: factor}. A typing slip only when there is none."""
+    found = {word: 1.} if word in vocabulary else {}
+    if not word.isalpha() or len(word) < 4:
+        return found
+    for other in starts.get(word[:4], ()):
+        if other != word:
+            common = len(os.path.commonprefix((word, other)))
+            if common >= SHARED * max(len(word), len(other)):
+                found[other] = INFLECTED
+    if not found and len(word) >= 5:
+        found = {other: TYPO for other in vocabulary if abs(len(other) - len(word)) < 2 and len(other) >= 5
+                 and (other[:3] == word[:3] or other[-3:] == word[-3:]) and other.isalpha() and _one_edit(word, other)}
+    return found
+
+
+def _spans(body):
+    start = 0
+    while len(body) - start > PASSAGE:
+        half, full = start + PASSAGE // 2, start + PASSAGE
+        end = (body.rfind("\n", half, full) + 1 or body.rfind(" ", half, full) + 1) or full
+        yield body[start:end]
+        start = end
+    yield body[start:]
+
+
+def answer(pool, query, *, root=None, limit=None):
+    """[(score, note, passage)] for a prompt nobody asked to search for: silent unless the match is unlikely to be chance."""
+    limit = MOST if limit is None else limit
+    table = _dictionary(root)
+    query = dated(query, pool)
+    chatter = _chatter(query)
+    # In a short question "release" or "cache" is the topic. In a long one it describes the code on the screen.
+    lengthy = len(set(_tokens(query[:16000]))) > BRIEF
+    named = {_fold(m[0]) for m in re.finditer(r"[^\W_]{5,}", query[:1500]) if any(c.isupper() for c in m[0][1:]) and not m[0].isupper()}
+    words = {}
+    for term, row in _scan(query[:16000], table):
+        term = " ".join(_tokens(row[0])) if row else term
+        if row or len(term) >= 2 or _DENSE.fullmatch(term):  # Hindi vowel signs cut words into single letters
+            words.setdefault(term, LIGHT if not row and (term in chatter or term in _GENERIC or lengthy and _technical(term)) else 1.)
+    subject = {w for w, weight in words.items() if weight == 1 and (len(w) != 2 or not _KANA.fullmatch(w))}
+    if not subject:
+        return []
+    wanted = _numbered(_fold(query)) if any(map(str.isdecimal, query)) else {}
+    docs, vocabulary, known, remaining = [], set(), {}, 4_000_000
+
+    def read(text):
+        if table:
+            return {" ".join(_tokens(row[0])) if row else term for term, row in _scan(text, table)}
+        found = set()
+        for run in set(_WORD.findall(_fold(text))):
+            parts = known.get(run)
+            if parts is None:
+                parts = known[run] = tuple(_split(run))
+            found.update(parts)
+        return found
+
+    def count(text):
+        if table:
+            return Counter(" ".join(_tokens(row[0])) if row else term for term, row in _scan(text, table))
+        return Counter(part for run in _WORD.findall(_fold(text)) for part in known.get(run) or tuple(_split(run)))
+
+    for note in pool:
+        if remaining <= 0 or len(docs) >= 5000:
+            break
+        remaining -= min(len(note.body), 65536)
+        title, heading, held = _held_words(note, read)
+        docs.append((note, heading, held))
+        vocabulary |= held
+    starts = defaultdict(list)
+    for word in vocabulary:
+        if len(word) >= 4 and word.isalpha():
+            starts[word[:4]].append(word)
+    total, asked, taken, sole = max(100, len(docs)), [], set(), set()
+    for word, light in words.items():
+        kin = {other: factor for other, factor in _kin(word, vocabulary, starts).items() if other not in taken}
+        taken.update(kin)
+        if kin:
+            holders = sum(not held.isdisjoint(kin) for _, _, held in docs)
+            rare = log(1 + (total - holders + .5) / (holders + .5)) / log(2 * total + 2)
+            asked.append((light * rare, kin, word in subject))
+            if word in named and kin.get(word) and holders == 1:
+                sole.add(next(place for place, doc in enumerate(docs) if word in doc[2]))
+    asked = sorted(asked, key=lambda item: -item[0])[:32]
+    every = set().union(*(kin for _, kin, _ in asked)) if asked else set()
+    line = CERTAIN + LENGTHY * log(len(words) / 8) + TECHNICAL * (lengthy and sum(map(_technical, words)) >= 2)
+    rows = []
+    for place, (note, heading, held) in enumerate(docs):
+        here = held & every
+        if not here or sum(weight for weight, kin, _ in asked if not here.isdisjoint(kin)) * 2.2 < min(line, LATER) and place not in sole:
+            continue
+        best = (0., 0, "")
+        for text in _spans(_prose(note)):
+            counts = count(text)
+            length = 1.2 * (.25 + .0075 * sum(counts.values()))
+            score = hits = 0
+            for weight, kin, topic in asked:
+                often = sum(counts[w] * f for w, f in kin.items() if w in counts) + TITLE * max((f for w, f in kin.items() if w in heading), default=0)
+                if often:
+                    score += weight * 2.2 * often / (often + length)
+                    hits += topic
+            if score > best[0]:
+                best = score, hits, text
+        score, hits, text = best
+        if score:
+            rows.append((score * _agreement(wanted, note.title + " " + note.body[:65536]), place, note, hits, text))
+    rows.sort(key=lambda row: (-row[0], row[1]))
+    if rows and rows[0][0] < line and rows[0][1] in sole:
+        line = rows[0][0]  # The only note with a product's own spelling.
+    if not rows or rows[0][0] < line:
+        return []
+    chosen = [row for row in rows if row[0] >= max(line, WEAKER * rows[0][0])][:limit]
+    if len(chosen) < limit:
+        chosen += [row for row in rows if row not in chosen and row[0] >= LATER and row[3] >= chosen[0][3] / 2
+                   and row[2].created > chosen[0][2].created + 43200][:1]
+    weights = {w: weight * f for weight, kin, _ in asked for w, f in kin.items()}
+
+    def told(text):
+        return sum(weights.get(w, 0) for w in set(count(text)))
+    return [(score, note, max(_windows(" ".join(text.split())), key=told, default=note.title)) for score, _, note, _, text in chosen]
+
+
+def _prose(note):
+    body = note.body[:65536]
+    if body.startswith("---\n"):
+        header, sep, rest = body[4:].partition("\n---")
+        body = rest if sep else body
+    return body
+
+
+def _held_words(note, read):
+    title, body = _layout(note)
+    heading = read(" ".join((title, *getattr(note, "search_aliases", ()))))
+    return title, heading, heading | read(body)
