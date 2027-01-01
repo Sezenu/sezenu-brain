@@ -26,9 +26,10 @@ After setup, hooks deliver the notes and ask your agent to save. You work as usu
 - **Learns from your corrections.** When you say no and pick something else, the agent is asked to save what it proposed, what you chose and the words you typed.
 - **Knows you in every project.** Facts about you live in `Brain/Owner/` and open each session. Everything else stays in its project unless you share it.
 - **Shares between repositories when you say so.** Put the api, web and app of one product in a [group](docs/WORKSPACES.md#share-notes-between-projects) and they read each other's notes. Any project can also let others see its note titles, so an agent learns where the answer is without reading it. Both are off by default.
+- **Works on everything from one folder.** Make one project a [hub](docs/WORKSPACES.md#work-on-all-projects-from-one-folder) and a session there reads the notes of the projects you choose, and saves each note where it belongs. The others stay apart. Off by default.
 - **Moves between your machines when you say so.** [Project sync](docs/PROJECT-SYNC.md) carries the screened notes of one project through a private GitHub repository of yours. New and off by default. Everyone who can read that repository can read the notes, and Git history keeps what was shared.
 - **Says who said it.** `quotes the owner` means that the quoted words, in that order, are in a prompt you typed in that session, or that you marked your own file in `Brain/Owner/` with `Said: owner`. The agent writes the rest of its note. An agent's summary never replaces a note that quotes you.
-- **Finds notes the way you ask.** A long, chatty message or text typed without accents can still find its note. So can a word with another ending, in many languages. Everyday words of 28 languages count little. "3 December" finds that day's handoff. When a decision has changed, the later note comes along. If the first search finds nothing or only a weak match, the hook asks your agent for an English lookup. The agent skips it when a message needs nothing from earlier work. No extra model is needed.
+- **Finds notes the way you ask.** A long, chatty message or text typed without accents can still find its note. So can a word with another ending, in many languages. Everyday words of 28 languages count little. "3 December" finds that day's handoff. When a decision has changed, the later note comes along. Your agent gives each note a few [search words](docs/LEXICAL.md#add-aliases-to-one-note) in your language, so a question in one language finds a note in another. If the first search finds nothing or only a weak match, the hook asks your agent for an English lookup. The agent skips it when a message needs nothing from earlier work. No extra model is needed.
 - **Belongs to you.** Plain Markdown files, readable in any editor or in [Obsidian](docs/OBSIDIAN.md). Change agents and keep the memory.
 
 ![A correction is saved with the exact words. A session in another project starts with it.](assets/correction.gif)
@@ -80,14 +81,15 @@ Work in several repositories? [Link each folder](docs/WORKSPACES.md) to its proj
 | macOS and Linux | Supported by the code, not run natively |
 | Live sessions | A few in Claude Code on Windows. Codex and MCP clients not yet |
 
-Measured on invented notes with spoken-style questions in a language other than English:
+Measured with spoken-style questions in a language other than English:
 
 | Question | Result |
 | --- | --- |
-| Does the hook alone bring the right note? | 46 of 80 unseen questions |
-| And with the English lookup? | 128 of 149 questions that were also used for tuning |
-| Does an unrelated note come when none is needed? | 15 of 80 unseen prompts |
-| How long does a prompt wait? | 0.9 seconds with about 100 notes, 1.5 with 930, on one busy Windows computer |
+| Does the hook alone bring the right note, in the language of the question? | 55 of 89 unseen questions |
+| And when the notes are in English, with search words? | 61 of 81 unseen questions, 11 without them |
+| With the English lookup as well? | 74 of those 81 |
+| Does an unrelated note come when none is needed? | 6 and 8 of 80 unseen prompts |
+| How long does a prompt wait? | 1.0 second with about 100 notes, 1.8 with 930, on one busy Windows computer |
 
 [Details and limits](docs/VALIDATION.md) for this and earlier releases.
 

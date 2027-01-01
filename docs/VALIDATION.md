@@ -4,20 +4,30 @@ Each entry describes its own release. 3.0 removed several features that older en
 
 ## 3.3.0
 
-The public set of invented notes from the 3.2.0 entry was used again, with its further question sets, all in one language that is not English. The rules were chosen on the open and the further questions. The last set was opened once, after the search rules were final.
+The prompt hook got a new way to choose notes. It was designed on the public set of invented notes from the 3.2.0 entry and its further question sets, all in one language that is not English, and then checked on questions written afterwards.
 
-| Set | Right note, hook alone | Unrelated note when none is needed |
+**Questions nobody had tuned for.** An assistant that did not know the search wrote 89 questions over invented notes that no earlier question had used, 81 over the English notes of one real notebook, asked in another language, and 80 messages that need no note. A second assistant wrote search words for the 81 notes, for 60 notes nobody asked about and, in an earlier trial, for 203 others. Neither saw the work of the other. Nothing was changed after this run.
+
+| Set | Right note, hook alone | Hook and lookup | Unrelated note when none is needed |
+| --- | --- | --- | --- |
+| Invented notes, same language | 55 of 89 | not measured | 6 of 80 |
+| English notes, no search words | 11 of 81 | 66 of 81 | 2 of 80 |
+| English notes, with search words | 61 of 81 | 74 of 81 | 8 of 80 |
+
+Without search words the new choice brings fewer right notes there than an earlier state of this version, 11 against 19, because one or two shared names no longer suffice. The lookup found the others. The assistant wrote both questions and search words, so a person may use other words than either.
+
+**Older sets.** The first two and the changed decisions were used for tuning. The last set was run once with the new choice, after an earlier state of this version had been measured on it.
+
+| Set | Right note, hook alone, before in 3.2.0 | Unrelated note, before in 3.2.0 |
 | --- | --- | --- |
-| Last questions, opened once | 46 of 80, before 56 | 15 of 80, before 32 |
-| Open questions | 75 of 149, before 78 | 37 of 108, before 77 |
-| Further questions | 89 of 160, before 97 | 30 of 160, before 74 |
-| Changed decisions | 83 of 120, before 66 | not measured |
+| Open questions | 91 of 149, before 78 | 25 of 108, before 77 |
+| Further questions | 101 of 160, before 97 | 20 of 160, before 74 |
+| Last questions | 51 of 80, before 56 | 5 of 80, before 32 |
+| Changed decisions | 106 of 120, before 66 | not measured |
 
-So the hook shows about half as many unrelated notes and misses some right ones that it used to bring. Hook and lookup together found 128 of the 149 open questions, before 126. The other sets have no prepared English wordings. Of 60 questions about a changed decision, 13 brought only the old one, before 37.
+Hook and lookup together found 132 of the 149 open questions, before 126. Of the 120 questions about a changed decision 8 brought only the old one.
 
-On 112 questions over the English notes of one real notebook, asked in another language, the hook alone found 13 and hook and lookup together 83. Asked in English the hook found 74. Prompts that need no note brought one 1 time out of 62. These questions had been used for tuning before.
-
-Times on one Windows computer: the prompt hook took a median of 1.53 seconds in a project with about 930 notes, before 1.77, and 0.86 in a small project, before 0.85. Old and new ran alternately, nine times each, while other programs were busy. The faster ranking alone returned the same notes and passages as the old one for 80 questions on two projects. In a random comparison a note that matched only by a piece of a cut web address could be ranked differently.
+Times on one Windows computer: the prompt hook took a median of 1.76 seconds in a project with about 930 notes, before 2.92, and 0.98 in a small project, before 0.99. Versions ran in turn, eight times each, while other programs were busy. A hub that reads 14 projects with about 1,200 notes took 2.15.
 
 Old and new screening were compared on 1,196 real files. Four notes that had been withheld without need became readable and none became hidden. A separate read-only review with invented notes then found 14 faults in the new rules, among them passphrases of plain words, a PIN column and copies in project sync that would have been let through. The privacy faults were fixed and have tests. One difference in ranking was accepted and is described above. Each new expression was timed on long runs of one repeated character or word.
 
