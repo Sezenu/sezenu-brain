@@ -21,6 +21,8 @@ Times on one Windows computer: the prompt hook took a median of 1.53 seconds in 
 
 Old and new screening were compared on 1,196 real files. Four notes that had been withheld without need became readable and none became hidden. A separate read-only review with invented notes then found 14 faults in the new rules, among them passphrases of plain words, a PIN column and copies in project sync that would have been let through. The privacy faults were fixed and have tests. One difference in ranking was accepted and is described above. Each new expression was timed on long runs of one repeated character or word.
 
+The package was tried on one Windows computer in a disposable folder: a fresh install, an update from 3.2.0 that left the notes unchanged, a repeated update that changed nothing, and a backup restored into a new folder.
+
 The word lists in other languages were not reviewed by native speakers. No live client session, native Linux or macOS run is claimed for this version.
 
 ## 3.2.0
