@@ -25,7 +25,7 @@ Reading every note at every prompt takes time. The prompt hook therefore keeps t
 - It holds titles, aliases, single words with their counts, days and small numbers of the notes that passed screening. It holds no sentences, but someone who can read it can tell what a note is about. It is as private as the notes.
 - A withheld note leaves its path, kind and date there, a keyed hash of the note it replaces, and no title or word. It is checked again when its file, the note it is a copy of or a rule changes.
 - A note that is shown is read from its file at that moment and screened again. When that fails, the next best note takes its place and its words leave the index.
-- It is made again when a rule, the glossary or the program changed. An update does this at once. Otherwise the next prompts do: with more than 256 new notes a prompt answers from the files as before and then spends up to a few seconds on the index. A session start reads the notes itself as long as more than 64 are new.
+- It is made again when a rule, the glossary or the program changed. An update does this at once. Otherwise the next prompts do: with more than 256 new notes a prompt answers from the files as before and then spends a few seconds on the index. To make it in one go, run `python -I -B word_index.py` in the workspace. A session start reads the notes itself as long as more than 64 are new.
 - Two clients with different `SEZENU_PRIVATE_TERMS` cannot share it. The one that came later keeps it for a day, and the other reads the files.
 - When it is damaged, locked or missing, the hook reads the notes as before. You can delete the file at any time.
 - `forget` removes a note from it. The words of a file you delete by hand go at the next prompt in its project. Backups leave it out.

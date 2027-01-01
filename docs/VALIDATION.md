@@ -44,7 +44,9 @@ A separate read-only review tried to break the index with invented notes. It fou
 | Session start, same project | 1.39 s | 0.88 s |
 | Session start, hub | 1.24 s | 1.09 s |
 
-About 0.1 seconds of each is starting Python. Making the index for all 1,200 notes took 9 seconds. Without an index and without earlier screening the first prompt took 7.4 seconds in the large project, before 6.1, and the second 0.75. An invented notebook of 2,000 long notes needed ten prompts of about five seconds, its earlier speed, until the index was complete.
+About 0.1 seconds of each is starting Python. Making the index for all 1,200 notes took 9 seconds. Without an index and without earlier screening the first prompt took 7.4 seconds in the large project, before 6.1, and the second 0.75. An invented project of 2,000 long notes shows the cost of starting from nothing. In both versions the first two prompts ran out of time and brought no note. Then eight prompts took about 5 seconds each while the index grew, before 2.5, and every later one 0.7 to 0.8.
+
+The complete suite ran with a real process for every command: 423 tests, 2 of them skipped on Windows.
 
 The further word lists were not reviewed by native speakers. No live client session, native Linux or macOS run is claimed for this version.
 
